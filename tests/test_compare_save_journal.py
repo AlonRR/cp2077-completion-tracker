@@ -1,0 +1,67 @@
+"""The compare report (scripts/compare_save_journal.py) on a tiny synthetic node and TSV."""
+
+import importlib.util
+import os
+import struct
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+
+
+def load():
+    spec = importlib.util.spec_from_file_location("compare_save_journal", os.path.join(ROOT, "scripts", "compare_save_journal.py"))
+    mod = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mod)
+    return mod
+
+
+def write_node(path, rows):
+    data = struct.pack("<I", len(rows)) + b"".join(struct.pack("<4I", h, s, 0, 0) for h, s in rows) + struct.pack("<I", 0)
+    path.write_bytes(data)
+
+
+V2 = "id\thash\tpath\ttype\tstate\tep1\ttitle\terr\n"
+
+
+def test_report_counts(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(1, 2), (2, 3), (3, 3), (9, 1)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2 + "a\t1\tp\tq\tActive\t\tA\t\nb\t2\tp\tq\tFailed\t\tB\t\nc\t4\tp\tq\tSucceeded\t\tC\t\n", encoding="utf-8")
+    rc = load().main([str(node), str(tsv)])
+    out = capsys.readouterr().out
+    assert rc == 0
+    assert "entries in node: 4" in out
+    assert "entries in tsv: 3" in out
+    assert "matched by hash: 2" in out
+    assert "agree: 1" in out and "differ: 1" in out
+    assert "only in node: 2" in out and "only in tsv: 1" in out
+    assert "Active: 1 of 1 agree" in out
+    assert "Failed: 0 of 1 agree" in out
+
+
+def test_hex_and_suffixed_hashes(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(255, 2), (7, 2)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2 + "a\t0xFF\tp\tq\tActive\t\tA\t\nb\t7ULL\tp\tq\tActive\t\tB\t\n", encoding="utf-8")
+    load().main([str(node), str(tsv)])
+    assert "matched by hash: 2" in capsys.readouterr().out
+
+
+def test_v1_tsv_without_hash_column(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(1, 2)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text("id\tpath\ttype\tstate\tep1\ttitle\terr\na\tp\tq\tActive\t\tA\t\n", encoding="utf-8")
+    rc = load().main([str(node), str(tsv)])
+    out = capsys.readouterr().out
+    assert rc == 0 and "no hash column" in out
+
+
+def test_bad_node_is_reported_not_raised(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    node.write_bytes(b"\x05\x00\x00\x00")
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2, encoding="utf-8")
+    assert load().main([str(node), str(tsv)]) == 0
+    assert "offset" in capsys.readouterr().out
