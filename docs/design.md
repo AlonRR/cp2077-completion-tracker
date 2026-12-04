@@ -1,17 +1,27 @@
-# Design: open decisions
+# Design: decisions
 
 The design is settled with the user before any code (`docs/brief.md`, Constraints). Each decision has an ID; the answer is
 recorded here with its date.
 
-| ID | Decision | Recommendation | Answer |
-|----|----------|----------------|--------|
-| D1 | Which journal kinds count toward 100% | every quest kind the journal lists (main, side, gigs, NCPD hustles, cyberpsychos, vehicle and apartment offers) | open |
-| D2 | Phantom Liberty | counted when the DLC is installed, also shown as its own line | open |
-| D3 | Failed or missed jobs | count as resolved (cannot be redone), shown as a separate "failed" figure | open |
-| D4 | Where it shows in game | the journal screen header, plus a CET window for the full table (review board) | open |
-| D5 | Framework | CET Lua only: counting, a journal-menu hook that adds a text widget, Native Settings UI entry | open |
+| ID | Decision | Answer |
+|----|----------|--------|
+| D1 | Which journal kinds count toward 100% | (a) every quest kind the journal lists: main, side, gigs, NCPD hustles, cyberpsychos, vehicle and apartment offers (4 Dec). Quests added by other mods are left out. |
+| D2 | Phantom Liberty | (a) counted when the DLC is installed, also shown as its own line (4 Dec) |
+| D3 | Failed or missed jobs | open: the user asked whether a job can fail at all; the probe's late-save run measures it |
+| D4 | Where it shows in game | (a) the journal screen header, and also on the load-save screen, for each save (4 Dec). Board: D4 artboards. |
+| D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
+
+## Consequences of the answers
+
+- **The load-save screen cannot read a save's journal** without loading it: the list has only each save's metadata. So the
+  mod writes each save's figures to its own sidecar file when the game saves, keyed by the save's name, inside the mod's
+  folder (never the saves folder), and the load screen reads it. A save made before the mod was installed has no figures
+  until it is loaded and saved again.
+- **Testing under D5 (c):** the counting (Lua) is tested offline with lupa against a simulated game, as in the port repo.
+  The redscript display is checked offline by compiling it (the install ships the redscript compiler, `scc`); its behaviour
+  is checked only in game, in the port session's load tests. So the redscript part is kept thin: it draws what Lua hands it.
 
 ## Facts the answers rest on
 
-The journal API research (which entries exist, whether undiscovered quests can be listed for a full denominator) goes into
-`docs/research/journal-api.md`.
+The journal API research is `docs/research/journal-api.md`. The probe `probe/journal_dump` measures the open in-game questions
+listed at its end.
