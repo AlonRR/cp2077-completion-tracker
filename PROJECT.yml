@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "settle the design with the user (what counts, where it shows, framework)"
+    next:     "D1-D5 with the user (docs/design.md); journal_dump probe load test asked of the port session, bus 20261204T173128220-000169196"
     trackers: [docs/brief.md]
     review:   2026-12-04
