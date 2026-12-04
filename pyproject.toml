@@ -10,4 +10,6 @@ dev = ["pytest", "lupa"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+# LuaJIT raises Lua errors on Windows as an SEH exception (code 0xe24c4a02) that it catches itself; faulthandler
+# prints each one as "Windows fatal exception" although nothing crashed. The tests pass with it on or off.
 addopts = "-p no:faulthandler"
