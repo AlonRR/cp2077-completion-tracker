@@ -1,0 +1,118 @@
+module CompletionTracker
+
+// The object the CET Lua side calls (docs/bridge.md). Lua counts and pushes; this holds the figures, redraws the journal
+// header, and writes the per-save sidecar. Call order: SetSettings, SetCurrent, SetCategory x7, Commit.
+
+public class CompletionSystem extends ScriptableSystem {
+  private let m_showInJournal: Bool = true;
+  private let m_showOnLoadScreen: Bool = true;
+  private let m_countPhantomLiberty: Bool = true;
+  private let m_pending: ref<CTFigures>;
+  private let m_committed: ref<CTFigures>;
+  private let m_hasCommitted: Bool;
+  private let m_refreshRequested: Bool;
+  private let m_header: wref<inkText>;
+
+  private func OnAttach() -> Void {
+    this.m_pending = CTFigures.Create();
+    this.m_committed = CTFigures.Create();
+  }
+
+  public static func Get(game: GameInstance) -> ref<CompletionSystem> {
+    return GameInstance.GetScriptableSystemsContainer(game).Get(n"CompletionTracker.CompletionSystem") as CompletionSystem;
+  }
+
+  // ---- called from Lua (docs/bridge.md) ----
+
+  public func SetSettings(showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool) {
+    this.m_showInJournal = showInJournal;
+    this.m_showOnLoadScreen = showOnLoadScreen;
+    this.m_countPhantomLiberty = countPhantomLiberty;
+    let store = SidecarStore.Get();
+    if IsDefined(store) {
+      store.SetShowOnLoadScreen(showOnLoadScreen);
+    }
+  }
+
+  public func SetCurrent(overallDone: Int32, overallTotal: Int32, overallFailed: Int32, pctTimes10: Int32) {
+    this.m_pending.overall = CompletionSystem.Bucket(overallDone, overallTotal, overallFailed, pctTimes10);
+  }
+
+  public func SetCategory(name: String, done: Int32, total: Int32, failed: Int32, pctTimes10: Int32) {
+    let names = CompletionFormat.CategoryNames();
+    let i = 0;
+    while i < ArraySize(names) {
+      if Equals(names[i], name) {
+        this.m_pending.cats[i] = CompletionSystem.Bucket(done, total, failed, pctTimes10);
+      }
+      i += 1;
+    }
+  }
+
+  public func Commit() {
+    this.m_pending.dlcEp1 = this.m_pending.cats[5].total > 0;
+    this.m_committed = this.m_pending;
+    this.m_pending = CTFigures.Create();
+    this.m_hasCommitted = true;
+    this.UpdateHeader();
+  }
+
+  // Writes the sidecar of the save that just completed, from the last committed figures.
+  public func WriteSaveSidecar() {
+    let store = SidecarStore.Get();
+    if !this.m_hasCommitted || !IsDefined(store) {
+      return;
+    }
+    store.WriteForLatestSave(this.m_committed);
+  }
+
+  // Read-and-clear: one journal open gives one count.
+  public func TakeRefreshRequest() -> Bool {
+    let was = this.m_refreshRequested;
+    this.m_refreshRequested = false;
+    return was;
+  }
+
+  // ---- called from the redscript hooks ----
+
+  public func RequestRefresh() {
+    this.m_refreshRequested = true;
+  }
+
+  public func ShowInJournal() -> Bool {
+    return this.m_showInJournal;
+  }
+
+  public func HasCommitted() -> Bool {
+    return this.m_hasCommitted;
+  }
+
+  public func Committed() -> ref<CTFigures> {
+    return this.m_committed;
+  }
+
+  public func AttachHeader(header: wref<inkText>) {
+    this.m_header = header;
+    this.UpdateHeader();
+  }
+
+  public func UpdateHeader() {
+    let header = this.m_header;
+    if !IsDefined(header) {
+      return;
+    }
+    header.SetVisible(this.m_showInJournal && this.m_hasCommitted);
+    if this.m_hasCommitted {
+      header.SetText(CompletionFormat.JournalLine(this.m_committed));
+    }
+  }
+
+  private static func Bucket(done: Int32, total: Int32, failed: Int32, pct10: Int32) -> ref<CTBucket> {
+    let b = new CTBucket();
+    b.done = done;
+    b.total = total;
+    b.failed = failed;
+    b.pct10 = pct10;
+    return b;
+  }
+}

@@ -1,0 +1,212 @@
+module CompletionTracker
+
+// Reads and writes the per-save sidecars, one JSON shape for both writers: the scanner (tracker/scan.py, docs/scanner.md)
+// and this mod's WriteSaveSidecar. Files live only in the RedFileSystem storage "CompletionTracker" (r6/storages/...);
+// the saves folder is never touched. A service (it lives through the main menu, where the load screen runs); the storage
+// is taken once here because RedFileSystem allows one GetStorage per name.
+
+public class CTSidecar {
+  public let ok: Bool;
+  public let figures: ref<CTFigures>;
+  // the key block (scanner.md): what a load-screen row can be matched on
+  public let internalName: String;
+  public let saveType: String;
+  public let timestamp: Int64;
+  public let playthroughID: String;
+  public let playTime: Int64;
+}
+
+public class SidecarStore extends ScriptableService {
+  private let m_storage: ref<FileSystemStorage>;
+  private let m_entries: array<ref<CTSidecar>>;
+  private let m_loaded: Bool;
+  private let m_showOnLoadScreen: Bool = true;
+  private let m_panel: wref<inkText>;
+
+  private cb func OnLoad() {
+    this.m_storage = FileSystem.GetStorage("CompletionTracker");
+  }
+
+  public static func Get() -> ref<SidecarStore> {
+    return GameInstance.GetScriptableServiceContainer().GetService(n"CompletionTracker.SidecarStore") as SidecarStore;
+  }
+
+  public func SetShowOnLoadScreen(show: Bool) {
+    this.m_showOnLoadScreen = show;
+    this.RefreshPanelVisibility();
+  }
+
+  public func ShowOnLoadScreen() -> Bool {
+    return this.m_showOnLoadScreen;
+  }
+
+  public func SetPanel(panel: wref<inkText>) {
+    this.m_panel = panel;
+    this.RefreshPanelVisibility();
+    this.ShowFor(null);
+  }
+
+  private func RefreshPanelVisibility() {
+    if IsDefined(this.m_panel) {
+      this.m_panel.SetVisible(this.m_showOnLoadScreen);
+    }
+  }
+
+  // ---- reading: once per menu open, then served from the cache ----
+
+  public func Reload() {
+    ArrayClear(this.m_entries);
+    this.m_loaded = true;
+    if !IsDefined(this.m_storage) {
+      return;
+    }
+    let files = this.m_storage.GetFiles();
+    let i = 0;
+    while i < ArraySize(files) && i < 400 {
+      let name = files[i].GetFilename();
+      if StrEndsWith(name, ".json") {
+        let entry = SidecarStore.Parse(files[i].ReadAsJson());
+        if IsDefined(entry) {
+          ArrayPush(this.m_entries, entry);
+        }
+      }
+      i += 1;
+    }
+  }
+
+  public func EnsureLoaded() {
+    if !this.m_loaded {
+      this.Reload();
+    }
+  }
+
+  private static func Parse(json: ref<JsonVariant>) -> ref<CTSidecar> {
+    if !IsDefined(json) || !json.IsObject() {
+      return null;
+    }
+    let s = new CTSidecar();
+    s.ok = json.GetKeyBool("ok");
+    if !s.ok || !json.HasKey("key") {
+      return s;
+    }
+    let key = json.GetKey("key");
+    s.internalName = key.GetKeyString("internalName");
+    s.saveType = key.GetKeyString("saveType");
+    s.timestamp = key.GetKeyInt64("timestamp");
+    s.playthroughID = key.GetKeyString("playthroughID");
+    s.playTime = key.GetKeyInt64("playTime");
+    let f = CTFigures.Create();
+    f.dlcEp1 = json.GetKeyBool("dlc_ep1");
+    f.overall = SidecarStore.ParseBucket(json.GetKey("overall"));
+    let cats = json.GetKey("categories");
+    let names = CompletionFormat.CategoryNames();
+    let i = 0;
+    while i < 7 {
+      f.cats[i] = SidecarStore.ParseBucket(cats.GetKey(names[i]));
+      i += 1;
+    }
+    s.figures = f;
+    return s;
+  }
+
+  // The percentage is recomputed from the counts, so the scanner's float and the mod's agree.
+  private static func ParseBucket(json: ref<JsonVariant>) -> ref<CTBucket> {
+    let b = new CTBucket();
+    if IsDefined(json) && json.IsObject() {
+      b.done = Cast<Int32>(json.GetKeyInt64("done"));
+      b.total = Cast<Int32>(json.GetKeyInt64("total"));
+      b.failed = Cast<Int32>(json.GetKeyInt64("failed"));
+      b.pct10 = CompletionFormat.Pct10(b.done, b.total);
+    }
+    return b;
+  }
+
+  // Match order (docs/scanner.md): internalName with saveType, then timestamp, then playTime (with the playthrough).
+  public func Lookup(metadata: ref<SaveMetadataInfo>) -> ref<CTSidecar> {
+    this.EnsureLoaded();
+    if !IsDefined(metadata) {
+      return null;
+    }
+    let type = EnumValueToString("inkSaveType", Cast<Int64>(EnumInt(metadata.saveType)));
+    let stamp = Cast<Int64>(metadata.timestamp);
+    let played = Cast<Int64>(metadata.playTime);
+    let pass = 0;
+    while pass < 3 {
+      let i = 0;
+      while i < ArraySize(this.m_entries) {
+        let e = this.m_entries[i];
+        if e.ok {
+          if Equals(pass, 0) && NotEquals(e.internalName, "") && Equals(e.internalName, metadata.internalName) && Equals(e.saveType, type) {
+            return e;
+          }
+          if Equals(pass, 1) && e.timestamp > 0 && Equals(e.timestamp, stamp) {
+            return e;
+          }
+          if Equals(pass, 2) && e.playTime > 0 && Equals(e.playTime, played) && (Equals(e.playthroughID, "") || Equals(e.playthroughID, metadata.playthroughID)) {
+            return e;
+          }
+        }
+        i += 1;
+      }
+      pass += 1;
+    }
+    return null;
+  }
+
+  public func ShowFor(metadata: ref<SaveMetadataInfo>) {
+    if !IsDefined(this.m_panel) {
+      return;
+    }
+    let found = this.Lookup(metadata);
+    if IsDefined(found) {
+      this.m_panel.SetText(CompletionFormat.DetailsText(found.figures));
+    } else {
+      this.m_panel.SetText("No completion figures for this save");
+    }
+  }
+
+  // ---- writing: the save that just completed ----
+
+  // The key is the newest save's play time (the one field the engine hands over without loading it); the load screen
+  // matches it in Lookup's third pass. The file name is the play time in seconds, so a re-save overwrites its own file.
+  public func WriteForLatestSave(figures: ref<CTFigures>) {
+    if !IsDefined(this.m_storage) {
+      return;
+    }
+    let meta = GameInstance.GetSystemRequestsHandler().GetLatestSaveMetadata();
+    let played = Cast<Int64>(meta.playTime);
+    if played <= 0 {
+      return;
+    }
+    let file = this.m_storage.GetFile("save-" + Int64ToString(played) + ".json");
+    if IsDefined(file) {
+      file.WriteText(SidecarStore.ToJson(figures, played, meta.gameVersion));
+      this.m_loaded = false;
+    }
+  }
+
+  // The scanner's shape (tracker/scan.py): pct is a number with one decimal, null when total is 0.
+  private static func ToJson(f: ref<CTFigures>, playTime: Int64, gameVersion: String) -> String {
+    let names = CompletionFormat.CategoryNames();
+    let cats = "";
+    let i = 0;
+    while i < 7 {
+      cats += (i > 0 ? "," : "") + "\"" + names[i] + "\":" + SidecarStore.BucketJson(f.cats[i]);
+      i += 1;
+    }
+    let text = "{\"ok\":true,\"scanner_version\":\"mod\",\"catalogue_hash\":null,\"folder\":null,";
+    text += "\"key\":{\"name\":null,\"internalName\":null,\"timestamp\":null,\"timestampString\":null,\"playthroughID\":null,\"saveType\":null,";
+    text += "\"playTime\":" + Int64ToString(playTime) + ",\"level\":null,\"gameVersion\":\"" + gameVersion + "\"},";
+    text += "\"dlc_ep1\":" + (f.dlcEp1 ? "true" : "false") + ",\"warnings\":[],";
+    text += "\"overall\":" + SidecarStore.BucketJson(f.overall) + ",\"categories\":{" + cats + "}}";
+    return text;
+  }
+
+  private static func BucketJson(b: ref<CTBucket>) -> String {
+    let pct = "null";
+    if b.pct10 >= 0 {
+      pct = IntToString(b.pct10 / 10) + "." + IntToString(b.pct10 % 10);
+    }
+    return "{\"done\":" + IntToString(b.done) + ",\"total\":" + IntToString(b.total) + ",\"failed\":" + IntToString(b.failed) + ",\"pct\":" + pct + "}";
+  }
+}

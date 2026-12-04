@@ -1,0 +1,80 @@
+module CompletionTracker
+
+// D7: a percentage chip at each load-save row's right, and a details panel at the screen's right for the selected save.
+// Sidecars are read once when the menu opens (SidecarStore.Reload) and served from the cache; a row with none shows a dash.
+
+@addField(LoadListItem)
+private let m_ctChip: wref<inkText>;
+
+@addField(LoadGameMenuGameController)
+private let m_ctPanel: wref<inkText>;
+
+@wrapMethod(LoadGameMenuGameController)
+protected cb func OnInitialize() -> Bool {
+  let result = wrappedMethod();
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.Reload();
+    let panel = new inkText();
+    panel.SetName(n"ctDetails");
+    panel.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+    panel.SetFontStyle(n"Regular");
+    panel.SetFontSize(32);
+    panel.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
+    panel.SetAnchor(inkEAnchor.CenterRight);
+    panel.SetAnchorPoint(new Vector2(1.0, 0.5));
+    panel.SetMargin(new inkMargin(0.0, 0.0, 80.0, 0.0));
+    panel.Reparent(this.GetRootCompoundWidget());
+    this.m_ctPanel = panel;
+    store.SetPanel(panel);
+  }
+  return result;
+}
+
+@wrapMethod(LoadListItem)
+public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt isEp1Enabled: Bool) {
+  wrappedMethod(metadata, isVisible, isEp1Enabled);
+  let store = SidecarStore.Get();
+  if !IsDefined(store) {
+    return;
+  }
+  if !IsDefined(this.m_ctChip) {
+    let chip = new inkText();
+    chip.SetName(n"ctChip");
+    chip.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+    chip.SetFontStyle(n"Medium");
+    chip.SetFontSize(30);
+    chip.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
+    chip.SetAnchor(inkEAnchor.CenterRight);
+    chip.SetAnchorPoint(new Vector2(1.0, 0.5));
+    chip.SetMargin(new inkMargin(0.0, 0.0, 24.0, 0.0));
+    chip.Reparent(this.GetRootCompoundWidget());
+    this.m_ctChip = chip;
+  }
+  let found = store.Lookup(metadata);
+  let has = IsDefined(found) && IsDefined(found.figures);
+  this.m_ctChip.SetText(CompletionFormat.ChipText(has, has ? found.figures.overall.pct10 : -1));
+  this.m_ctChip.SetVisible(store.ShowOnLoadScreen());
+}
+
+// Hover updates the details panel with the row's own save.
+@wrapMethod(LoadListItem)
+protected cb func OnHoverOver(evt: ref<inkPointerEvent>) -> Bool {
+  let result = wrappedMethod(evt);
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.ShowFor(this.m_metadata);
+  }
+  return result;
+}
+
+// Keyboard and gamepad selection move focus without a hover.
+@wrapMethod(LoadListItem)
+protected cb func OnSelected(itemController: wref<inkListItemController>, discreteNav: Bool) -> Bool {
+  let result = wrappedMethod(itemController, discreteNav);
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.ShowFor(this.m_metadata);
+  }
+  return result;
+}
