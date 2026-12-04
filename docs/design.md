@@ -11,6 +11,7 @@ recorded here with its date.
 | D4 | Where it shows in game | (a) the journal screen header, and also on the load-save screen, for each save (4 Dec). Board: D4 artboards. |
 | D7 | How a save row on the load-save screen shows it | (a) a percentage chip at the row's right, plus a details panel at the screen's right with the full breakdown for the selected save (4 Dec) |
 | D9 | Reading an old save's progress without loading it | (a) first: figures written at save time plus a scanner outside the game that reads each save's JournalManager node; (b) is the goal: a RED4ext plugin that reads the selected save on hover, with a checking animation, reusing (a)'s parser (4 Dec) |
+| D10 | Compile check of the redscript | (a) the port session's load test (its redscript.log) is the check; if compile errors become numerous, move to (b), the compiler in the sandbox VM against a copy of the game's scripts (4 Dec) |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
 
 ## Consequences of the answers
