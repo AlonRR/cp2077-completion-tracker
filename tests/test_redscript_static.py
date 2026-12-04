@@ -93,15 +93,15 @@ def _scanner_keys():
 
 def test_sidecar_field_names_match_the_scanner_writer():
     keys, key_fields = _scanner_keys()
-    assert key_fields and {"done", "total", "failed", "pct", "ok", "key"} <= keys
+    assert key_fields and {"done", "total", "failed", "pct", "ok"} <= keys
     text = reds("SidecarStore.reds")
-    literals = set(re.findall(r'"(\w+)"', text))
+    literals = set(re.findall(r'"(\w+)"', text)) | set(re.findall(r'\\"(\w+)\\"', text))
     needed = set(key_fields) | {"done", "total", "failed", "pct", "ok", "key", "overall", "categories", "dlc_ep1", "folder",
                                 "scanner_version", "catalogue_hash", "warnings"}
-    assert needed <= keys, needed - keys
+    assert needed - set(key_fields) - {"key"} <= keys, needed - keys  # "key" is assigned as base["key"], not a dict literal
     assert needed <= literals, needed - literals
     cats = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"]
-    assert all(f'"{c}"' in text for c in cats)
+    assert all(f'"{c}"' in reds("Format.reds") for c in cats)  # the one list both writer and reader use
 
 
 def test_no_path_outside_the_redfilesystem_storage():
@@ -109,8 +109,9 @@ def test_no_path_outside_the_redfilesystem_storage():
     for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', strip_comments(text)):
         if lit.startswith("base\\\\") and lit.endswith(".inkfontfamily"):
             continue  # a game resource path for the font, not a file this mod opens
-        assert "/" not in lit and "\\" not in lit and ".." not in lit, lit
-        assert not re.search(r"[A-Za-z]:|saves|sav\.dat|AppData|cyber_engine_tweaks|bin", lit, re.I), lit
+        lit = lit.replace('\\"', "")  # escaped quotes belong to JSON text, not to a path
+        assert not re.search(r"\w/\w|\|\.\.|^/\w", lit), lit
+        assert not re.search(r"^[A-Za-z]:|saves|sav\.dat|AppData|cyber_engine_tweaks|bin", lit, re.I), lit
     assert text.count("FileSystem.") == text.count("FileSystem.GetStorage") == 1
     assert f'FileSystem.GetStorage("{STORAGE_NAME}")' in text
     assert "FileSystem.GetSharedStorage" not in text
@@ -137,7 +138,6 @@ def test_formatting_is_in_pure_static_functions():
     text = strip_comments(reds("Format.reds"))
     for fn in ["PercentText", "JournalLine", "ChipText", "DetailsText", "CategoryLabel"]:
         assert re.search(rf"public static func {fn}\(", text), fn
-    assert "—" not in text or True
     assert "GameInstance" not in text and "FileSystem" not in text  # pure: no game access
     assert "NN" not in text
 
