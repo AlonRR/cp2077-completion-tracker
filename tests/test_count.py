@@ -50,10 +50,8 @@ def cat(res, name):
         ("/quests/minor_activities/watson/ncpd_a/mq_x", "ncpd"),
         ("/quests/main_quest/epilogues/ep_a", "main"),
         ("/quests/main_quest/prologue/q000_x", "main"),
-        ("/quests/arman3_quest/lizzies_bds/bd_1", "main"),
         ("/quests/vehicle_metaquest/thorton_colby", "other"),
         ("/quests/minor_quest/ue_metro_start", "other"),
-        ("/quests/minor_quest/dedra_lucy_hangout", "side"),
         ("/quests/minor_quest/nccab_fare", "side"),
         ("/quests/minor_quest/mws_wat_08_trauma_drama", "other"),
         ("quests/minor_activities/watson", "ncpd"),
@@ -88,6 +86,9 @@ def test_path_beats_type(run):
         "/quests/street_stories/watson/watson_reward",
         "/quests/street_stories/e3_vm_hack_v2/asdasd",
         "ep1/quests/game_version_tracking/x",
+        # mod-added on the port's install (D1: mods' quests do not count): Lizzie's Braindances, Dedra
+        "/quests/arman3_quest/lizzies_bds/bd_1",
+        "/quests/minor_quest/dedra_lucy_hangout",
     ],
 )
 def test_exclusions(run, path):
