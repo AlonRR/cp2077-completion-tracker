@@ -11,6 +11,9 @@ M.RULES = {
     { pattern = "^quests/meta/",                  exclude = true, basis = "inferred" }, -- containers; see docs/counting.md
     { pattern = "^quests/street_stories/[^/]+/[^/]+_reward$", exclude = true, basis = "inferred" }, -- per-district reward entry
     { pattern = "^quests/street_stories/e3_vm_hack_v2/", exclude = true, basis = "inferred" }, -- dev leftover
+    -- mod-added on the port's install (D1: mods' quests never count); a vanilla tree will replace these by a list
+    { pattern = "^quests/arman3_quest/",          exclude = true, basis = "measured" }, -- Lizzie's Braindances (LizziesBDs)
+    { pattern = "^quests/minor_quest/dedra_",     exclude = true, basis = "inferred" }, -- Dedra mod quests
     { pattern = "^ep1/",             category = "ep1",         ep1_flag = true, basis = "measured" },
     { pattern = "^quests/main_quest/",                 category = "main",        basis = "measured" },
     { pattern = "^quests/side_quest/",                 category = "side",        basis = "measured" },
@@ -18,7 +21,6 @@ M.RULES = {
     { pattern = "^quests/minor_quest/ma_",             category = "cyberpsycho", basis = "measured" },
     { pattern = "^quests/street_stories/.+/sts_",   category = "gigs",        basis = "measured" },
     { pattern = "^quests/minor_activities/",           category = "ncpd",        basis = "measured" },
-    { pattern = "^quests/arman3_quest/",               category = "main",        basis = "guess" }, -- typed MainQuest
     { pattern = "^quests/minor_quest/mws_",            category = "other",       basis = "inferred" },
     { pattern = "^quests/minor_quest/ue_",             category = "other",       basis = "inferred" },
     { pattern = "^quests/minor_quest/",                category = "side",        basis = "inferred" }, -- MinorQuest-typed rest
