@@ -2,8 +2,7 @@
 
     uv run python scripts/compare_save_journal.py <JournalManager.bin> <journal_dump.tsv>
 
-A report only: exit code 0 always. The node is parsed with allow_trailing (the real node has further lists after the
-tracked quest); a parse error is printed, not raised."""
+A report only: exit code 0 always. A parse error is printed, not raised. Works on journal_dump.tsv and journal_tree.tsv."""
 
 import csv
 import os
@@ -17,10 +16,10 @@ from tracker.save_journal import JournalFormatError, parse_journal_node  # noqa:
 
 
 def parse_hash(text):
-    """Decimal, 0x hex, with an optional U/L/ULL suffix (as Lua's tostring may give). None if not a number."""
+    """Decimal (signed ones too: the tree TSV has negatives), 0x hex, with an optional U/L/ULL suffix (as Lua's tostring may give). None if not a number."""
     t = re.sub(r"(?i)[ul]+$", "", text.strip())
     try:
-        return int(t, 16) if t.lower().startswith("0x") else int(t)
+        return (int(t, 16) if t.lower().startswith("0x") else int(t)) & 0xFFFFFFFF
     except ValueError:
         return None
 
@@ -40,7 +39,7 @@ def main(argv=None):
     with open(node_path, "rb") as f:
         raw = f.read()
     try:
-        node = parse_journal_node(raw, allow_trailing=True)
+        node = parse_journal_node(raw)
     except JournalFormatError as e:
         print(f"node: cannot parse: {e}")
         return 0
