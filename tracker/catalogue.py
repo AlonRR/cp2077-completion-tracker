@@ -6,6 +6,7 @@ TSV: hash (unsigned u32), path (no leading slash), type, ep1 (0/1). The sort is 
 
 import csv
 import re
+from pathlib import Path
 from dataclasses import dataclass
 
 QUEST_CLASS = "gameJournalQuest"
@@ -52,6 +53,7 @@ def build_catalogue(tree_tsv):
 
 
 def write_catalogue(rows, out_path):
+    Path(out_path).parent.mkdir(parents=True, exist_ok=True)
     with open(out_path, "w", encoding="utf-8", newline="") as f:
         f.write("\t".join(HEADER) + "\n")
         for r in rows:
