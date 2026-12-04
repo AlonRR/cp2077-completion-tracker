@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "probe v3 load test (port session, bus 20261204T184330466-000173523) to confirm the full quest tree incl. Phantom Liberty; save scanner (D9 a) on feat/scanner; then the redscript display"
+    next:     "port load tests queued for 4-5 Dec: probe v3 + vanilla profile (bus 20261204T184330466-000173523, 20261204T193309626-000176502), then the mod first compile (bus 20261204T201830915-000179224); then ship the vanilla catalogue, fix compile errors, hand check against the journal on two saves"
     trackers: [docs/brief.md]
     review:   2026-12-04
