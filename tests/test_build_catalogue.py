@@ -80,3 +80,13 @@ def test_cli_missing_input_exits_nonzero(tmp_path):
     r = subprocess.run([sys.executable, str(ROOT / "scripts" / "build_catalogue.py"), str(tmp_path / "nope.tsv"), "-o",
                         str(tmp_path / "o.tsv")], capture_output=True, text=True)
     assert r.returncode != 0
+
+
+def test_cli_creates_missing_output_folder(tmp_path):
+    # found by the save fixer session's real-save check (4 Dec 2026): -o into a folder that did not exist failed
+    p = write_tree(tmp_path, [row(1, "/quests/side_quest/sq001")])
+    out = tmp_path / "not" / "yet" / "catalogue.tsv"
+    r = subprocess.run([sys.executable, str(ROOT / "scripts" / "build_catalogue.py"), str(p), "-o", str(out)],
+                       capture_output=True, text=True)
+    assert r.returncode == 0, r.stderr
+    assert [x.hash for x in read_catalogue(out)] == [1]
