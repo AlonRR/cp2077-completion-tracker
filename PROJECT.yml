@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "D1-D5 with the user (docs/design.md); journal_dump probe load test asked of the port session, bus 20261204T173128220-000169196"
+    next:     "probe v3 load test (port session, bus 20261204T184330466-000173523) to confirm the full quest tree incl. Phantom Liberty; save scanner (D9 a) on feat/scanner; then the redscript display"
     trackers: [docs/brief.md]
     review:   2026-12-04
