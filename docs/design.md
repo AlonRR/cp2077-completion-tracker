@@ -10,7 +10,7 @@ recorded here with its date.
 | D3 | Failed or missed jobs | (a) count as resolved (they cannot be redone), with a separate "failed" figure (4 Dec) |
 | D4 | Where it shows in game | (a) the journal screen header, and also on the load-save screen, for each save (4 Dec). Board: D4 artboards. |
 | D7 | How a save row on the load-save screen shows it | (a) a percentage chip at the row's right, plus a details panel at the screen's right with the full breakdown for the selected save (4 Dec) |
-| D9 | Reading an old save's progress without loading it | open: the user wants it; options in the reply of 4 Dec, research under way |
+| D9 | Reading an old save's progress without loading it | (a) first: figures written at save time plus a scanner outside the game that reads each save's JournalManager node; (b) is the goal: a RED4ext plugin that reads the selected save on hover, with a checking animation, reusing (a)'s parser (4 Dec) |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
 
 ## Consequences of the answers
