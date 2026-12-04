@@ -7,8 +7,10 @@ recorded here with its date.
 |----|----------|--------|
 | D1 | Which journal kinds count toward 100% | (a) every quest kind the journal lists: main, side, gigs, NCPD hustles, cyberpsychos, vehicle and apartment offers (4 Dec). Quests added by other mods are left out. |
 | D2 | Phantom Liberty | (a) counted when the DLC is installed, also shown as its own line (4 Dec) |
-| D3 | Failed or missed jobs | open: the user asked whether a job can fail at all; the probe's late-save run measures it |
+| D3 | Failed or missed jobs | (a) count as resolved (they cannot be redone), with a separate "failed" figure (4 Dec) |
 | D4 | Where it shows in game | (a) the journal screen header, and also on the load-save screen, for each save (4 Dec). Board: D4 artboards. |
+| D7 | How a save row on the load-save screen shows it | (a) a percentage chip at the row's right, plus a details panel at the screen's right with the full breakdown for the selected save (4 Dec) |
+| D9 | Reading an old save's progress without loading it | open: the user wants it; options in the reply of 4 Dec, research under way |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
 
 ## Consequences of the answers
