@@ -456,8 +456,9 @@ def test_tree_folders_phases_and_objectives(sim):
     sim.run(10)
     _, rows = read_tree(sim.folder)
     by_id = {r["id"]: r for r in rows}
-    assert by_id["quests"]["depth"] == "0" and by_id["quests"]["class"] == "gameJournalFolderEntry"
-    assert by_id["quests"]["state"] == "" and by_id["quests"]["type"] == ""
+    by_path = {r["path"]: r for r in rows}
+    assert by_path["quests"]["depth"] == "0" and by_path["quests"]["class"] == "gameJournalFolderEntry"
+    assert by_path["quests"]["state"] == "" and by_path["quests"]["type"] == ""
     assert by_id["ep1"]["depth"] == "0" and by_id["ep1"]["ep1"] == "true"
     assert by_id["q307_tomorrow"]["path"] == "ep1/quests/main_quest/q307_tomorrow"
     ph = by_id["sts_ph1"]
