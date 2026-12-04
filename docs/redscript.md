@@ -1,0 +1,82 @@
+# The redscript side
+
+Sources: `mod/r6/scripts/CompletionTracker/*.reds`, all `module CompletionTracker`. Nothing here has been compiled or run:
+no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the load test goes through the port session).
+`tests/test_redscript_static.py` checks only what text can show (bridge methods and types, names, sidecar keys, paths).
+
+## Files
+
+| File | Holds |
+|---|---|
+| `Format.reds` | `CTBucket`, `CTFigures` (data) and `CompletionFormat`, pure static text functions: `PercentText`, `ChipText`, `JournalLine`, `DetailsText`, `CategoryLabel`, `Pct10`. No game access. |
+| `CompletionSystem.reds` | `CompletionSystem extends ScriptableSystem`: the methods of `docs/bridge.md` to the letter, plus `RequestRefresh`, `ShowInJournal`, `AttachHeader`, `UpdateHeader`. Pending figures become committed at `Commit()`, which redraws the journal line. |
+| `SidecarStore.reds` | `SidecarStore extends ScriptableService`: owns the one RedFileSystem storage `CompletionTracker`, reads every `*.json` once per menu open into a cache, matches rows, writes the mod's sidecar. |
+| `JournalHeader.reds` | the `questLogGameController` hooks. |
+| `LoadScreen.reds` | the `LoadListItem` and `LoadGameMenuGameController` hooks. |
+
+## One sidecar format
+
+The mod writes the scanner's shape (`docs/scanner.md`, `tracker/scan.py`): `ok`, `scanner_version` (`"mod"`), `catalogue_hash`
+and `folder` (null), `key{...}`, `dlc_ep1`, `warnings`, `overall`, `categories` (seven names), each `{done,total,failed,pct}`.
+The loader reads both writers' files from the same folder; it recomputes the percentage from the counts and ignores
+`scanner_version` and `catalogue_hash` (no staleness check yet). An `ok: false` file shows a dash.
+Where the files are: `r6/storages/CompletionTracker/` (RedFileSystem). The scanner's `--out` must point there for the load
+screen to see its files. The saves folder is never read or written.
+
+Matching a row to a sidecar (three passes): `internalName` with `saveType`; then `timestamp`; then `playTime` (with
+`playthroughID` when the sidecar has one). The mod's own file has only `playTime` and `gameVersion` in its key (that is all
+`GetLatestSaveMetadata` gives without loading), so it matches in pass three and is named `save-<playTime seconds>.json`.
+
+## Hooks
+
+| Hook | Wraps | What it does |
+|---|---|---|
+| `@wrapMethod(questLogGameController) OnInitialize` | journal screen opens | adds an `inkText` under the root, hands it to the system, calls `RequestRefresh()` (the flag Lua's `TakeRefreshRequest` reads) |
+| `@wrapMethod(questLogGameController) OnJournalReady` | counts ready | `UpdateHeader()`; the line is hidden when "show in journal" is off or nothing was committed |
+| `@wrapMethod(LoadGameMenuGameController) OnInitialize` | load screen opens | `Reload()` the cache once, adds the details panel (right edge, centred), hides it when "show on load screen" is off |
+| `@wrapMethod(LoadListItem) SetMetadata` | each row | adds a right-aligned chip (`NN.N%` or a dash, no error when there is no sidecar) |
+| `@wrapMethod(LoadListItem) OnHoverOver` and `OnSelected` | hover, keyboard or pad focus | the details panel shows that row's breakdown from the cache |
+
+The show-on-load-screen setting reaches the store through `SetSettings`; in a main menu before any game was loaded it is
+the default (true), since only the CET settings file holds the user's choice.
+
+## Guessed (not in `docs/research/display-and-saves.md`, or only as a name)
+
+1. `questLogGameController.OnJournalReady(entry: wref<JournalEntry>)`: the parameter list is a guess; the name is real.
+   `OnInitialize() -> Bool` and `GetPlayerControlledObject().GetGame()` as the way to a `GameInstance` there.
+2. `LoadListItem.OnHoverOver(evt: ref<inkPointerEvent>)` and `OnSelected(itemController: wref<inkListItemController>, discreteNav: Bool)`
+   exist on `LoadListItem` (it extends a button/list item class); `this.m_metadata` is the field the research names.
+3. `SetMetadata(metadata, isVisible, opt isEp1Enabled)` is from the research (two mods), not yet compiled.
+4. Widget parenting: `this.GetRootCompoundWidget()` for both the row chip and the screen panel; the real container, margins,
+   font family path, font size and colour are guesses (the research says the layout resource was not read).
+5. Codeware `ScriptableService`: `OnLoad`, `GameInstance.GetScriptableServiceContainer().GetService(n"Module.Class")`.
+   A service is used because the load screen also runs in the main menu where no game session (and so no `ScriptableSystem`)
+   exists; the bridge's `CompletionSystem` stays a `ScriptableSystem` because Lua looks it up that way.
+6. RedFileSystem: class name `FileSystemStorage`, `FileSystem.GetStorage(name)`, `GetFiles()`, `GetFile(name)`,
+   `File.GetFilename()`, `ReadAsJson()`, `WriteText(text)`. The research lists the method names, not the types.
+   RedData: `JsonVariant.IsObject/HasKey/GetKey/GetKeyBool/GetKeyInt64/GetKeyString`; what a JSON `null` reads as
+   (the scanner writes nulls) is assumed to be an empty string or 0.
+7. `GameInstance.GetSystemRequestsHandler().GetLatestSaveMetadata()` with a `playTime` convertible to `Int64` and a
+   `gameVersion` String; whether it already describes the new save in `OnSavingComplete`'s aftermath, and whether its
+   `playTime` equals the row's `SaveMetadataInfo.playTime`, is unmeasured (research Q2 open).
+8. `EnumValueToString("inkSaveType", ...)` equals the scanner's `saveType` text (itself assumed, `docs/scanner.md`).
+9. `HDRColor`, `inkMargin`, `Vector2` constructors, `inkText.SetFontStyle(n"Medium")`.
+10. The source holds the UTF-8 characters `·` and the dash; if the compiler or font drops them, use ASCII.
+
+## What a compile check must confirm (`scc`, in the sandbox VM, against a scratch copy of the game's scripts plus Codeware, RedFileSystem, RedData)
+
+- every file compiles, and each `@wrapMethod` finds its target with exactly the signature written (items 1 to 3);
+- the types and members of items 5 to 7 exist; `@addField` private fields are accepted;
+- `redscript-cli lint` has no `unforwarded_wrap_method` (each wrapper calls `wrappedMethod`).
+
+## What a load test must confirm (port session, one change per test)
+
+1. The mod loads with no redscript error at start (a compile failure disables the whole script cache: check the log first).
+2. Lua finds `CompletionTracker.CompletionSystem` (the "not found" line is gone from CET's log).
+3. Journal open: a line at the top, visible and legible, not overlapping the filter row; its text matches the CET count after
+   about a second; hidden when the setting is off.
+4. Make a manual save: `r6/storages/CompletionTracker/save-<n>.json` appears; its `playTime` equals the new row's.
+   Quick and auto saves: check each.
+5. Load screen from the main menu with no game loaded: each row has a chip (dash when none), the panel shows on hover and on
+   pad or keyboard selection, 100+ saves open without a stall (research open question 5), nothing logged.
+6. Scanner files copied into the storage folder show the same way (and `ok: false` shows a dash).
