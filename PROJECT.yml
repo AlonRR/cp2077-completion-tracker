@@ -1,0 +1,9 @@
+# The projects this repo holds. Schema: SCHEMA.md in project-ledger
+schema: 1
+projects:
+  - name:     Cyberpunk 2077 completion tracker
+    kind:     build
+    state:    active
+    next:     "settle the design with the user (what counts, where it shows, framework)"
+    trackers: [docs/brief.md]
+    review:   2026-12-04

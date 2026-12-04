@@ -1,0 +1,8 @@
+# CLAUDE.md
+
+Read `docs/brief.md` first, then `local.md` (untracked: this machine's addresses): it is this repo's goal, scope, constraints and the facts so far. The user-level rules apply (open items
+at the end of every reply, question IDs, commits as `type(scope): summary`, Gitea only, test-first).
+
+- **The game install belongs to the cp2077 port session** ((its bus address is in `local.md`)): never change the game folder, launch the
+  game or touch saves; ask it for load and play tests (`docs/brief.md`, Constraints).
+- **Never commit a save file or game files.**

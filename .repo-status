@@ -1,0 +1,6 @@
+# .repo-status -- the publish decision, where tooling can read it.
+# Template: publish-status.example in repo-secret-scan. One of: never | maybe | not-yet | ready | public.
+
+publish: not-yet
+reason:  a Cyberpunk 2077 mod meant for Nexus once it works; publishing is the user's decision under its own ID
+review:  2026-12-04
