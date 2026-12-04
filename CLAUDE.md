@@ -6,3 +6,5 @@ at the end of every reply, question IDs, commits as `type(scope): summary`, Gite
 - **The game install belongs to the cp2077 port session** ((its bus address is in `local.md`)): never change the game folder, launch the
   game or touch saves; ask it for load and play tests (`docs/brief.md`, Constraints).
 - **Never commit a save file or game files.**
+- **A check for machine details names patterns, never the real names**: a test that greps for the user name or host name
+  puts them in the repo itself, and the push gate refuses the commit (4 Dec 2026).
