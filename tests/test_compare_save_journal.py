@@ -15,7 +15,7 @@ def load():
 
 
 def write_node(path, rows):
-    data = struct.pack("<I", len(rows)) + b"".join(struct.pack("<4I", h, s, 0, 0) for h, s in rows) + struct.pack("<I", 0)
+    data = struct.pack("<II", 229, len(rows)) + b"".join(struct.pack("<II", h, s) + bytes(7) for h, s in rows) + struct.pack("<I", 0)
     path.write_bytes(data)
 
 
@@ -65,3 +65,13 @@ def test_bad_node_is_reported_not_raised(tmp_path, capsys):
     tsv.write_text(V2, encoding="utf-8")
     assert load().main([str(node), str(tsv)]) == 0
     assert "offset" in capsys.readouterr().out
+
+
+def test_negative_signed_hash_in_tsv(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(0xFFFFFFFF, 2)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2 + "a\t-1\tp\tq\tActive\t\tA\t\n", encoding="utf-8")
+    load().main([str(node), str(tsv)])
+    out = capsys.readouterr().out
+    assert "matched by hash: 1" in out and "state agree: 1" in out
