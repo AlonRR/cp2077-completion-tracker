@@ -33,10 +33,10 @@ def test_report_counts(tmp_path, capsys):
     assert "entries in node: 4" in out
     assert "entries in tsv: 3" in out
     assert "matched by hash: 2" in out
-    assert "agree: 1" in out and "differ: 1" in out
+    assert "state agree: 1, differ: 1" in out
     assert "only in node: 2" in out and "only in tsv: 1" in out
-    assert "Active: 1 of 1 agree" in out
-    assert "Failed: 0 of 1 agree" in out
+    assert "tsv state Active: 1 of 1 agree" in out
+    assert "tsv state Failed: 0 of 1 agree" in out
 
 
 def test_hex_and_suffixed_hashes(tmp_path, capsys):
