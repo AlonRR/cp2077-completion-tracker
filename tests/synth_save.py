@@ -27,10 +27,11 @@ def name_bytes(s):
     return packed_int(-len(s)) + s.encode("ascii")
 
 
-def make_save(nodes, chunk=64, base=200):
+def make_save(nodes, chunk=64, base=None):
     """nodes: list of (name, payload bytes). Header, FZLC table, 4ZLX chunks of `chunk` bytes, EDON table, trailer."""
     data = b"".join(p for _, p in nodes)
     pieces = [data[i:i + chunk] for i in range(0, len(data), chunk)]
+    base = base or max(200, 35 + 12 * len(pieces) + 16)
     body, table, off = b"", [], base
     for p in pieces:
         c = b"4ZLX" + struct.pack("<I", len(p)) + lz4.block.compress(p, store_size=False)
