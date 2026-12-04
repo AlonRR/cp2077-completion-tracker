@@ -11,7 +11,8 @@ ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 PROBE = os.path.join(ROOT, "probe", "journal_dump", "init.lua")
 
 PRELUDE = r"""
-SIM = { now = 0, gameT = 0, handlers = {}, pre = true, hasPlayer = false, calls = {}, sc = {} }
+SIM = { now = 0, gameT = 0, handlers = {}, pre = true, hasPlayer = false, calls = {}, sc = {}, frame = 0, perFrame = {},
+        childOf = {}, byString = {} }
 os.clock = function() return SIM.now end
 os.time = function() return 1793300000 + math.floor(SIM.now) end
 function print() end
@@ -49,10 +50,29 @@ local tree = {
     node("q307_tomorrow", ep1m, Q, "MainQuest", "Inactive"),
 }
 local function add(n) tree[#tree + 1] = n return n end
+local PHONE, PIN, LINK, POI = "gameJournalPhoneMessage", "gameJournalQuestMapPin", "gameJournalQuestCodexLink",
+    "gameJournalQuestPointOfInterestMapPin"
 add(node("q001_o1", tree[10], O, nil, "Active")); add(node("q001_o2", tree[10], O, nil, "Succeeded"))
 add(node("sts_o1", tree[16], O, nil, "Active")); add(node("sts_o2", tree[16], O, nil, "Inactive"))
 add(node("ncpd_o1", district, O, nil, "Succeeded")); add(node("ncpd_o2", district, O, nil, "Succeeded"))
 add(node("ncpd_o3", district, O, nil, "Active"))
+-- a Phantom Liberty quest with a phase and objectives
+local q307 = tree[20]
+assert(q307.id == "q307_tomorrow" and tree[10].id == "q001_ph1" and tree[16].id == "sts_ph1")
+local q307ph = add(node("q307_ph1", q307, P, nil, "Active"))
+add(node("q307_o1", q307ph, O, nil, "Active")); add(node("q307_o2", q307ph, O, nil, "Succeeded"))
+-- map pins and codex links hang under quests and objectives: counted, never emitted
+add(node("pin_q001", tree[10], PIN, nil, "Active"))
+add(node("link_q001", tree[10], LINK, nil, "Active"))
+add(node("poi_sts", tree[16], POI, nil, "Active")); add(node("pin_sts", tree[16], PIN, nil, "Active"))
+add(node("pin_q307", q307ph, PIN, nil, "Active"))
+-- branches that are not quests: never walked
+local contacts = node("contacts", nil, F)
+local judy = node("judy", contacts, F)
+local codex = node("codex", nil, F)
+add(contacts); add(judy); add(codex)
+add(node("msg1", judy, PHONE, nil, "Active")); add(node("msg2", judy, PHONE, nil, "Active"))
+add(node("codex_entry", codex, F))
 local all = {}
 for i, n in ipairs(tree) do
     n.hash = 7000 + i
@@ -122,6 +142,8 @@ local function synthNode(id, parent, class, state, hash)
 end
 function jm:GetChildren(e, filter)
     rec("jm:GetChildren")
+    SIM.childOf[#SIM.childOf + 1] = e.__n.id
+    SIM.perFrame[SIM.frame] = (SIM.perFrame[SIM.frame] or 0) + 1
     local f = filter
     SIM.childFilter = f
     if SIM.sc.noChildrenOn == e.__n.id then error("GetChildren: bad argument") end
@@ -134,16 +156,27 @@ function jm:GetChildren(e, filter)
     for _, n in ipairs(tree) do
         if n.parent == e.__n and pass(n) then out[#out + 1] = wrap(n) end
     end
-    if SIM.sc.deepChain and e.__n == ep1 then out[#out + 1] = wrap(synthNode("deep1", ep1, F, nil, 900001)) end
+    if SIM.sc.deepChain and e.__n == root then out[#out + 1] = wrap(synthNode("deep1", root, F, nil, 900001)) end
     if SIM.sc.deepChain and e.__n.id:match("^deep(%d+)$") then
         local k = tonumber(e.__n.id:match("^deep(%d+)$"))
         out[#out + 1] = wrap(synthNode("deep" .. (k + 1), e.__n, F, nil, 900001 + k))
     end
     if SIM.sc.manyChildren and e.__n == ma then
-        for i = 1, 20100 do out[#out + 1] = wrap(synthNode("bulk" .. i, ma, O, "Active", 100000 + i)) end
+        for i = 1, SIM.sc.manyChildren do out[#out + 1] = wrap(synthNode("bulk" .. i, ma, O, "Active", 100000 + i)) end
     end
     if SIM.sc.pairReturn then return true, out end
     return out
+end
+-- GetEntryByString(path, className): the entry only when the class name matches its class exactly; the real class of
+-- the quest folder is not known, so the fake accepts the plain folder class only
+function jm:GetEntryByString(p, cls)
+    rec("jm:GetEntryByString")
+    SIM.byString[#SIM.byString + 1] = p .. "|" .. cls
+    if SIM.sc.noByString then error("GetEntryByString: unavailable") end
+    for _, n in ipairs(tree) do
+        if path(n) == p and n.class == cls then return wrap(n) end
+    end
+    return nil
 end
 -- state-changing methods exist so a wrong call is recorded, not crashing
 for _, m in ipairs({ "ChangeEntryState", "SetEntryVisited", "TrackEntry", "UntrackEntry", "SetEntryTracked" }) do
@@ -179,13 +212,15 @@ function Game.GetJournalManager()
 end
 
 -- frame loop: seconds of real time at 20 fps; the game clock runs 8x once out of pre-game
-function SIM.run(seconds)
+function SIM.step()
     local dt = 0.05
-    for _ = 1, math.floor(seconds / dt) do
-        SIM.now = SIM.now + dt
-        if not SIM.pre then SIM.gameT = SIM.gameT + dt * 8 end
-        if SIM.handlers.onUpdate then SIM.handlers.onUpdate(dt) end
-    end
+    SIM.frame = SIM.frame + 1
+    SIM.now = SIM.now + dt
+    if not SIM.pre then SIM.gameT = SIM.gameT + dt * 8 end
+    if SIM.handlers.onUpdate then SIM.handlers.onUpdate(dt) end
+end
+function SIM.run(seconds)
+    for _ = 1, math.floor(seconds / 0.05) do SIM.step() end
 end
 """
 
@@ -212,6 +247,18 @@ def sim(tmp_path, monkeypatch):
 
         def run(self, seconds):
             S["run"](seconds)
+
+        def step(self):
+            S["step"]()
+
+        def children_asked(self):
+            return [S["childOf"][i] for i in range(1, len(S["childOf"]) + 1)]
+
+        def by_string(self):
+            return [S["byString"][i] for i in range(1, len(S["byString"]) + 1)]
+
+        def max_children_per_frame(self):
+            return max(S["perFrame"][k] for k in S["perFrame"])
 
         def ready(self):
             self.set(pre=False, hasPlayer=True)
@@ -372,7 +419,7 @@ def test_no_state_changing_call(sim):
     assert calls, "the fake recorded nothing, so the check proves nothing"
     assert [c for c in calls if c.startswith("MUTATE")] == []
     readonly = {"jm:GetQuests", "jm:GetEntryState", "jm:GetParentEntry", "jm:IsEp1Entry", "jm:GetEntryHash",
-                "jm:GetChildren", "entry:GetId", "entry:GetType", "entry:GetTitle", "entry:GetClassName",
+                "jm:GetChildren", "jm:GetEntryByString", "entry:GetId", "entry:GetType", "entry:GetTitle", "entry:GetClassName",
                 "GetLocalizedText", "Game.GetLocalizedTextByKey"}
     assert set(calls) <= readonly
 
@@ -434,9 +481,9 @@ def test_tree_header_and_total(sim):
     sim.run(10)
     header, rows = read_tree(sim.folder)
     assert header == ["depth", "hash", "id", "path", "class", "state", "type", "ep1", "err"]
-    assert len(rows) == 27
+    assert len(rows) == 29
     assert all(len(r) == len(header) for r in rows)
-    assert len({r["path"] for r in rows}) == 27, "an entry was written twice"
+    assert len({r["path"] for r in rows}) == 29, "an entry was written twice"
 
 
 def test_tree_holds_quest_not_returned_by_getquests(sim):
@@ -459,7 +506,8 @@ def test_tree_folders_phases_and_objectives(sim):
     by_path = {r["path"]: r for r in rows}
     assert by_path["quests"]["depth"] == "0" and by_path["quests"]["class"] == "gameJournalFolderEntry"
     assert by_path["quests"]["state"] == "" and by_path["quests"]["type"] == ""
-    assert by_id["ep1"]["depth"] == "0" and by_id["ep1"]["ep1"] == "true"
+    assert by_path["ep1/quests"]["depth"] == "1" and by_path["ep1/quests"]["ep1"] == "true"
+    assert "ep1" not in by_path, "the ep1 root is above the quest folder: not a start"
     assert by_id["q307_tomorrow"]["path"] == "ep1/quests/main_quest/q307_tomorrow"
     ph = by_id["sts_ph1"]
     assert (ph["class"], ph["path"], ph["depth"]) == (
@@ -482,7 +530,7 @@ def test_children_pair_return_form(sim):
     sim.ready()
     sim.run(10)
     _, rows = read_tree(sim.folder)
-    assert len(rows) == 27
+    assert len(rows) == 29
 
 
 def test_getchildren_error_on_one_entry_is_kept(sim):
@@ -509,11 +557,12 @@ def test_summary_tree_lines(sim):
     sim.ready()
     sim.run(10)
     s = read_summary(sim.folder)
-    assert s["tree_rows_total"] == "27"
-    assert s["tree_class gameJournalFolderEntry"] == "8"
+    assert s["tree_rows_total"] == "29"
+    assert s["tree_class gameJournalFolderEntry"] == "7"
     assert s["tree_class gameJournalQuest"] == "10"
-    assert s["tree_class gameJournalQuestPhase"] == "2"
-    assert s["tree_class gameJournalQuestObjective"] == "7"
+    assert s["tree_class gameJournalQuestPhase"] == "3"
+    assert s["tree_class gameJournalQuestObjective"] == "9"
+    assert not any(k.startswith("tree_class") and ("Pin" in k or "Link" in k) for k in s)
     assert s["tree_quest_class_entries"] == "10"
     assert s["getquests_count"] == "9"
     assert s["tree_quest_class_not_in_getquests"] == "1"
@@ -523,12 +572,111 @@ def test_summary_tree_lines(sim):
     assert s["tree_cap_hit"] == "false"
 
 
-def test_tree_cap_stops_at_20000_rows(sim):
-    sim.set(manyChildren=True)
+def test_tree_cap_stops_at_50000_rows(sim):
+    sim.set(manyChildren=50100)
+    sim.ready()
+    sim.run(40)
+    _, rows = read_tree(sim.folder)
+    assert len(rows) == 50000
+    s = read_summary(sim.folder)
+    assert s["tree_cap_hit"] == "true" and s["tree_rows_total"] == "50000"
+    assert (sim.folder / "journal_dump.done").read_text() == "ok"
+
+
+def test_contacts_and_codex_are_not_walked(sim):
     sim.ready()
     sim.run(10)
     _, rows = read_tree(sim.folder)
-    assert len(rows) == 20000
+    ids = {r["id"] for r in rows}
+    assert not ids & {"contacts", "judy", "msg1", "msg2", "codex", "codex_entry"}
+    assert not any(r["class"] == "gameJournalPhoneMessage" for r in rows)
+    asked = sim.children_asked()
+    assert asked, "no GetChildren call recorded, so the check proves nothing"
+    assert not set(asked) & {"contacts", "judy", "msg1", "msg2", "codex", "codex_entry"}
+
+
+def test_map_pins_and_codex_links_counted_not_emitted(sim):
+    sim.ready()
+    sim.run(10)
+    _, rows = read_tree(sim.folder)
+    skipped = {"pin_q001", "link_q001", "poi_sts", "pin_sts", "pin_q307"}
+    assert not skipped & {r["id"] for r in rows}
+    assert not set(sim.children_asked()) & skipped, "a skipped row was descended into"
     s = read_summary(sim.folder)
-    assert s["tree_cap_hit"] == "true" and s["tree_rows_total"] == "20000"
+    assert s["tree_skipped_class gameJournalQuestMapPin"] == "3"
+    assert s["tree_skipped_class gameJournalQuestCodexLink"] == "1"
+    assert s["tree_skipped_class gameJournalQuestPointOfInterestMapPin"] == "1"
+    assert s["tree_skipped_total"] == "5"
+    assert s["tree_rows_total"] == "29"
+
+
+def test_quest_roots_found_by_ancestors_and_by_string(sim):
+    sim.ready()
+    sim.run(10)
+    s = read_summary(sim.folder)
+    assert s["start_root quests"] == "ancestors,GetEntryByString"
+    assert s["start_root ep1/quests"] == "ancestors,GetEntryByString"
+    # the real class name of the quest folder is unknown: the primary-folder class is tried first, then the plain one
+    assert s["getentrybystring quests gameJournalPrimaryFolderEntry"] == "null"
+    assert s["getentrybystring quests gameJournalFolderEntry"] == "found"
+    assert s["getentrybystring ep1/quests gameJournalFolderEntry"] == "found"
+    assert "quests|gameJournalPrimaryFolderEntry" in sim.by_string()
+
+
+def test_walk_survives_getentrybystring_error(sim):
+    sim.set(noByString=True)
+    sim.ready()
+    sim.run(10)
+    s = read_summary(sim.folder)
+    assert s["start_root quests"] == "ancestors" and s["start_root ep1/quests"] == "ancestors"
+    assert s["getentrybystring quests gameJournalFolderEntry"].startswith("error")
+    assert s["tree_rows_total"] == "29"
+    assert (sim.folder / "journal_dump.done").read_text() == "ok"
+
+
+def test_summary_quests_per_folder_and_type(sim):
+    sim.ready()
+    sim.run(10)
+    s = read_summary(sim.folder)
+    assert s["quests_in quests/main_quest"] == "1"
+    assert s["quests_in quests/side_quest"] == "3"
+    assert s["quests_in quests/street_stories"] == "4"
+    assert s["quests_in quests/minor_activities"] == "1"
+    assert s["quests_in ep1/quests/main_quest"] == "1"
+    assert s["quests_of_type MainQuest"] == "2"
+    assert s["quests_of_type SideQuest"] == "2"
+    assert s["quests_of_type StreetStory"] == "2"
+    assert s["quests_of_type Contract"] == "2"
+    assert s["quests_of_type MinorQuest"] == "1" and s["quests_of_type CyberPsycho"] == "1"
+    assert s["ep1_objective_state Active"] == "1" and s["ep1_objective_state Succeeded"] == "1"
+    assert not any(k.startswith("ep1_objective_state") and k.endswith(("Failed", "Inactive")) for k in s)
+
+
+def test_walk_is_spread_over_frames(sim):
+    sim.set(manyChildren=2000)
+    sim.ready()
+    done = sim.folder / "journal_dump.done"
+    for _ in range(400):
+        sim.step()
+        if done.exists():
+            break
+    assert done.exists() and done.read_text() == "ok"
+    _, rows = read_tree(sim.folder)
+    assert len(rows) == 29 + 2000
+    s = read_summary(sim.folder)
+    assert s["tree_rows_total"] == str(29 + 2000)
+    assert int(s["entries_per_frame_limit"]) == 300
+    assert int(s["max_entries_per_frame"]) <= 300
+    assert int(s["frames_used"]) >= (29 + 2000) // 300
+    # measured outside the probe: GetChildren is called once per walked entry
+    assert sim.max_children_per_frame() <= 300
+
+
+def test_no_output_until_the_walk_has_finished(sim):
+    sim.set(manyChildren=2000)
+    sim.ready()
+    sim.run(4)   # past the 30 game seconds wait, a few frames into the walk
+    assert sim.calls().count("jm:GetChildren") > 0, "the walk has not started"
+    assert not list(sim.folder.iterdir()), "files written while the walk is still running"
+    sim.run(20)
     assert (sim.folder / "journal_dump.done").read_text() == "ok"
