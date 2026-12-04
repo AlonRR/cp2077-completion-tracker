@@ -19,7 +19,7 @@ def run():
 
     def go(records, opts=None):
         recs = rt.table_from([rt.table_from(r) for r in records])
-        o = rt.table_from(opts or {})
+        o = rt.table_from(opts or {}, recursive=True)
         return mod.count(recs, o)
 
     go.rt, go.mod = rt, mod
@@ -54,7 +54,7 @@ def cat(res, name):
     ],
 )
 def test_category_rules(run, path, name):
-    res = run([rec(path)])
+    res = run([rec(path)], {"dlc_installed": True})
     assert cat(res, name) == (1, 1, 0)
     assert res.overall.total == 1
     assert len(res.unclassified) == 0
