@@ -10,3 +10,4 @@ dev = ["pytest", "lupa"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
+addopts = "-p no:faulthandler"
