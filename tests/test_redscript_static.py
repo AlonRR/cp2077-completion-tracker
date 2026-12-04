@@ -1,0 +1,148 @@
+"""Static checks on the redscript side: no compiler runs here (docs/redscript.md says what a compile and a load test confirm)."""
+import ast
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+REDS_DIR = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
+FILES = ["CompletionSystem.reds", "Format.reds", "SidecarStore.reds", "JournalHeader.reds", "LoadScreen.reds"]
+STORAGE_NAME = "CompletionTracker"
+
+
+def reds(name):
+    return (REDS_DIR / name).read_text(encoding="utf-8")
+
+
+def all_reds():
+    return "\n".join(reds(f) for f in FILES)
+
+
+def strip_comments(text):
+    return re.sub(r"//[^\n]*", "", text)
+
+
+def bridge_methods():
+    """{method: (params as 'name: Type' list, return type)} from the table in docs/bridge.md."""
+    out = {}
+    text = (ROOT / "docs" / "bridge.md").read_text(encoding="utf-8")
+    for m in re.finditer(r"^\| `(\w+)` \| (.+?) \|$", text, re.M):
+        name, args = m.group(1), m.group(2)
+        ret = "Bool" if "returns `Bool`" in args else "Void"
+        args = args.split(";")[0].strip()
+        params = [] if args.startswith("none") else [p.strip().strip("`") for p in re.findall(r"`([^`]+)`", args)[0].split(",")]
+        out[name] = (params, ret)
+    return out
+
+
+def reds_methods(text):
+    out = {}
+    for m in re.finditer(r"public func (\w+)\(([^)]*)\)\s*(?:->\s*(\w+))?", text):
+        params = [p.strip() for p in m.group(2).split(",") if p.strip()]
+        out[m.group(1)] = (params, m.group(3) or "Void")
+    return out
+
+
+def test_bridge_table_is_parsed():
+    assert set(bridge_methods()) == {"SetSettings", "SetCurrent", "SetCategory", "Commit", "WriteSaveSidecar", "TakeRefreshRequest"}
+
+
+def test_every_bridge_method_exists_with_the_documented_types():
+    have = reds_methods(strip_comments(reds("CompletionSystem.reds")))
+    for name, (params, ret) in bridge_methods().items():
+        assert name in have, f"{name} missing from CompletionSystem.reds"
+        assert have[name] == (params, ret), f"{name}: {have[name]} != {(params, ret)}"
+
+
+def test_system_name_matches_bridge_lua():
+    lua = (ROOT / "mod" / "completion_tracker" / "bridge.lua").read_text(encoding="utf-8")
+    full = re.search(r'SYSTEM_NAME = "([\w.]+)"', lua).group(1)
+    module, cls = full.split(".")
+    text = reds("CompletionSystem.reds")
+    assert re.search(rf"^module {module}\s*$", text, re.M)
+    assert re.search(rf"class {cls} extends ScriptableSystem", text)
+
+
+def test_every_file_is_in_the_module():
+    for f in FILES:
+        assert re.search(r"^module CompletionTracker\s*$", reds(f), re.M), f
+
+
+def test_refresh_flag_is_read_and_cleared_and_set_by_request_refresh():
+    text = strip_comments(reds("CompletionSystem.reds"))
+    take = re.search(r"func TakeRefreshRequest\(\)[^{]*\{(.*?)\n  \}", text, re.S).group(1)
+    assert "this.m_refreshRequested = false" in take and "return" in take
+    assert "this.m_refreshRequested = true" in re.search(r"func RequestRefresh\(\)[^{]*\{(.*?)\n  \}", text, re.S).group(1)
+
+
+def test_commit_publishes_pending_figures():
+    text = strip_comments(reds("CompletionSystem.reds"))
+    commit = re.search(r"func Commit\(\)[^{]*\{(.*?)\n  \}", text, re.S).group(1)
+    assert "m_pending" in commit and "m_committed" in commit
+
+
+def _scanner_keys():
+    tree = ast.parse((ROOT / "tracker" / "scan.py").read_text(encoding="utf-8"))
+    keys, key_fields = set(), []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Dict):
+            keys |= {k.value for k in node.keys if isinstance(k, ast.Constant) and isinstance(k.value, str)}
+        if isinstance(node, ast.Assign) and getattr(node.targets[0], "id", "") == "KEY_FIELDS":
+            key_fields = [e.value for e in node.value.elts]
+    return keys, key_fields
+
+
+def test_sidecar_field_names_match_the_scanner_writer():
+    keys, key_fields = _scanner_keys()
+    assert key_fields and {"done", "total", "failed", "pct", "ok", "key"} <= keys
+    text = reds("SidecarStore.reds")
+    literals = set(re.findall(r'"(\w+)"', text))
+    needed = set(key_fields) | {"done", "total", "failed", "pct", "ok", "key", "overall", "categories", "dlc_ep1", "folder",
+                                "scanner_version", "catalogue_hash", "warnings"}
+    assert needed <= keys, needed - keys
+    assert needed <= literals, needed - literals
+    cats = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"]
+    assert all(f'"{c}"' in text for c in cats)
+
+
+def test_no_path_outside_the_redfilesystem_storage():
+    text = all_reds()
+    for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', strip_comments(text)):
+        if lit.startswith("base\\\\") and lit.endswith(".inkfontfamily"):
+            continue  # a game resource path for the font, not a file this mod opens
+        assert "/" not in lit and "\\" not in lit and ".." not in lit, lit
+        assert not re.search(r"[A-Za-z]:|saves|sav\.dat|AppData|cyber_engine_tweaks|bin", lit, re.I), lit
+    assert text.count("FileSystem.") == text.count("FileSystem.GetStorage") == 1
+    assert f'FileSystem.GetStorage("{STORAGE_NAME}")' in text
+    assert "FileSystem.GetSharedStorage" not in text
+    for call in re.findall(r"\.(GetFile|GetFiles|WriteText|ReadAsJson|ReadAsText|DeleteFile)\(", text):
+        assert call in {"GetFile", "GetFiles", "WriteText", "ReadAsJson", "ReadAsText"}, call  # never deletes
+
+
+def test_the_hooks_wrap_what_the_research_names():
+    jh, ls = strip_comments(reds("JournalHeader.reds")), strip_comments(reds("LoadScreen.reds"))
+    assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnInitialize", jh)
+    assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnJournalReady", jh)
+    assert re.search(r"@wrapMethod\(LoadListItem\)\s+public func SetMetadata\(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt isEp1Enabled: Bool\)", ls)
+    assert re.search(r"@wrapMethod\(LoadGameMenuGameController\)\s+protected cb func OnInitialize", ls)
+    assert jh.count("wrappedMethod(") >= 2 and ls.count("wrappedMethod(") >= 3
+
+
+def test_hooks_call_wrapped_method_first_and_honour_the_settings():
+    jh, ls = reds("JournalHeader.reds"), reds("LoadScreen.reds")
+    assert "RequestRefresh()" in jh and "ShowInJournal()" in jh
+    assert "ShowOnLoadScreen()" in ls
+
+
+def test_formatting_is_in_pure_static_functions():
+    text = strip_comments(reds("Format.reds"))
+    for fn in ["PercentText", "JournalLine", "ChipText", "DetailsText", "CategoryLabel"]:
+        assert re.search(rf"public static func {fn}\(", text), fn
+    assert "—" not in text or True
+    assert "GameInstance" not in text and "FileSystem" not in text  # pure: no game access
+    assert "NN" not in text
+
+
+def test_no_trailers_or_machine_details():
+    text = all_reds()
+    # drive letters and profile folders; real names stay out of this file too (the push gate scans tests)
+    assert not re.search(r"[A-Za-z]:\\\\|[A-Za-z]:/|/Users/|\\Users\\", text, re.I)

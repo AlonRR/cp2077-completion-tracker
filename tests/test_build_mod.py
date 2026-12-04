@@ -19,7 +19,7 @@ def test_zip_layout(tmp_path):
         for f in LUA:
             assert PREFIX + f in names
             assert z.read(PREFIX + f) == open(os.path.join(ROOT, "mod", "completion_tracker", f), "rb").read()
-        assert all(n.startswith(PREFIX) for n in names)
+        assert all(n.startswith((PREFIX, "r6/scripts/CompletionTracker/")) for n in names)
 
 
 def test_every_lua_file_of_the_mod_is_packed(tmp_path):
@@ -38,3 +38,13 @@ def test_no_backslashes_settings_or_leftovers(tmp_path):
 def test_the_game_folder_is_never_written(tmp_path):
     out = bm.build(tmp_path / "out")
     assert str(out).startswith(str(tmp_path))
+
+
+def test_redscript_files_are_packed_at_game_root_layout(tmp_path):
+    src = os.path.join(ROOT, "mod", "r6", "scripts", "CompletionTracker")
+    on_disk = sorted(f for f in os.listdir(src) if f.endswith(".reds"))
+    assert on_disk, "no .reds files"
+    with zipfile.ZipFile(bm.build(tmp_path / "out")) as z:
+        for f in on_disk:
+            n = "r6/scripts/CompletionTracker/" + f
+            assert z.read(n) == open(os.path.join(src, f), "rb").read()
