@@ -193,7 +193,7 @@ def test_undefined_state_skipped_and_bad_entry_does_not_stop_the_walk(sim):
     sim.run(10)
     paths = [r.split("|")[0] for r in sim.recs()]
     assert paths == ["quests/main_quest/q001"]
-    assert sim.result()["skipped"] == 2
+    assert (sim.result()["skipped"], sim.result()["errors"]) == (1, 1)
 
 
 def test_roots_by_ancestors_when_get_entry_by_string_fails(sim):
@@ -215,7 +215,7 @@ def test_no_journal_found_reports_an_error_once_and_no_records(sim):
     sim.ready()
     sim.run(10)
     r = sim.result()
-    assert r["error"] and not r["records"]
+    assert r["error"] and len(r["records"]) == 0
     sim.request()
     sim.run(10)
     assert len([m for m in sim.log() if "no quests" in m]) == 1  # the same message is logged once
