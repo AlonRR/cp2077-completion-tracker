@@ -9,13 +9,19 @@ M.RULES = {
     { pattern = "^quests/templates/",             exclude = true, basis = "measured" },
     { pattern = "generic_sts_quest",              exclude = true, basis = "measured" },
     { pattern = "^quests/meta/",                  exclude = true, basis = "inferred" }, -- containers; see docs/counting.md
+    { pattern = "^quests/street_stories/[^/]+/[^/]+_reward$", exclude = true, basis = "inferred" }, -- per-district reward entry
+    { pattern = "^quests/street_stories/e3_vm_hack_v2/", exclude = true, basis = "inferred" }, -- dev leftover
     { pattern = "^ep1/",             category = "ep1",         ep1_flag = true, basis = "measured" },
     { pattern = "^quests/main_quest/",                 category = "main",        basis = "measured" },
     { pattern = "^quests/side_quest/",                 category = "side",        basis = "measured" },
     { pattern = "^quests/minor_quest/mq",              category = "side",        basis = "measured" },
     { pattern = "^quests/minor_quest/ma_",             category = "cyberpsycho", basis = "measured" },
-    { pattern = "^quests/street_stories/[^/]+/sts_",   category = "gigs",        basis = "measured" },
+    { pattern = "^quests/street_stories/.+/sts_",   category = "gigs",        basis = "measured" },
     { pattern = "^quests/minor_activities/",           category = "ncpd",        basis = "measured" },
+    { pattern = "^quests/arman3_quest/",               category = "main",        basis = "guess" }, -- typed MainQuest
+    { pattern = "^quests/minor_quest/mws_",            category = "other",       basis = "inferred" },
+    { pattern = "^quests/minor_quest/ue_",             category = "other",       basis = "inferred" },
+    { pattern = "^quests/minor_quest/",                category = "side",        basis = "inferred" }, -- MinorQuest-typed rest
     { pattern = "^quests/vehicle_metaquest",           category = "other",       basis = "inferred" },
     { pattern = "^quests/apartment",                   category = "other",       basis = "inferred" },
 }
@@ -23,12 +29,13 @@ M.RULES = {
 M.CATEGORIES = { "main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other" }
 
 -- Unit per category: "quest" or "objective". Objective mode needs opts.objectives = { {parent_hash, state}, ... }.
--- OPEN CHECK: NCPD hustles may be child objectives of each district entry (probe v3 will tell); until then "quest".
+-- NCPD: probe v2 showed hustles are quests (46) under <district>/<sub>/, so "quest".
 M.DEFAULT_UNITS = { ncpd = "quest" }
 
 local DONE = { Succeeded = true, Failed = true }
 
 local function classify(path, ep1)
+    path = path:gsub("^/+", "") -- the journal tree writes paths with a leading "/"
     local stripped = path:gsub("^ep1/", "")
     for _, r in ipairs(M.RULES) do
         if r.exclude then
@@ -65,7 +72,7 @@ function M.count(records, opts)
     local catOf = {} -- hash -> category, for objective mode
 
     for _, r in ipairs(records or {}) do
-        local path = r.path or ""
+        local path = (r.path or ""):gsub("^/+", "") -- strip once; mod_added keys are slashless
         if not mod_added[path] and not (r.hash ~= nil and mod_added[r.hash]) then
             local c, excluded, unknown = classify(path, r.ep1)
             if not excluded and (c ~= "ep1" or opts.dlc_installed) then

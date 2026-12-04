@@ -12,15 +12,38 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 2 | `quests/templates/*` | excluded | measured |
 | 3 | `generic_sts_quest` anywhere | excluded | measured (the generic street-story container) |
 | 4 | `quests/meta/*` | excluded | inferred: treated as containers, entries seen with both quest types |
+| 3a | `quests/street_stories/<district>/*_reward` | excluded | inferred: one reward entry per district, not a gig |
+| 3b | `quests/street_stories/e3_vm_hack_v2/*` | excluded | inferred: a developer test leftover |
 | 5 | `ep1/*`, or the record's `ep1` flag | Phantom Liberty | measured |
-| 6 | `quests/main_quest/*` | main jobs | measured |
+| 6 | `quests/main_quest/*` (act_01, prologue, epilogues, ...) | main jobs | measured; the prologue holds MinorQuest-typed entries, still main by path |
+| 6a | `quests/arman3_quest/*` | main jobs | **guess**: 12 entries typed MainQuest (one CyberPsycho), folder purpose unknown |
 | 7 | `quests/side_quest/*` | side jobs | measured (`sq032` is typed MainQuest but is a side job by path) |
 | 8 | `quests/minor_quest/mq*` | side jobs | measured |
 | 9 | `quests/minor_quest/ma_*` | cyberpsycho | measured |
-| 10 | `quests/street_stories/<district>/sts_*` | gigs | measured |
-| 11 | `quests/minor_activities/*` | NCPD hustles | measured as containers, one per district |
+| 9a | `quests/minor_quest/mws_*`, `ue_*` | other | inferred (named after a world-state and a metro start, not jobs) |
+| 9b | any other `quests/minor_quest/*` (named side jobs such as `dedra_*`, `nccab_fare`) | side jobs | inferred: MinorQuest-typed |
+| 10 | `quests/street_stories/<district>/<giver>/sts_*` (any depth) | gigs | measured |
+| 11 | `quests/minor_activities/<district>/<sub>/*` | NCPD hustles | measured: 46 Contract-typed quests, so per quest |
 | 12 | `quests/vehicle_metaquest*`, `quests/apartment*` | other | inferred (D1 lists them; not yet seen on a save) |
 | - | anything else | other, and listed in `unclassified` | - |
+
+Paths in the journal tree start with a leading "/"; the core strips it. Rows were checked against two real probe v2 trees
+(397 quest records each; 37 excluded, 360 counted; per category main 60, side 125, gigs 73, NCPD 46, cyberpsycho 17,
+other 39, ep1 0 because that probe had no ep1 flag set) with `unclassified` empty. Folder prefixes in those trees
+(record counts, before exclusions):
+
+| Prefix | Records |
+|---|---|
+| `quests/main_quest/` | 48 |
+| `quests/arman3_quest/` | 12 |
+| `quests/side_quest/` | 47 |
+| `quests/minor_quest/` | 99 |
+| `quests/minor_activities/` | 46 |
+| `quests/street_stories/` | 81 |
+| `quests/vehicle_metaquest/` | 36 |
+| `quests/meta/` | 11 |
+| `quests/game_version_tracking/` | 16 |
+| `quests/templates/` | 2 |
 
 Exclusions are matched with a leading `ep1/` removed, so the Phantom Liberty copies of excluded folders are excluded too.
 A caller can also mark paths (or hashes) as mod-added with `opts.mod_added = {[path] = true}`; they are dropped first (D1).
@@ -42,8 +65,9 @@ itself is not counted. Default is "quest" for every category.
 
 ## Open checks
 
-- **NCPD unit.** The district entries look like containers, so a hustle may be a child objective of one. Until probe v3
-  reads the children, NCPD counts one per district (unit "quest"); flip `DEFAULT_UNITS.ncpd` if the check says objectives.
+- **NCPD unit.** Settled by probe v2: the 46 hustles are quests under `<district>/<sub>/`, so unit "quest" is the default.
+  Objective mode stays available per category.
+- **`arman3_quest`** is counted as main by guess.
 - **`quests/meta/*`.** Excluded as containers by inference only; confirm on a save.
 - **Vehicle and apartment paths** are inferred; they fall to "other" either way, but a fixed path may be listed as
   unclassified until the rows are corrected.

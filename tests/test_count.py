@@ -53,6 +53,8 @@ def cat(res, name):
         ("/quests/arman3_quest/lizzies_bds/bd_1", "main"),
         ("/quests/vehicle_metaquest/thorton_colby", "other"),
         ("/quests/minor_quest/ue_metro_start", "other"),
+        ("/quests/minor_quest/dedra_lucy_hangout", "side"),
+        ("/quests/minor_quest/nccab_fare", "side"),
         ("/quests/minor_quest/mws_wat_08_trauma_drama", "other"),
         ("quests/minor_activities/watson", "ncpd"),
         ("quests/minor_quest/ma_wat_nid_04", "cyberpsycho"),
@@ -83,6 +85,8 @@ def test_path_beats_type(run):
         "/quests/meta/01_climbing_the_ladder",
         "/quests/game_version_tracking/patch_2_2",
         "/quests/street_stories/generic_sts_quest",
+        "/quests/street_stories/watson/watson_reward",
+        "/quests/street_stories/e3_vm_hack_v2/asdasd",
         "ep1/quests/game_version_tracking/x",
     ],
 )
