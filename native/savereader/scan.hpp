@@ -10,6 +10,7 @@ namespace ctsave {
 struct Switches {
     bool countVehicleOffers = false;  // D13: off by default
     bool countModQuests = false;      // D15: off by default
+    bool countPhantomLiberty = true;  // settings.lua: on by default; off takes ep1 out of overall (bridge.lua)
 };
 
 // The sidecar JSON for the save folder at `folder` (UTF-8 path). Never throws: a save that cannot be read gives

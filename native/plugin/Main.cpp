@@ -13,6 +13,7 @@
 
 #include <ShlObj.h>
 
+#include <chrono>
 #include <condition_variable>
 #include <filesystem>
 #include <mutex>
@@ -26,12 +27,14 @@ namespace {
 
 constexpr int32_t kPluginVersion = 1;
 
-std::mutex gMutex;  // guards gQueue, gStop, gWorker start
+std::mutex gMutex;  // guards gQueue, gStop, gWorkerStarted, gWorkerDone
 std::condition_variable gWake;
 ctsave::ScanQueue gQueue;
 bool gStop = false;
-std::thread gWorker;
 bool gWorkerStarted = false;
+bool gWorkerDone = false;  // set by the worker as it leaves; Unload waits on it, bounded
+// The thread object is never destroyed: a joinable std::thread destroyed at exit ends the process, and Unload may not run
+// before static destructors. It is detached once started.
 
 std::filesystem::path gGameRoot;  // the game folder, from this DLL's own path
 std::filesystem::path gSavesDir;  // Saved Games\CD Projekt Red\Cyberpunk 2077
@@ -72,7 +75,11 @@ void WorkerLoop() {
         {
             std::unique_lock<std::mutex> lock(gMutex);
             gWake.wait(lock, [] { return gStop || !gQueue.Empty(); });
-            if (gStop) return;
+            if (gStop) {
+                gWorkerDone = true;
+                gWake.notify_all();
+                return;
+            }
             gQueue.Pop(r);
         }
         std::string out;
@@ -131,7 +138,7 @@ void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* a
         std::lock_guard<std::mutex> lock(gMutex);
         if (!gStop) {
             if (!gWorkerStarted) {
-                gWorker = std::thread(WorkerLoop);
+                std::thread(WorkerLoop).detach();
                 gWorkerStarted = true;
             }
             ticket = gQueue.Push(q);
@@ -199,7 +206,12 @@ RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle aHandle, RED4e
             gStop = true;
         }
         gWake.notify_all();
-        if (gWorker.joinable()) gWorker.join();
+        // Wait for the worker to leave (a scan in progress takes well under a second), at most 2 s: if Unload ever ran
+        // under the loader lock, a thread's exit could not finish and an unbounded join would hang the game's exit.
+        {
+            std::unique_lock<std::mutex> lock(gMutex);
+            gWake.wait_for(lock, std::chrono::seconds(2), [] { return !gWorkerStarted || gWorkerDone; });
+        }
         break;
     }
     }

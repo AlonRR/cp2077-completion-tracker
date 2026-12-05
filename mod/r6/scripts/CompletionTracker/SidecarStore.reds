@@ -10,6 +10,7 @@ import RedData.Json.*
 
 public class CTSidecar {
   public let ok: Bool;
+  public let error: String;  // when not ok: the scanner's or the plugin's reason
   public let figures: ref<CTFigures>;
   // the key block (scanner.md): what a load-screen row can be matched on
   public let internalName: String;
@@ -33,7 +34,9 @@ public class SidecarStore extends ScriptableService {
   private let m_pendingMeta: ref<SaveMetadataInfo>;
   private let m_shownKey: String;
   private let m_polls: Int32;
+  private let m_polling: Bool;  // one fade chain at most (LoadScreen.reds CTStartPoll / OnCTPoll)
   private let m_tried: array<String>;
+  private let m_triedWhy: array<String>;  // parallel to m_tried: what the panel says for that row
 
   private cb func OnLoad() {
     this.m_storage = FileSystem.GetStorage("CompletionTracker");
@@ -76,6 +79,8 @@ public class SidecarStore extends ScriptableService {
   public func Reload() {
     ArrayClear(this.m_entries);
     ArrayClear(this.m_tried);  // the switches may have changed in the CET overlay since the last menu open
+    ArrayClear(this.m_triedWhy);
+    this.m_polling = false;  // the old menu's fade chain ended with its panel
     this.m_ticket = 0;
     this.m_pendingKey = "";
     this.m_pendingMeta = null;
@@ -113,6 +118,9 @@ public class SidecarStore extends ScriptableService {
     }
     let s = new CTSidecar();
     s.ok = obj.GetKeyBool("ok");
+    if !s.ok && obj.HasKey("error") {
+      s.error = obj.GetKeyString("error");
+    }
     let key = obj.GetKey("key") as JsonObject;
     if !s.ok || !IsDefined(key) {
       return s;
@@ -201,13 +209,18 @@ public class SidecarStore extends ScriptableService {
       return;
     }
     let key = SidecarStore.RowKey(metadata);
+    let found = this.Lookup(metadata);  // may Reload, which clears the scan state: the key is recorded after it
     this.m_shownKey = key;
-    let found = this.Lookup(metadata);
     if IsDefined(found) {
       this.m_panel.SetText(CompletionFormat.DetailsText(found.figures));
       return;
     }
-    if !IsDefined(metadata) || !this.m_showOnLoadScreen || ArrayContains(this.m_tried, key) {
+    let tried = ArrayFindFirst(this.m_tried, key);
+    if tried >= 0 {
+      this.m_panel.SetText(this.m_triedWhy[tried]);
+      return;
+    }
+    if !IsDefined(metadata) || !this.m_showOnLoadScreen {
       this.m_panel.SetText("No completion figures for this save");
       return;
     }
@@ -225,13 +238,27 @@ public class SidecarStore extends ScriptableService {
     this.m_pendingMeta = metadata;
     this.m_polls = 0;
     this.m_panel.SetText("Reading this save...");
-    if IsDefined(this.m_menu) {
-      this.m_menu.CTStartPoll();
+    if !this.m_polling {
+      this.m_polling = IsDefined(this.m_menu) && this.m_menu.CTStartPoll();
     }
   }
 
-  // Called about four times a second while a scan is in flight (LoadScreen.reds, OnCTPoll). True: poll again.
-  public func Poll() -> Bool {
+  // One step of the single fade chain (LoadScreen.reds OnCTPoll). True: fade and ask again.
+  public func PollTick() -> Bool {
+    let again = this.Poll();
+    if !again {
+      this.m_polling = false;
+    }
+    return again;
+  }
+
+  // The chain could not go on (no panel to fade): the next request starts a new one.
+  public func StopPolling() {
+    this.m_polling = false;
+  }
+
+  // About four times a second while a scan is in flight. True: poll again.
+  private func Poll() -> Bool {
     if this.m_ticket == 0 {
       return false;
     }
@@ -239,8 +266,7 @@ public class SidecarStore extends ScriptableService {
     if Equals(text, "") {
       this.m_polls += 1;
       if this.m_polls > 40 {  // ten seconds: give up on this row for this menu open
-        ArrayPush(this.m_tried, this.m_pendingKey);
-        this.FinishScan(null);
+        this.FinishScan(null, "the save reader did not answer in 10 s");
         return false;
       }
       return true;
@@ -253,27 +279,31 @@ public class SidecarStore extends ScriptableService {
       entry.playthroughID = this.m_pendingMeta.playthroughID;
       entry.playTime = Cast<Int64>(this.m_pendingMeta.playTime);
       ArrayPush(this.m_entries, entry);
-      this.FinishScan(entry);
+      this.FinishScan(entry, "");
     } else {
-      ArrayPush(this.m_tried, this.m_pendingKey);
-      this.FinishScan(null);
+      this.FinishScan(null, IsDefined(entry) && NotEquals(entry.error, "") ? entry.error : "the save could not be read");
     }
     return false;
   }
 
-  private func FinishScan(entry: ref<CTSidecar>) {
+  // A failed row is remembered with its reason until the next Reload, and the panel shows the reason under the usual line.
+  private func FinishScan(entry: ref<CTSidecar>, error: String) {
     let key = this.m_pendingKey;
     this.m_ticket = 0;
     this.m_pendingKey = "";
     this.m_pendingMeta = null;
+    let text = "";
+    if IsDefined(entry) {
+      text = CompletionFormat.DetailsText(entry.figures);
+    } else {
+      text = "No completion figures for this save\n(" + error + ")";
+      ArrayPush(this.m_tried, key);
+      ArrayPush(this.m_triedWhy, text);
+    }
     if !IsDefined(this.m_panel) || !Equals(this.m_shownKey, key) {
       return;  // the selection moved on: its own ShowFor already wrote the panel
     }
-    if IsDefined(entry) {
-      this.m_panel.SetText(CompletionFormat.DetailsText(entry.figures));
-    } else {
-      this.m_panel.SetText("No completion figures for this save");
-    }
+    this.m_panel.SetText(text);
   }
 
   // ---- writing: the save that just completed ----

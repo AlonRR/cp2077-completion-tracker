@@ -254,5 +254,13 @@ https://github.com/Jake-Shadle/xwin; lz4 https://github.com/lz4/lz4. Repo files:
 - **Script side:** `Plugin.reds` and the flow in `SidecarStore.ShowFor` / `Poll` (section 6's plan, polled from a fade's
   `OnFinish` instead of a timer; a 10 s cap; a row tried once per menu open; a result shown only while its row is still
   selected). Sandbox compile (redscript 0.5.32): 0 errors, no warning in our files.
+- **Switches read:** `count_vehicle_offers`, `count_mod_quests` and `count_phantom_liberty` from the CET mod's
+  `settings.json`. Phantom Liberty off takes the ep1 bucket out of the overall figure, as `bridge.lua` `M.build` does for
+  the journal and so for the mod's own sidecars.
+- **Shutdown:** the worker thread is detached; `Main(Unload)` stops it and waits at most 2 s. RED4ext calls Unload from
+  `App::Shutdown` (its comment: from the game's main function, not DLL unload; the App destructor's path was not read),
+  so a bounded wait cannot hang the exit even if that ever ran under the loader lock.
+- **A failed row says why:** the panel shows "No completion figures for this save" and, under it, the reason from the
+  plugin's JSON (for a miss: the name, playthrough and play time it looked for), once per row per menu open.
 - **Packaging:** `uv run python scripts/build_mod.py --plugin` adds the DLL at `red4ext/plugins/CompletionTracker/`.
 - **Not yet confirmed in game:** load tests 7 and 8 in `docs/redscript.md`.

@@ -63,10 +63,10 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
 // Polling the plugin rides a short fade on the panel: each finished fade asks for the result once, then fades again while
 // the scan runs (OnFinish callbacks, as loadGameMenu.script uses them). The fade doubles as the "reading" cue.
 @addMethod(LoadGameMenuGameController)
-public func CTStartPoll() {
+public func CTStartPoll() -> Bool {
   let panel = this.m_ctPanel;
   if !IsDefined(panel) {
-    return;
+    return false;
   }
   let def = new inkAnimDef();
   let fade = new inkAnimTransparency();
@@ -75,16 +75,20 @@ public func CTStartPoll() {
   fade.SetDuration(0.25);
   def.AddInterpolator(fade);
   let proxy = panel.PlayAnimation(def);
-  if IsDefined(proxy) {
-    proxy.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnCTPoll");
+  if !IsDefined(proxy) {
+    return false;
   }
+  proxy.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnCTPoll");
+  return true;
 }
 
 @addMethod(LoadGameMenuGameController)
 protected cb func OnCTPoll(proxy: ref<inkAnimProxy>) -> Bool {
   let store = SidecarStore.Get();
-  if IsDefined(store) && store.Poll() {
-    this.CTStartPoll();
+  if IsDefined(store) && store.PollTick() {
+    if !this.CTStartPoll() {
+      store.StopPolling();
+    }
   } else if IsDefined(this.m_ctPanel) {
     this.m_ctPanel.SetOpacity(1.0);
   }

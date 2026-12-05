@@ -1,6 +1,6 @@
 // Test driver for savereader:
 //   savereader_cli <sav.dat>                                  "hash<TAB>state" per journal entry, or "ERROR<TAB>..." and exit 1
-//   savereader_cli --sidecar <folder> [--vehicles] [--mods]   the sidecar JSON of one save folder (scan.hpp)
+//   savereader_cli --sidecar <folder> [--vehicles] [--mods] [--no-pl] the sidecar JSON of one save folder (scan.hpp)
 //   savereader_cli --find <saves dir> <internalName> <playthroughID> <playTime s>   the matching folder, or an empty line
 //   savereader_cli --switches <settings.json>                 the counting switches
 //   savereader_cli --queue    stdin commands: req <name> <playthrough> <s> | work | take <ticket>; one answer per line
@@ -22,6 +22,7 @@ int main(int argc, char** argv) {
         for (int k = 3; k < argc; ++k) {
             if (std::strcmp(argv[k], "--vehicles") == 0) sw.countVehicleOffers = true;
             if (std::strcmp(argv[k], "--mods") == 0) sw.countModQuests = true;
+            if (std::strcmp(argv[k], "--no-pl") == 0) sw.countPhantomLiberty = false;
         }
         std::printf("%s\n", ctsave::ScanSaveFolder(argv[2], sw).c_str());
         return 0;
@@ -36,7 +37,8 @@ int main(int argc, char** argv) {
     }
     if (argc == 3 && std::strcmp(argv[1], "--switches") == 0) {
         ctsave::Switches sw = ctsave::ReadSwitches(argv[2]);
-        std::printf("vehicles=%d mods=%d\n", sw.countVehicleOffers ? 1 : 0, sw.countModQuests ? 1 : 0);
+        std::printf("vehicles=%d mods=%d pl=%d\n", sw.countVehicleOffers ? 1 : 0, sw.countModQuests ? 1 : 0,
+                    sw.countPhantomLiberty ? 1 : 0);
         return 0;
     }
     if (argc == 2 && std::strcmp(argv[1], "--queue") == 0) {

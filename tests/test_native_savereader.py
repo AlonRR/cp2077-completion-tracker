@@ -275,13 +275,27 @@ def test_find_save_folder(cli, tmp_path, internal, pid, played, want):
 
 def test_switches_from_the_cet_settings_file(cli, tmp_path):
     p = tmp_path / "settings.json"
-    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0"  # no file: the defaults (D13, D15)
+    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0 pl=1"  # no file: the defaults (D13, D15, settings.lua)
     p.write_text('{"show_in_journal": true, "count_vehicle_offers": true, "count_mod_quests": false}')
-    assert run_cli(cli, "--switches", p) == "vehicles=1 mods=0"
-    p.write_text('{"count_mod_quests": true}')
-    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=1"
+    assert run_cli(cli, "--switches", p) == "vehicles=1 mods=0 pl=1"
+    p.write_text('{"count_mod_quests": true, "count_phantom_liberty": false}')
+    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=1 pl=0"
     p.write_text("{broken")
-    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0"
+    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0 pl=1"
+
+
+def test_sidecar_without_phantom_liberty_leaves_ep1_out_of_overall_like_bridge_lua(cli, tmp_path):
+    # bridge.lua M.build: with count_phantom_liberty off, overall loses the ep1 bucket; the categories stay as they are
+    states = random_states(12)
+    folder = make_folder(tmp_path, "AutoSave-4", states, meta=META)
+    full, cut = sidecar(cli, folder), sidecar(cli, folder, "--no-pl")
+    ep1 = full["categories"]["ep1"]
+    assert ep1["total"] > 0
+    for k in ("done", "total", "failed"):
+        assert cut["overall"][k] == full["overall"][k] - ep1[k]
+    assert cut["categories"] == full["categories"]
+    o = cut["overall"]
+    assert abs(o["pct"] - 100 * o["done"] / o["total"]) <= 0.05  # the percentage follows the reduced counts
 
 
 def test_find_save_folder_one_second_off_but_ambiguous(cli, tmp_path):

@@ -346,6 +346,7 @@ Switches ReadSwitches(const std::string& settingsPath) {
         bool on = text.compare(kv.second.first, 4, "true") == 0;
         if (kv.first == "count_vehicle_offers") sw.countVehicleOffers = on;
         if (kv.first == "count_mod_quests") sw.countModQuests = on;
+        if (kv.first == "count_phantom_liberty") sw.countPhantomLiberty = on;
     }
     return sw;
 }
@@ -394,6 +395,11 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
         if (!dlc && (cls == kClass_ep1 || (cls == kClass_mods && r.ep1Flag))) continue;
         cats[cls].Add(state);
         if (cls != kClass_mods || sw.countModQuests) overall.Add(state);
+    }
+    if (!sw.countPhantomLiberty) {  // bridge.lua M.build: the overall figure leaves the ep1 bucket out
+        overall.done -= cats[kClass_ep1].done;
+        overall.total -= cats[kClass_ep1].total;
+        overall.failed -= cats[kClass_ep1].failed;
     }
 
     std::string out = "{\"ok\": true, " + base + ", \"dlc_ep1\": " + (dlc ? "true" : "false") +

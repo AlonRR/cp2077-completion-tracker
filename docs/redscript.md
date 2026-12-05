@@ -144,6 +144,7 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 6. Scanner files copied into the storage folder show the same way (and `ok: false` shows a dash).
 7. With the plugin (`red4ext/plugins/CompletionTracker/CompletionTracker.dll`): RED4ext's log says it loaded; a row with no
    sidecar shows "Reading this save..." with a fading panel, then its figures, matching the journal of that save once
-   loaded; scrolling fast through many rows neither stalls the menu nor crashes; a missed row's panel says why only in
-   the JSON (`error` names the name, playthrough and play time it looked for).
+   loaded; scrolling fast through many rows neither stalls the menu nor crashes; a missed row's panel says why on
+   the panel's second line (the name, playthrough and play time it looked for); quitting to the desktop after a scan
+   exits cleanly.
 8. With the DLL removed: no redscript error, rows without a sidecar show a dash and "No completion figures for this save".

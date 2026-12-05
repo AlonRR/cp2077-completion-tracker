@@ -392,3 +392,29 @@ def test_polling_rides_an_animation_and_has_a_cap():
     assert re.search(r"@addMethod\(LoadGameMenuGameController\)\s+protected cb func OnCTPoll\(proxy: ref<inkAnimProxy>\) -> Bool", ls)
     poll = func_body(strip_comments(reds("SidecarStore.reds")), "Poll")
     assert re.search(r"m_polls\s*>\s*\d+", poll)
+
+
+def test_one_poll_chain_at_a_time():
+    # each new miss while a scan runs must not start another fade chain: chains would share m_polls and hit the cap early
+    store = strip_comments(reds("SidecarStore.reds"))
+    show = func_body(store, "ShowFor")
+    assert re.search(r"if !this\.m_polling \{\s*this\.m_polling = IsDefined\(this\.m_menu\) && this\.m_menu\.CTStartPoll\(\);", show)
+    assert show.count("CTStartPoll(") == 1
+    tick = func_body(store, "PollTick")
+    assert "this.m_polling = false" in tick
+    assert "this.m_polling = false" in func_body(store, "Reload")
+    ls = strip_comments(reds("LoadScreen.reds"))
+    assert re.search(r"public func CTStartPoll\(\) -> Bool", ls)
+    assert "store.PollTick()" in ls and "store.Poll()" not in ls
+
+
+def test_a_failed_scan_says_why():
+    store = strip_comments(reds("SidecarStore.reds"))
+    assert re.search(r"public let error: String;", store)
+    assert 's.error = obj.GetKeyString("error");' in func_body(store, "Parse")
+    assert "error" in func_body(store, "FinishScan")
+
+
+def test_shown_key_is_set_after_lookup_which_may_reload():
+    show = func_body(strip_comments(reds("SidecarStore.reds")), "ShowFor")
+    assert show.index("this.Lookup(") < show.index("this.m_shownKey = key")
