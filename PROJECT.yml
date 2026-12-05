@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "probe v3 ok on both saves (out/probe-runs-v3): 453 quests, 56 PL; catalogue shipped (data/quest_catalogue.tsv, 15b774f). Waiting: mod load test on bf9032e (bus 20261205T073658802-000219962); then fix compile errors per D10, then hand check against the journal on two saves; 8 quests of unknown origin listed in docs/counting.md"
+    next:     "probe v3 ok, catalogue shipped (15b774f). Load test 2 (bf9032e): 13 compile errors, fixed from the 2.5 script sources (60e64f0, 7de5fdf); load test 3 asked (bus 20261205T085525182-000224669). D10 (b) sandbox compile waits on A11 (5 Dec: approve a copy of the game script cache). Then hand check against the journal on two saves"
     trackers: [docs/brief.md]
     review:   2026-12-04
