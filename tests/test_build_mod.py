@@ -8,7 +8,7 @@ bm = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(bm)
 
 PREFIX = "bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/"
-LUA = ["init.lua", "count.lua", "collector.lua", "bridge.lua", "settings.lua"]
+LUA = ["init.lua", "count.lua", "collector.lua", "bridge.lua", "settings.lua", "vanilla_quests.lua"]
 
 
 def test_zip_layout(tmp_path):
