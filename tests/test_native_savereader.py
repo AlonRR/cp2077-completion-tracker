@@ -28,7 +28,8 @@ pytestmark = pytest.mark.skipif(GXX is None, reason="no g++ on PATH: the C++ sav
 @pytest.fixture(scope="module")
 def cli(tmp_path_factory):
     out = tmp_path_factory.mktemp("savereader") / ("savereader_cli" + (".exe" if os.name == "nt" else ""))
-    sources = [str(SRC / "savereader.cpp"), str(SRC / "scan.cpp"), str(SRC / "savereader_cli.cpp")]
+    sources = [str(SRC / "savereader.cpp"), str(SRC / "scan.cpp"), str(SRC.parent / "plugin" / "scan_queue.cpp"),
+               str(SRC / "savereader_cli.cpp")]
     r = subprocess.run([GXX, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-static", "-o", str(out), *sources],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
@@ -265,6 +266,8 @@ def saves_dir(tmp_path):
     ("Nope-9", "p1", 200, "AutoSave-0"),       # an unknown name falls through to the play time
     ("", "p3", 100, ""),                       # no match: empty
     ("", "", 100, ""),                         # play time alone is not enough when two playthroughs share it
+    ("", "p1", 201, "AutoSave-0"),             # one second off, one save that close in the playthrough: taken
+    ("", "p1", 202, ""),                       # two seconds off: no
 ])
 def test_find_save_folder(cli, tmp_path, internal, pid, played, want):
     assert run_cli(cli, "--find", saves_dir(tmp_path), internal or "-", pid or "-", played) == want
@@ -279,3 +282,45 @@ def test_switches_from_the_cet_settings_file(cli, tmp_path):
     assert run_cli(cli, "--switches", p) == "vehicles=0 mods=1"
     p.write_text("{broken")
     assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0"
+
+
+def test_find_save_folder_one_second_off_but_ambiguous(cli, tmp_path):
+    d = saves_dir(tmp_path)
+    f = d / "ManualSave-2"
+    f.mkdir()
+    (f / "metadata.9.json").write_text(json.dumps({"Data": {"metadata": {"name": "ManualSave-2", "playthroughID": "p1",
+                                                                          "playTime": 202.0}}}))
+    assert run_cli(cli, "--find", d, "-", "p1", 201) == ""      # 200 and 202 both one second away: neither
+    assert run_cli(cli, "--find", d, "-", "p1", 202) == "ManualSave-2"  # an exact match still wins
+
+
+# --- the plugin's request queue (native/plugin/scan_queue.*): no RED4ext, driven through the CLI ------------------------
+
+def queue(cli, commands):
+    """req <name> <playthrough> <s> -> its ticket; work -> runs the oldest job (result "done:<ticket>");
+    take <ticket> -> the result, or "-" while pending or unknown."""
+    script = "".join(c + "\n" for c in commands)
+    r = subprocess.run([str(cli), "--queue"], input=script, capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout.split()
+
+
+def test_queue_tickets_take_once(cli):
+    out = queue(cli, ["req a p 1", "req b p 2", "take 1", "work", "take 1", "take 1", "take 2", "work", "take 2"])
+    assert out == ["1", "2", "-", "done:1", "-", "-", "done:2"]
+
+
+def test_queue_supersedes_beyond_four(cli):
+    out = queue(cli, [f"req n p {i}" for i in range(6)] + ["take 1", "take 2", "take 3", "work", "take 3"])
+    assert out[:6] == ["1", "2", "3", "4", "5", "6"]
+    # the two oldest were dropped unrun (the CLI prints results with spaces removed)
+    assert out[6:8] == ['{"ok":false,"error":"superseded"}'] * 2
+    assert out[8:] == ["-", "done:3"]
+
+
+def test_queue_unknown_ticket_and_result_cap(cli):
+    commands = [c for i in range(300) for c in (f"req n p {i}", "work")] + ["take 1", "take 300", "take 999"]
+    out = queue(cli, commands)
+    assert out[-3:] == ["-", "done:300", "-"]  # 300 untaken results: the oldest were evicted at 256
+
+

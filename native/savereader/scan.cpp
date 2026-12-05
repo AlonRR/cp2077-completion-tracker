@@ -18,6 +18,12 @@ namespace {
 
 namespace fs = std::filesystem;
 
+// path -> UTF-8 std::string under C++17 (tests, g++) and C++20 (the plugin, where u8string() is a u8string)
+std::string U8(const fs::path& p) {
+    auto s = p.u8string();  // u8string: the one call left
+    return std::string(s.begin(), s.end());
+}
+
 const char* const kScannerVersion = "plugin-1";
 const char* const kKeyFields[] = {"name",     "internalName", "timestamp", "timestampString", "playthroughID",
                                   "saveType", "playTime",     "level",     "gameVersion"};
@@ -183,7 +189,7 @@ Metadata ReadMetadata(const fs::path& folder) {
     std::vector<fs::path> files;
     std::error_code ec;
     for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
-        std::string n = it->path().filename().u8string();
+        std::string n = U8(it->path().filename());
         if (n.size() > 14 && n.compare(0, 9, "metadata.") == 0 && n.compare(n.size() - 5, 5, ".json") == 0)
             files.push_back(it->path());
     }
@@ -192,7 +198,7 @@ Metadata ReadMetadata(const fs::path& folder) {
         return m;
     }
     std::sort(files.begin(), files.end());
-    std::string name = files[0].filename().u8string();
+    std::string name = U8(files[0].filename());
     std::ifstream f(files[0], std::ios::binary);
     std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
     if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB) text.erase(0, 3);
@@ -301,7 +307,7 @@ std::string FindSaveFolder(const std::string& savesDirUtf8, const SaveQuery& q) 
         Metadata m = ReadMetadata(it->path());
         if (!m.present) continue;
         Candidate c;
-        c.folder = it->path().filename().u8string();
+        c.folder = U8(it->path().filename());
         if (m.raw.count("name")) c.name = DecodeString(m.raw["name"]);
         if (m.raw.count("playthroughID")) c.playthrough = DecodeString(m.raw["playthroughID"]);
         if (m.raw.count("playTime")) c.played = std::strtod(m.raw["playTime"].c_str(), nullptr);
@@ -315,6 +321,20 @@ std::string FindSaveFolder(const std::string& savesDirUtf8, const SaveQuery& q) 
         for (const auto& c : all)
             if (c.playthrough == q.playthroughID && c.played >= 0 && (long long)c.played == q.playTimeSeconds)
                 return c.folder;
+    // One second off (a rounding of the Double on either side), taken only when a single save is that close.
+    if (!q.playthroughID.empty() && q.playTimeSeconds > 0) {
+        const Candidate* near = nullptr;
+        int count = 0;
+        for (const auto& c : all) {
+            if (c.playthrough != q.playthroughID || c.played < 0) continue;
+            long long d = (long long)c.played - q.playTimeSeconds;
+            if (d == 1 || d == -1) {
+                near = &c;
+                ++count;
+            }
+        }
+        if (count == 1) return near->folder;
+    }
     return std::string();
 }
 
@@ -344,10 +364,10 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
     for (std::size_t k = 0; k < meta.warnings.size(); ++k) warnings += (k ? ", \"" : "\"") + Escape(meta.warnings[k]) + "\"";
     warnings += "]";
     std::string base = "\"scanner_version\": \"" + std::string(kScannerVersion) + "\", \"catalogue_hash\": \"" +
-                       kCatalogueHash + "\", \"folder\": \"" + Escape(folder.filename().u8string()) + "\", \"key\": " + key +
+                       kCatalogueHash + "\", \"folder\": \"" + Escape(U8(folder.filename())) + "\", \"key\": " + key +
                        ", \"warnings\": " + warnings;
 
-    Result journal = ReadJournalFile((folder / "sav.dat").u8string());
+    Result journal = ReadJournalFile(U8(folder / "sav.dat"));
     if (!journal.ok) return "{\"ok\": false, " + base + ", \"error\": \"" + Escape(journal.error) + "\"}";
 
     std::unordered_map<std::uint32_t, std::uint32_t> states;

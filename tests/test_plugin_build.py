@@ -1,0 +1,93 @@
+"""The RED4ext plugin builds with the host's MSVC (scripts/build_plugin.ps1) and has the shape RED4ext loads.
+
+Skipped where the SDK clone (out/third_party/red4ext-sdk, gitignored) or Visual Studio is missing. The DLL is never run
+here: its tables are read from the file. Exports: the four entry points RED4ext calls. Imports: system DLLs only, so a
+player needs no Visual C++ runtime (/MT).
+"""
+import os
+import shutil
+import struct
+import subprocess
+from pathlib import Path
+
+import pytest
+
+ROOT = Path(__file__).resolve().parent.parent
+SDK = ROOT / "out" / "third_party" / "red4ext-sdk"
+VSWHERE = Path(os.environ.get("ProgramFiles(x86)", "C:/Program Files (x86)")) / "Microsoft Visual Studio/Installer/vswhere.exe"
+PWSH = shutil.which("pwsh") or shutil.which("powershell")
+
+pytestmark = pytest.mark.skipif(
+    os.name != "nt" or not (SDK / "include").is_dir() or not VSWHERE.is_file() or PWSH is None,
+    reason="needs Windows, Visual Studio and the RED4ext SDK clone under out/third_party",
+)
+
+
+def pe_tables(data):
+    """(exported names, imported DLL names) of a PE32+ file."""
+    pe = struct.unpack_from("<I", data, 0x3C)[0]
+    assert data[pe:pe + 4] == b"PE\0\0"
+    nsec = struct.unpack_from("<H", data, pe + 6)[0]
+    opt = pe + 24
+    assert struct.unpack_from("<H", data, opt)[0] == 0x20B  # PE32+: a 64-bit DLL
+    dirs = opt + 112
+    secs = opt + struct.unpack_from("<H", data, pe + 20)[0]
+
+    def off(rva):
+        for i in range(nsec):
+            s = secs + 40 * i
+            vsize, va, rsize, raw = struct.unpack_from("<IIII", data, s + 8)
+            if va <= rva < va + max(vsize, rsize):
+                return rva - va + raw
+        raise ValueError(rva)
+
+    def cstr(rva):
+        o = off(rva)
+        return data[o:data.index(b"\0", o)].decode()
+
+    exp_rva = struct.unpack_from("<I", data, dirs)[0]
+    e = off(exp_rva)
+    count, names_rva = struct.unpack_from("<I", data, e + 24)[0], struct.unpack_from("<I", data, e + 32)[0]
+    exports = [cstr(struct.unpack_from("<I", data, off(names_rva) + 4 * i)[0]) for i in range(count)]
+
+    imp_rva = struct.unpack_from("<I", data, dirs + 8)[0]
+    imports, d = [], off(imp_rva)
+    while True:
+        name_rva = struct.unpack_from("<I", data, d + 12)[0]
+        if name_rva == 0:
+            break
+        imports.append(cstr(name_rva).lower())
+        d += 20
+    return exports, imports
+
+
+@pytest.fixture(scope="module")
+def dll(tmp_path_factory):
+    out = tmp_path_factory.mktemp("plugin")
+    r = subprocess.run([PWSH, "-NoProfile", "-File", str(ROOT / "scripts" / "build_plugin.ps1"), "-Out", str(out)],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout + r.stderr
+    path = out / "CompletionTracker.dll"
+    assert path.is_file()
+    return path
+
+
+def test_entry_points_exported(dll):
+    exports, _ = pe_tables(dll.read_bytes())
+    assert {"Supports", "Query", "Main"} <= set(exports)
+
+
+def test_no_runtime_dll_needed(dll):
+    _, imports = pe_tables(dll.read_bytes())
+    assert imports, "the import table was not read"
+    assert not [i for i in imports if i.startswith(("vcruntime", "msvcp", "ucrtbase", "api-ms-win-crt"))], imports
+    assert set(imports) <= {"kernel32.dll", "user32.dll", "shell32.dll", "ole32.dll"}, imports
+
+
+def test_build_warning_free(dll):
+    log = (dll.parent / "build.log").read_text(errors="replace")
+    assert "warning" not in log.lower(), log
+
+
+def test_no_build_output_left_in_the_repo_root(dll):
+    assert not [p.name for p in ROOT.iterdir() if p.suffix.lower() in (".exp", ".lib", ".obj")]

@@ -1,0 +1,219 @@
+// CompletionTracker RED4ext plugin (D9 (b), docs/research/red4ext-plugin.md): reads the save a load-screen row points to,
+// off the main thread, and hands back the sidecar JSON tracker/scan.py would write for it. Read only.
+//
+// Script side (global functions, called through Codeware's Reflection so the mod works when this DLL is absent):
+//   CompletionTracker_PluginVersion() -> Int32
+//   CompletionTracker_RequestScan(internalName: String, playthroughID: String, playTimeSeconds: Int64) -> Int32 ticket
+//   CompletionTracker_TakeResult(ticket: Int32) -> String   "" while pending; then the JSON, once
+//
+// Safety: the worker thread touches no engine object; every native callback and the worker catch everything; the parser
+// is bounds-checked and fuzzed (tests/test_native_savereader.py); the CRT is static (/MT).
+#include <RED4ext/RED4ext.hpp>
+#include <RED4ext/Scripting/Utils.hpp>
+
+#include <ShlObj.h>
+
+#include <condition_variable>
+#include <filesystem>
+#include <mutex>
+#include <string>
+#include <thread>
+
+#include "../savereader/scan.hpp"
+#include "scan_queue.hpp"
+
+namespace {
+
+constexpr int32_t kPluginVersion = 1;
+
+std::mutex gMutex;  // guards gQueue, gStop, gWorker start
+std::condition_variable gWake;
+ctsave::ScanQueue gQueue;
+bool gStop = false;
+std::thread gWorker;
+bool gWorkerStarted = false;
+
+std::filesystem::path gGameRoot;  // the game folder, from this DLL's own path
+std::filesystem::path gSavesDir;  // Saved Games\CD Projekt Red\Cyberpunk 2077
+
+std::string ToUtf8(const std::wstring& w) {
+    if (w.empty()) return std::string();
+    int n = WideCharToMultiByte(CP_UTF8, 0, w.c_str(), int(w.size()), nullptr, 0, nullptr, nullptr);
+    std::string s(size_t(n > 0 ? n : 0), '\0');
+    if (n > 0) WideCharToMultiByte(CP_UTF8, 0, w.c_str(), int(w.size()), s.data(), n, nullptr, nullptr);
+    return s;
+}
+
+std::string JsonEscape(const std::string& in) {
+    std::string out;
+    for (char c : in) {
+        if (c == '"' || c == '\\') out += '\\';
+        if (static_cast<unsigned char>(c) >= 0x20) out += c;
+    }
+    return out;
+}
+
+std::string Work(const ctsave::SaveQuery& q) {
+    if (gSavesDir.empty()) return "{\"ok\": false, \"error\": \"the Saved Games folder was not found\"}";
+    std::string folder = ctsave::FindSaveFolder(ToUtf8(gSavesDir.wstring()), q);
+    if (folder.empty())
+        return "{\"ok\": false, \"error\": \"no save folder matches this row (name '" + JsonEscape(q.internalName) +
+               "', playthrough '" + JsonEscape(q.playthroughID) + "', play time " + std::to_string(q.playTimeSeconds) +
+               " s)\"}";
+    auto settings = gGameRoot / L"bin" / L"x64" / L"plugins" / L"cyber_engine_tweaks" / L"mods" / L"completion_tracker" /
+                    L"settings.json";
+    ctsave::Switches sw = ctsave::ReadSwitches(ToUtf8(settings.wstring()));
+    return ctsave::ScanSaveFolder(ToUtf8((gSavesDir / std::filesystem::u8path(folder)).wstring()), sw);
+}
+
+void WorkerLoop() {
+    for (;;) {
+        ctsave::ScanJob r;
+        {
+            std::unique_lock<std::mutex> lock(gMutex);
+            gWake.wait(lock, [] { return gStop || !gQueue.Empty(); });
+            if (gStop) return;
+            gQueue.Pop(r);
+        }
+        std::string out;
+        try {
+            out = Work(r.query);
+        } catch (const std::exception& e) {
+            out = std::string("{\"ok\": false, \"error\": \"") + JsonEscape(e.what()) + "\"}";
+        } catch (...) {
+            out = "{\"ok\": false, \"error\": \"unknown failure\"}";
+        }
+        try {
+            std::lock_guard<std::mutex> lock(gMutex);
+            gQueue.Finish(r.ticket, out);
+        } catch (...) {
+        }
+    }
+}
+
+void FindPaths() {
+    wchar_t buf[MAX_PATH * 4] = {};
+    HMODULE self = nullptr;
+    if (GetModuleHandleExW(GET_MODULE_HANDLE_EX_FLAG_FROM_ADDRESS | GET_MODULE_HANDLE_EX_FLAG_UNCHANGED_REFCOUNT,
+                           reinterpret_cast<LPCWSTR>(&FindPaths), &self) &&
+        GetModuleFileNameW(self, buf, DWORD(std::size(buf))) > 0) {
+        // <game>/red4ext/plugins/CompletionTracker/CompletionTracker.dll
+        gGameRoot = std::filesystem::path(buf).parent_path().parent_path().parent_path().parent_path();
+    }
+    PWSTR saved = nullptr;
+    if (SUCCEEDED(SHGetKnownFolderPath(FOLDERID_SavedGames, KF_FLAG_DEFAULT, nullptr, &saved)) && saved != nullptr) {
+        gSavesDir = std::filesystem::path(saved) / L"CD Projekt Red" / L"Cyberpunk 2077";
+    }
+    if (saved != nullptr) CoTaskMemFree(saved);
+}
+
+// ---- natives ------------------------------------------------------------------------------------------------------
+
+void PluginVersion(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut, int64_t) {
+    aFrame->code++;  // ParamEnd
+    if (aOut) *aOut = kPluginVersion;
+}
+
+void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut, int64_t) {
+    RED4ext::CString internalName;
+    RED4ext::CString playthroughID;
+    int64_t playTimeSeconds = 0;
+    RED4ext::GetParameter(aFrame, &internalName);
+    RED4ext::GetParameter(aFrame, &playthroughID);
+    RED4ext::GetParameter(aFrame, &playTimeSeconds);
+    aFrame->code++;  // ParamEnd
+    int32_t ticket = 0;
+    try {
+        ctsave::SaveQuery q;
+        q.internalName = internalName.c_str();
+        q.playthroughID = playthroughID.c_str();
+        q.playTimeSeconds = playTimeSeconds;
+        std::lock_guard<std::mutex> lock(gMutex);
+        if (!gStop) {
+            if (!gWorkerStarted) {
+                gWorker = std::thread(WorkerLoop);
+                gWorkerStarted = true;
+            }
+            ticket = gQueue.Push(q);
+            gWake.notify_one();
+        }
+    } catch (...) {
+        ticket = 0;
+    }
+    if (aOut) *aOut = ticket;
+}
+
+void TakeResult(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, RED4ext::CString* aOut, int64_t) {
+    int32_t ticket = 0;
+    RED4ext::GetParameter(aFrame, &ticket);
+    aFrame->code++;  // ParamEnd
+    std::string out;
+    try {
+        std::lock_guard<std::mutex> lock(gMutex);
+        out = gQueue.Take(ticket);
+    } catch (...) {
+        out.clear();
+    }
+    if (aOut) *aOut = RED4ext::CString(out.c_str());
+}
+
+template <typename T>
+void Register(RED4ext::CRTTISystem* rtti, const char* name, RED4ext::ScriptingFunction_t<T> fn, const char* ret,
+              std::initializer_list<std::pair<const char*, const char*>> params) {
+    auto func = RED4ext::CGlobalFunction::Create(name, name, fn);
+    func->flags = {.isNative = true, .isStatic = true};
+    for (auto& p : params) func->AddParam(p.first, p.second);
+    func->SetReturnType(ret);
+    rtti->RegisterFunction(func);
+}
+
+}  // namespace
+
+RED4EXT_C_EXPORT void RED4EXT_CALL RegisterTypes() {}
+
+RED4EXT_C_EXPORT void RED4EXT_CALL PostRegisterTypes() {
+    auto rtti = RED4ext::CRTTISystem::Get();
+    Register(rtti, "CompletionTracker_PluginVersion", &PluginVersion,
+             "Int32", {});
+    Register(rtti, "CompletionTracker_RequestScan", &RequestScan,
+             "Int32", {{"String", "internalName"}, {"String", "playthroughID"}, {"Int64", "playTimeSeconds"}});
+    Register(rtti, "CompletionTracker_TakeResult", &TakeResult,
+             "String", {{"Int32", "ticket"}});
+}
+
+RED4EXT_C_EXPORT bool RED4EXT_CALL Main(RED4ext::v1::PluginHandle aHandle, RED4ext::v1::EMainReason aReason,
+                                        const RED4ext::v1::Sdk* aSdk) {
+    RED4EXT_UNUSED_PARAMETER(aHandle);
+    RED4EXT_UNUSED_PARAMETER(aSdk);
+    switch (aReason) {
+    case RED4ext::v1::EMainReason::Load: {
+        FindPaths();
+        auto rtti = RED4ext::CRTTISystem::Get();
+        rtti->AddRegisterCallback(RegisterTypes);
+        rtti->AddPostRegisterCallback(PostRegisterTypes);
+        break;
+    }
+    case RED4ext::v1::EMainReason::Unload: {
+        {
+            std::lock_guard<std::mutex> lock(gMutex);
+            gStop = true;
+        }
+        gWake.notify_all();
+        if (gWorker.joinable()) gWorker.join();
+        break;
+    }
+    }
+    return true;
+}
+
+RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* aInfo) {
+    aInfo->name = L"CompletionTracker";
+    aInfo->author = L"cp2077-completion-tracker";
+    aInfo->version = RED4EXT_V1_SEMVER(1, 0, 0);
+    aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT;  // address hashes resolve per game version; LATEST is 2.31 in SDK 1.0.0, so a pin would skip us on 2.5
+    aInfo->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
+}
+
+RED4EXT_C_EXPORT uint32_t RED4EXT_CALL Supports() {
+    return RED4EXT_API_VERSION_1;
+}
