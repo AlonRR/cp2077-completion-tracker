@@ -13,6 +13,8 @@ recorded here with its date.
 | D9 | Reading an old save's progress without loading it | (a) first: figures written at save time plus a scanner outside the game that reads each save's JournalManager node; (b) is the goal: a RED4ext plugin that reads the selected save on hover, with a checking animation, reusing (a)'s parser (4 Dec) |
 | D10 | Compile check of the redscript | (a) the port session's load test (its redscript.log) is the check; if compile errors become numerous, move to (b), the compiler in the sandbox VM against a copy of the game's scripts (4 Dec) |
 | D14 | Other in the journal line | (a) shown, like every category with quests, so the parts add up to the total the percentage is of (5 Dec) |
+| D13 | Vehicle offers (the 36 `quests/vehicle_metaquest` quests, which never complete even with every car owned) | (c) left out of the count by default; (a) counting them (under Other) is a setting (5 Dec). Amends D1 for vehicle offers. |
+| D15 | Quests added by other mods | (b) by default: left out of the %, detected as any quest not in the shipped vanilla list, shown as their own "Mods x/y" line in the details panel; a setting includes them in the % total (5 Dec) |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
 
 ## Consequences of the answers
