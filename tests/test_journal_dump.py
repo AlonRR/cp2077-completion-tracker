@@ -225,11 +225,22 @@ end
 """
 
 
+# CET 1.37 on 2.5 has no coroutine library (measured: probe v3 on a save, 5 Dec 2026, "attempt to index global
+# 'coroutine' (a nil value)"), so the simulated game has none either.
+CET_LIBS = "coroutine = nil"
+
+
+def test_no_coroutine_in_the_probe():
+    text = open(PROBE, encoding="utf-8").read()
+    assert "coroutine." not in text
+
+
 @pytest.fixture
 def sim(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
     lua = lupa.LuaRuntime(unpack_returned_tuples=True)
     lua.execute(PRELUDE)
+    lua.execute(CET_LIBS)
     with open(PROBE, encoding="utf-8") as f:
         lua.execute(f.read())
     lua.eval("SIM.handlers.onInit and SIM.handlers.onInit()")

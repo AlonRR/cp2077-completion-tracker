@@ -14,14 +14,7 @@ local ENTRIES_PER_FRAME = 300   -- journal entries handled per onUpdate; the wal
 local QUEST_CLASS = "gameJournalQuest"
 local FILTER_BITS = { "inactive", "active", "succeeded", "failed" }
 
-local Probe = { t0 = nil, co = nil, finished = false, inFrame = 0, maxFrame = 0, frames = 0 }
-
--- called once per entry handled; ends the frame's share of work when the limit is reached
-local function tick()
-    Probe.inFrame = Probe.inFrame + 1
-    if Probe.inFrame > Probe.maxFrame then Probe.maxFrame = Probe.inFrame end
-    if Probe.inFrame >= ENTRIES_PER_FRAME then coroutine.yield() end
-end
+local Probe = { t0 = nil, job = nil, finished = false, inFrame = 0, maxFrame = 0, frames = 0 }
 
 local function inPlay()
     local okPre, pre = pcall(function() return Game.GetSystemRequestsHandler():IsPreGame() end)
@@ -183,40 +176,45 @@ end
 local ROOT_PATHS = { "quests", "ep1/quests" }
 local ROOT_CLASSES = { "gameJournalPrimaryFolderEntry", "gameJournalFolderEntry" }   -- the real class is not known
 
-local function findStarts(jm, quests, info)
-    local starts, byKey = {}, {}
-    local function add(entry, depth, path, via)
-        local okH, h = pcall(function() return jm:GetEntryHash(entry) end)
-        local key = (okH and tostring(h) or "") .. "|" .. path
-        local s = byKey[key]
-        if s then
-            for _, v in ipairs(s.via) do if v == via then return end end
-            s.via[#s.via + 1] = via
-            return
-        end
-        s = { entry = entry, depth = depth, path = path, via = { via } }
-        byKey[key] = s
-        starts[#starts + 1] = s
+local function newStarts(info)
+    return { list = {}, byKey = {}, info = info }
+end
+
+local function addStart(S, jm, entry, depth, path, via)
+    local okH, h = pcall(function() return jm:GetEntryHash(entry) end)
+    local key = (okH and tostring(h) or "") .. "|" .. path
+    local s = S.byKey[key]
+    if s then
+        for _, v in ipairs(s.via) do if v == via then return end end
+        s.via[#s.via + 1] = via
+        return
     end
-    info.noRoot = 0
-    for _, q in ipairs(quests) do
-        local chain, e = {}, q
-        for _ = 1, 24 do
-            local ok, parent = pcall(function() return jm:GetParentEntry(e) end)
-            if not ok or parent == nil then break end
-            table.insert(chain, 1, parent)
-            e = parent
-        end
-        local path, found = "", false
-        for i, a in ipairs(chain) do
-            local ok, id = pcall(function() return a:GetId() end)
-            id = ok and tostring(id) or "?"
-            path = (i == 1) and id or (path .. "/" .. id)
-            if id == "quests" then add(a, i - 1, path, "ancestors") found = true break end
-        end
-        if not found then info.noRoot = info.noRoot + 1 end
-        tick()
+    s = { entry = entry, depth = depth, path = path, via = { via } }
+    S.byKey[key] = s
+    S.list[#S.list + 1] = s
+end
+
+-- one GetQuests result: walk up to its first "quests" ancestor
+local function startFromAncestors(S, jm, q)
+    local chain, e = {}, q
+    for _ = 1, 24 do
+        local ok, parent = pcall(function() return jm:GetParentEntry(e) end)
+        if not ok or parent == nil then break end
+        table.insert(chain, 1, parent)
+        e = parent
     end
+    local path, found = "", false
+    for i, a in ipairs(chain) do
+        local ok, id = pcall(function() return a:GetId() end)
+        id = ok and tostring(id) or "?"
+        path = (i == 1) and id or (path .. "/" .. id)
+        if id == "quests" then addStart(S, jm, a, i - 1, path, "ancestors") found = true break end
+    end
+    if not found then S.info.noRoot = S.info.noRoot + 1 end
+end
+
+local function startsByString(S, jm)
+    local info = S.info
     info.byString = {}
     for _, p in ipairs(ROOT_PATHS) do
         for _, cls in ipairs(ROOT_CLASSES) do
@@ -229,13 +227,12 @@ local function findStarts(jm, quests, info)
             else
                 result = "found"
                 local _, slashes = p:gsub("/", "")
-                add(e, slashes, p, "GetEntryByString")
+                addStart(S, jm, e, slashes, p, "GetEntryByString")
             end
             info.byString[#info.byString + 1] = { path = p, class = cls, result = result }
             if result == "found" then break end
         end
     end
-    return starts
 end
 
 local SKIP_CLASSES = { gameJournalQuestMapPin = true, gameJournalQuestCodexLink = true,
@@ -258,63 +255,66 @@ local function topFolder(path)
     return table.concat(comps, "/", 1, math.max(idx, 1))
 end
 
--- an iterative depth-first walk from the starts; calls tick() once per entry looked at, so the caller can spread it over frames
-local function walkTree(jm, starts, lines)
-    local filter = gameJournalRequestStateFilter.new({ inactive = true, active = true, succeeded = true, failed = true })
-    local st = { rows = 0, classes = counter(), questPaths = {}, questClassCount = 0, capHit = false,
-                 ncpd = counter(), ep1obj = counter(), skipped = counter(), skippedTotal = 0,
-                 folders = counter(), types = counter() }
-    local seen, stack = {}, {}
+-- an iterative depth-first walk from the starts, one stack entry per walkStep, so the caller can spread it over frames
+local function walkInit(jm, starts, lines)
+    local st = { jm = jm, lines = lines, rows = 0, classes = counter(), questPaths = {}, questClassCount = 0,
+                 capHit = false, ncpd = counter(), ep1obj = counter(), skipped = counter(), skippedTotal = 0,
+                 folders = counter(), types = counter(), seen = {}, stack = {},
+                 filter = gameJournalRequestStateFilter.new({ inactive = true, active = true, succeeded = true, failed = true }) }
     for i = #starts, 1, -1 do
         local s = starts[i]
-        stack[#stack + 1] = { entry = s.entry, depth = s.depth, path = s.path, left = TREE_MAX_DEPTH }
-    end
-    while #stack > 0 and not st.capHit do
-        local it = table.remove(stack)
-        local row, errs = treeRow(jm, it.entry, it.depth, it.path)
-        local key = row.hash .. "|" .. it.path
-        if not seen[key] then
-            seen[key] = true
-            if SKIP_CLASSES[row.class] then
-                bump(st.skipped, row.class)
-                st.skippedTotal = st.skippedTotal + 1
-            elseif st.rows >= TREE_ROW_CAP then
-                st.capHit = true
-            else
-                if it.left > 0 then
-                    local ok, v = pcall(getChildren, jm, it.entry, filter)
-                    if ok then
-                        for j = #v, 1, -1 do
-                            local c = v[j]
-                            local okId, id = pcall(function() return c:GetId() end)
-                            stack[#stack + 1] = { entry = c, depth = it.depth + 1,
-                                                  path = it.path .. "/" .. (okId and tostring(id) or "?"), left = it.left - 1 }
-                        end
-                    else
-                        errs[#errs + 1] = "GetChildren: " .. tostring(v)
-                    end
-                end
-                row.err = table.concat(errs, " | ")
-                local cells = {}
-                for i, c in ipairs(TREE_COLUMNS) do cells[i] = cell(row[c]) end
-                lines[#lines + 1] = table.concat(cells, "\t")
-                st.rows = st.rows + 1
-                bump(st.classes, row.class)
-                if row.class == QUEST_CLASS then
-                    st.questClassCount = st.questClassCount + 1
-                    st.questPaths[it.path] = true
-                    bump(st.folders, topFolder(it.path))
-                    bump(st.types, row.type)
-                end
-                if row.class:find("Objective", 1, true) then
-                    if it.path:sub(1, 23) == "quests/minor_activities" then bump(st.ncpd, row.state) end
-                    if it.path:sub(1, 4) == "ep1/" then bump(st.ep1obj, row.state) end
-                end
-            end
-        end
-        tick()
+        st.stack[#st.stack + 1] = { entry = s.entry, depth = s.depth, path = s.path, left = TREE_MAX_DEPTH }
     end
     return st
+end
+
+-- true when the walk has finished
+local function walkStep(st)
+    if #st.stack == 0 or st.capHit then return true end
+    local jm, stack = st.jm, st.stack
+    local it = table.remove(stack)
+    local row, errs = treeRow(jm, it.entry, it.depth, it.path)
+    local key = row.hash .. "|" .. it.path
+    if not st.seen[key] then
+        st.seen[key] = true
+        if SKIP_CLASSES[row.class] then
+            bump(st.skipped, row.class)
+            st.skippedTotal = st.skippedTotal + 1
+        elseif st.rows >= TREE_ROW_CAP then
+            st.capHit = true
+        else
+            if it.left > 0 then
+                local ok, v = pcall(getChildren, jm, it.entry, st.filter)
+                if ok then
+                    for j = #v, 1, -1 do
+                        local c = v[j]
+                        local okId, id = pcall(function() return c:GetId() end)
+                        stack[#stack + 1] = { entry = c, depth = it.depth + 1,
+                                              path = it.path .. "/" .. (okId and tostring(id) or "?"), left = it.left - 1 }
+                    end
+                else
+                    errs[#errs + 1] = "GetChildren: " .. tostring(v)
+                end
+            end
+            row.err = table.concat(errs, " | ")
+            local cells = {}
+            for i, c in ipairs(TREE_COLUMNS) do cells[i] = cell(row[c]) end
+            st.lines[#st.lines + 1] = table.concat(cells, "\t")
+            st.rows = st.rows + 1
+            bump(st.classes, row.class)
+            if row.class == QUEST_CLASS then
+                st.questClassCount = st.questClassCount + 1
+                st.questPaths[it.path] = true
+                bump(st.folders, topFolder(it.path))
+                bump(st.types, row.type)
+            end
+            if row.class:find("Objective", 1, true) then
+                if it.path:sub(1, 23) == "quests/minor_activities" then bump(st.ncpd, row.state) end
+                if it.path:sub(1, 4) == "ep1/" then bump(st.ep1obj, row.state) end
+            end
+        end
+    end
+    return #st.stack == 0 or st.capHit
 end
 
 local function gameVersion()
@@ -329,60 +329,55 @@ local function sortedLines(s, prefix, c)
     for _, k in ipairs(keys) do s[#s + 1] = prefix .. k .. ": " .. c.n[k] end
 end
 
-local function run()
-    local started = os.clock()
-    local jm = Game.GetJournalManager()
-    local lines = { table.concat(COLUMNS, "\t") }
-    local byTypeState, typeStateKeys = {}, {}
-    local all = getQuests(jm, { inactive = true, active = true, succeeded = true, failed = true })
-    for _, entry in ipairs(all) do
-        local row = describe(jm, entry)
-        local cells = {}
-        for i, c in ipairs(COLUMNS) do cells[i] = cell(row[c]) end
-        lines[#lines + 1] = table.concat(cells, "\t")
-        local key = row.type .. " " .. row.state
-        if not byTypeState[key] then byTypeState[key] = 0 typeStateKeys[#typeStateKeys + 1] = key end
-        byTypeState[key] = byTypeState[key] + 1
-        tick()
-    end
-    local treeLines = { table.concat(TREE_COLUMNS, "\t") }
-    local info = { byString = {}, noRoot = 0 }
-    local starts
-    local okStarts, errStarts = pcall(function() starts = findStarts(jm, all, info) end)
-    local okTree, tree = false, errStarts
-    if okStarts then okTree, tree = pcall(walkTree, jm, starts, treeLines) end
+-- the run as an explicit state machine (CET has no coroutine library). Phases, each a list of steps of one entry:
+-- "quests" (one GetQuests result described), "starts" (one result walked up to its quest folder), "tree" (one tree
+-- entry), "missing" (one GetQuests result looked up in the tree), then "summary" writes the files in one step.
+-- An error in "starts" or "tree" becomes tree_error in the summary; any other error goes in the done marker.
+local function newJob()
+    local job = { started = os.clock(), jm = Game.GetJournalManager(), lines = { table.concat(COLUMNS, "\t") },
+                  byTypeState = {}, typeStateKeys = {}, treeLines = { table.concat(TREE_COLUMNS, "\t") },
+                  info = { byString = {}, noRoot = 0 }, i = 0, phase = "quests" }
+    job.all = getQuests(job.jm, { inactive = true, active = true, succeeded = true, failed = true })
+    job.starts = newStarts(job.info)
+    return job
+end
+
+local function describeStep(job)
+    local row = describe(job.jm, job.all[job.i])
+    local cells = {}
+    for i, c in ipairs(COLUMNS) do cells[i] = cell(row[c]) end
+    job.lines[#job.lines + 1] = table.concat(cells, "\t")
+    local key = row.type .. " " .. row.state
+    if not job.byTypeState[key] then job.byTypeState[key] = 0 job.typeStateKeys[#job.typeStateKeys + 1] = key end
+    job.byTypeState[key] = job.byTypeState[key] + 1
+end
+
+local function writeSummary(job)
+    local jm, all, info, tree = job.jm, job.all, job.info, job.tree
     local perBit = {}
     for _, b in ipairs(FILTER_BITS) do perBit[b] = #getQuests(jm, { [b] = true }) end
-    table.sort(typeStateKeys)
+    table.sort(job.typeStateKeys)
     local s = {}
     s[#s + 1] = "total_rows: " .. #all
     for _, b in ipairs(FILTER_BITS) do s[#s + 1] = "filter " .. b .. ": " .. perBit[b] end
-    for _, k in ipairs(typeStateKeys) do s[#s + 1] = "type_state " .. k .. ": " .. byTypeState[k] end
-    if okStarts then
-        for _, st in ipairs(starts) do s[#s + 1] = "start_root " .. st.path .. ": " .. table.concat(st.via, ",") end
+    for _, k in ipairs(job.typeStateKeys) do s[#s + 1] = "type_state " .. k .. ": " .. job.byTypeState[k] end
+    if job.startsOk then
+        for _, st in ipairs(job.starts.list) do s[#s + 1] = "start_root " .. st.path .. ": " .. table.concat(st.via, ",") end
         s[#s + 1] = "quests_without_quest_root: " .. info.noRoot
         for _, r in ipairs(info.byString) do
             s[#s + 1] = "getentrybystring " .. r.path .. " " .. r.class .. ": " .. cell(r.result)
         end
     end
-    if okTree then
+    if job.treeErr == nil then
         s[#s + 1] = "tree_rows_total: " .. tree.rows
         sortedLines(s, "tree_class ", tree.classes)
         sortedLines(s, "tree_skipped_class ", tree.skipped)
         s[#s + 1] = "tree_skipped_total: " .. tree.skippedTotal
-        local missing = 0
-        local listed = {}
-        for _, entry in ipairs(all) do
-            local p = fullPath(jm, entry)
-            listed[p] = true
-            if not tree.questPaths[p] then missing = missing + 1 end
-            tick()
-        end
         s[#s + 1] = "tree_quest_class_entries: " .. tree.questClassCount
         s[#s + 1] = "getquests_count: " .. #all
-        s[#s + 1] = "getquests_missing_from_tree: " .. missing
+        s[#s + 1] = "getquests_missing_from_tree: " .. job.missing
         local extra = 0
-        for p in pairs(tree.questPaths) do if not listed[p] then extra = extra + 1 end end
+        for p in pairs(tree.questPaths) do if not job.listed[p] then extra = extra + 1 end end
         s[#s + 1] = "tree_quest_class_not_in_getquests: " .. extra
         sortedLines(s, "quests_in ", tree.folders)
         sortedLines(s, "quests_of_type ", tree.types)
@@ -390,32 +385,79 @@ local function run()
         sortedLines(s, "ep1_objective_state ", tree.ep1obj)
         s[#s + 1] = "tree_cap_hit: " .. tostring(tree.capHit)
     else
-        s[#s + 1] = "tree_error: " .. tostring(tree)
+        s[#s + 1] = "tree_error: " .. tostring(job.treeErr)
     end
     s[#s + 1] = "game_version: " .. gameVersion()
     s[#s + 1] = "entries_per_frame_limit: " .. ENTRIES_PER_FRAME
     s[#s + 1] = "frames_used: " .. Probe.frames
     s[#s + 1] = "max_entries_per_frame: " .. Probe.maxFrame
-    s[#s + 1] = string.format("elapsed_seconds: %.3f", os.clock() - started)
-    write(FILES.tsv, table.concat(lines, "\n") .. "\n")
-    write(FILES.tree, table.concat(treeLines, "\n") .. "\n")
+    s[#s + 1] = string.format("elapsed_seconds: %.3f", os.clock() - job.started)
+    write(FILES.tsv, table.concat(job.lines, "\n") .. "\n")
+    write(FILES.tree, table.concat(job.treeLines, "\n") .. "\n")
     write(FILES.summary, table.concat(s, "\n") .. "\n")
 end
 
--- the work runs as a coroutine: tick() yields after ENTRIES_PER_FRAME entries, the next onUpdate resumes it.
--- Output files and the done marker are written only when the whole run has finished.
+-- one unit of work; returns true once the run has finished (files written)
+local function step(job)
+    local n = #job.all
+    if job.phase == "quests" then
+        if job.i < n then job.i = job.i + 1 describeStep(job) return false end
+        job.phase, job.i = "starts", 0
+    end
+    if job.phase == "starts" then
+        if job.i < n then
+            job.i = job.i + 1
+            local ok, err = pcall(startFromAncestors, job.starts, job.jm, job.all[job.i])
+            if not ok then job.treeErr, job.phase = err, "summary" end
+            return false
+        end
+        local ok, err = pcall(function()
+            startsByString(job.starts, job.jm)
+            job.startsOk = true
+            job.tree = walkInit(job.jm, job.starts.list, job.treeLines)
+        end)
+        if ok then job.phase = "tree" else job.treeErr, job.phase = err, "summary" end
+        return false
+    end
+    if job.phase == "tree" then
+        local ok, finished = pcall(walkStep, job.tree)
+        if not ok then job.treeErr, job.phase = finished, "summary"
+        elseif finished then job.phase, job.i, job.missing, job.listed = "missing", 0, 0, {} end
+        return false
+    end
+    if job.phase == "missing" then
+        if job.i < n then
+            job.i = job.i + 1
+            local p = fullPath(job.jm, job.all[job.i])
+            job.listed[p] = true
+            if not job.tree.questPaths[p] then job.missing = job.missing + 1 end
+            return false
+        end
+        job.phase = "summary"
+    end
+    writeSummary(job)
+    return true
+end
+
+-- each onUpdate takes at most ENTRIES_PER_FRAME steps. Output files and the done marker are written only when the
+-- whole run has finished.
 registerForEvent("onUpdate", function(dt)
     if Probe.finished then return end
-    if Probe.co == nil then
-        if not inPlay() then return end
-        Probe.co = coroutine.create(run)
-    end
+    if Probe.job == nil and not inPlay() then return end
     Probe.inFrame = 0
     Probe.frames = Probe.frames + 1
-    local ok, err = coroutine.resume(Probe.co)
-    if coroutine.status(Probe.co) == "dead" then
+    local ok, res = pcall(function()
+        if Probe.job == nil then Probe.job = newJob() end
+        while Probe.inFrame < ENTRIES_PER_FRAME do
+            Probe.inFrame = Probe.inFrame + 1
+            if Probe.inFrame > Probe.maxFrame then Probe.maxFrame = Probe.inFrame end
+            if step(Probe.job) then return true end
+        end
+        return false
+    end)
+    if not ok or res then
         Probe.finished = true
         -- the marker is written last
-        pcall(write, FILES.done, ok and "ok" or ("error: " .. tostring(err)))
+        pcall(write, FILES.done, ok and "ok" or ("error: " .. tostring(res)))
     end
 end)

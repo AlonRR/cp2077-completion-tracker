@@ -2,7 +2,11 @@
 
 import pytest
 
-from cet_sim import lua_list, make_sim
+from pathlib import Path
+
+from cet_sim import MOD, lua_list, make_sim
+
+MOD_DIR = Path(MOD)
 
 HARNESS = r"""
 Coll = require("collector")
@@ -230,3 +234,9 @@ def test_leaving_play_aborts_and_the_next_session_collects_again(sim):
     sim.S_["pre"] = False
     sim.run(10)
     assert sim.done() == 2
+
+
+def test_no_coroutine_in_the_mod_lua():
+    # CET on 2.5 has no coroutine library (cet_sim.CET_LIBS)
+    for f in sorted(MOD_DIR.glob("*.lua")):
+        assert "coroutine." not in f.read_text(encoding="utf-8"), f.name

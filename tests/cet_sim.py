@@ -201,6 +201,11 @@ SIM.build({
 """
 
 
+# CET 1.37 on 2.5 has no coroutine library (measured: probe v3 on a save, 5 Dec 2026, "attempt to index global
+# 'coroutine' (a nil value)"), so the simulated game has none either.
+CET_LIBS = "coroutine = nil"
+
+
 def make_sim(tmp_path, monkeypatch, modules=(), after_prelude=""):
     """A lupa runtime with the prelude loaded and the mod folder on package.path; returns (lua, SIM)."""
     monkeypatch.chdir(tmp_path)
@@ -208,6 +213,7 @@ def make_sim(tmp_path, monkeypatch, modules=(), after_prelude=""):
     lua.execute("jit.off()")
     lua.execute(f'package.path = "{MOD.replace(os.sep, "/")}/?.lua;" .. package.path')
     lua.execute(PRELUDE)
+    lua.execute(CET_LIBS)
     if after_prelude:
         lua.execute(after_prelude)
     return lua, lua.eval("SIM")

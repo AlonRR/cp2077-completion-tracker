@@ -194,6 +194,13 @@ Files (port repo): `tests/test_autocontinue_droppoint.py`, `tests/test_autoconti
   `GetMod("nativeSettings")` recording `addTab/addSwitch` calls. Keep counting logic in a pure Lua module taking plain data so
   the Python side can also test it without the simulated game.
 
+## The CET Lua environment (measured)
+
+- **No `coroutine` library** in CET 1.37 on 2.5: probe v3 (a9b5c1c) on a save, 5 Dec 2026, logged
+  `attempt to index global 'coroutine' (a nil value)` on every frame and wrote nothing. Work spread over frames is an
+  explicit state machine (a stack or index plus a phase, so many steps per `onUpdate`). The simulated game in the tests sets
+  `coroutine = nil` (`tests/cet_sim.py`, `tests/test_journal_dump.py`), and tests check that no shipped Lua uses it.
+
 ## Open questions that need an in-game check
 
 1. Does `GetQuests` with all four filter bits (`inactive` included) return every journal quest of the game, including those
