@@ -3,6 +3,7 @@
 
 #include <algorithm>
 #include <cstdio>
+#include <cstdlib>
 #include <filesystem>
 #include <fstream>
 #include <iterator>
@@ -271,7 +272,63 @@ std::string BucketJson(const Bucket& b) {
            ", \"failed\": " + std::to_string(b.failed) + ", \"pct\": " + pct + "}";
 }
 
+std::string ReadText(const fs::path& p) {
+    std::ifstream f(p, std::ios::binary);
+    if (!f) return std::string();
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB) text.erase(0, 3);
+    return text;
+}
+
+std::string DecodeString(const std::string& raw) {
+    Json j(raw);
+    std::string s = j.String();
+    return j.bad ? std::string() : s;
+}
+
 }  // namespace
+
+std::string FindSaveFolder(const std::string& savesDirUtf8, const SaveQuery& q) {
+    struct Candidate {
+        std::string folder, name, playthrough;
+        double played = -1;
+    };
+    std::vector<Candidate> all;
+    std::error_code ec;
+    for (fs::directory_iterator it(fs::u8path(savesDirUtf8), ec), end; !ec && it != end; it.increment(ec)) {
+        std::error_code ec2;
+        if (!it->is_directory(ec2)) continue;
+        Metadata m = ReadMetadata(it->path());
+        if (!m.present) continue;
+        Candidate c;
+        c.folder = it->path().filename().u8string();
+        if (m.raw.count("name")) c.name = DecodeString(m.raw["name"]);
+        if (m.raw.count("playthroughID")) c.playthrough = DecodeString(m.raw["playthroughID"]);
+        if (m.raw.count("playTime")) c.played = std::strtod(m.raw["playTime"].c_str(), nullptr);
+        all.push_back(c);
+    }
+    std::sort(all.begin(), all.end(), [](const Candidate& a, const Candidate& b) { return a.folder < b.folder; });
+    if (!q.internalName.empty())
+        for (const auto& c : all)
+            if (c.name == q.internalName) return c.folder;
+    if (!q.playthroughID.empty() && q.playTimeSeconds > 0)
+        for (const auto& c : all)
+            if (c.playthrough == q.playthroughID && c.played >= 0 && (long long)c.played == q.playTimeSeconds)
+                return c.folder;
+    return std::string();
+}
+
+Switches ReadSwitches(const std::string& settingsPath) {
+    Switches sw;
+    std::string text = ReadText(fs::u8path(settingsPath));
+    if (text.empty() || !FullyValid(text)) return sw;
+    for (auto& kv : Members(text, 0)) {
+        bool on = text.compare(kv.second.first, 4, "true") == 0;
+        if (kv.first == "count_vehicle_offers") sw.countVehicleOffers = on;
+        if (kv.first == "count_mod_quests") sw.countModQuests = on;
+    }
+    return sw;
+}
 
 std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
     fs::path folder = fs::u8path(folderUtf8);

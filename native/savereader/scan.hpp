@@ -16,4 +16,17 @@ struct Switches {
 // {"ok": false, "error": ...}. Reads sav.dat and metadata.*.json only, for reading.
 std::string ScanSaveFolder(const std::string& folder, const Switches& switches);
 
+// What a load-screen row knows of its save (SaveMetadataInfo): the folder name is not among it.
+struct SaveQuery {
+    std::string internalName;   // matched against each folder's metadata "name" (the folder name)
+    std::string playthroughID;  // with the play time, when the name does not match
+    long long playTimeSeconds = 0;
+};
+
+// The name of the save folder under `savesDir` the row belongs to, or "" when none matches. Reads metadata.*.json only.
+std::string FindSaveFolder(const std::string& savesDir, const SaveQuery& query);
+
+// The two counting switches from the CET mod's settings.json; the defaults (both off) when absent or unreadable.
+Switches ReadSwitches(const std::string& settingsPath);
+
 }  // namespace ctsave

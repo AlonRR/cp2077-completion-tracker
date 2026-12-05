@@ -234,3 +234,48 @@ def test_sidecar_equals_the_python_scanner_on_a_real_save(cli):
     want = scan_one(folder, ROWS, _catalogue_hash(CATALOGUE))
     got = sidecar(cli, folder)
     assert {k: got[k] for k in COMPARED} == {k: want[k] for k in COMPARED}
+
+
+# --- finding the hovered save's folder, and the switches (the plugin's other two jobs) ---------------------------------
+
+def run_cli(cli, *args):
+    r = subprocess.run([str(cli), *map(str, args)], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return r.stdout.strip()
+
+
+def saves_dir(tmp_path):
+    d = tmp_path / "saves"
+    d.mkdir()
+    for name, pid, played in [("ManualSave-1", "p1", 100.7), ("AutoSave-0", "p1", 200.2), ("QuickSave-3", "p2", 100.9)]:
+        f = d / name
+        f.mkdir()
+        (f / "sav.dat").write_bytes(b"x")
+        (f / "metadata.9.json").write_text(json.dumps({"Data": {"metadata": {"name": name, "playthroughID": pid,
+                                                                              "playTime": played}}}))
+    (d / "NoMeta").mkdir()
+    (d / "stray.txt").write_text("x")
+    return d
+
+
+@pytest.mark.parametrize("internal,pid,played,want", [
+    ("AutoSave-0", "", 0, "AutoSave-0"),       # by name: the folder name is the metadata's "name"
+    ("", "p2", 100, "QuickSave-3"),            # by playthrough and whole seconds of play time
+    ("", "p1", 100, "ManualSave-1"),
+    ("Nope-9", "p1", 200, "AutoSave-0"),       # an unknown name falls through to the play time
+    ("", "p3", 100, ""),                       # no match: empty
+    ("", "", 100, ""),                         # play time alone is not enough when two playthroughs share it
+])
+def test_find_save_folder(cli, tmp_path, internal, pid, played, want):
+    assert run_cli(cli, "--find", saves_dir(tmp_path), internal or "-", pid or "-", played) == want
+
+
+def test_switches_from_the_cet_settings_file(cli, tmp_path):
+    p = tmp_path / "settings.json"
+    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0"  # no file: the defaults (D13, D15)
+    p.write_text('{"show_in_journal": true, "count_vehicle_offers": true, "count_mod_quests": false}')
+    assert run_cli(cli, "--switches", p) == "vehicles=1 mods=0"
+    p.write_text('{"count_mod_quests": true}')
+    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=1"
+    p.write_text("{broken")
+    assert run_cli(cli, "--switches", p) == "vehicles=0 mods=0"
