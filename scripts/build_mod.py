@@ -1,10 +1,12 @@
 """Zip the mod for installing into a game root: the CET Lua side and the redscript side.
 
-    uv run python scripts/build_mod.py
+    uv run python scripts/build_mod.py [--plugin]
 
 Writes out/completion_tracker_cet.zip with the layouts
   bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/...   (the Lua files; the user's settings.json is never packed)
   r6/scripts/CompletionTracker/*.reds                               (the redscript side)
+  red4ext/plugins/CompletionTracker/CompletionTracker.dll           (with --plugin: the optional RED4ext plugin, D9 (b),
+                                                                     built first by scripts/build_plugin.ps1 into out/plugin)
 """
 import sys
 import zipfile
@@ -15,10 +17,14 @@ SRC = ROOT / "mod" / "completion_tracker"
 DEST = "bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker"
 REDS_SRC = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
 REDS_DEST = "r6/scripts/CompletionTracker"
+PLUGIN_BUILT = ROOT / "out" / "plugin" / "CompletionTracker.dll"
+PLUGIN_DEST = "red4ext/plugins/CompletionTracker/CompletionTracker.dll"
 SKIP_SUFFIXES = (".json", ".pyc", ".log", ".tsv")
 
 
-def build(out_dir=None):
+def build(out_dir=None, plugin=None):
+    if plugin is not None and not Path(plugin).is_file():
+        raise FileNotFoundError(f"no plugin DLL at {plugin}: run scripts/build_plugin.ps1 first")
     out_dir = Path(out_dir) if out_dir else ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "completion_tracker_cet.zip"
@@ -28,9 +34,11 @@ def build(out_dir=None):
                 z.write(f, f"{DEST}/{f.relative_to(SRC).as_posix()}")
         for f in sorted(REDS_SRC.glob("*.reds")):
             z.write(f, f"{REDS_DEST}/{f.name}")
+        if plugin is not None:
+            z.write(plugin, PLUGIN_DEST)
     return out
 
 
 if __name__ == "__main__":
-    print(build())
+    print(build(plugin=PLUGIN_BUILT if "--plugin" in sys.argv[1:] else None))
     sys.exit(0)

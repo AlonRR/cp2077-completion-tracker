@@ -232,3 +232,27 @@ https://github.com/Jake-Shadle/xwin; lz4 https://github.com/lz4/lz4. Repo files:
 - **D-F:** (a) read-only, bounds-checked, fuzzed (the parser: `native/savereader/`, `tests/test_native_savereader.py`).
 - **Result shape:** the plugin returns the sidecar JSON (`docs/scanner.md`) as a string, so the load screen parses it with
   the sidecar code it already has.
+
+## Built (5 Dec 2026)
+
+- **Loader facts** (port session, bus, from its files, no launch): RED4ext 1.31.1 on game 2.50 (file version
+  3.0.88.46235), addresses from `bin/x64/cyberpunk2077_addresses.json`; 33 plugins load, Codeware among them.
+- **Runtime: independent.** SDK 1.0.0's `RED4EXT_V1_RUNTIME_VERSION_LATEST` is 2.31; the loader skips a plugin whose declared
+  runtime is not the running game's, unless it declares `RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT` (RED4ext
+  `src/dll/Systems/PluginSystem.cpp`, read 5 Dec 2026). Codeware declares independent too (`src/main.cpp`). Addresses are
+  resolved by hash from the loader's address file, so no game version is pinned.
+- **Files:** `native/plugin/Main.cpp` (entry points, three natives, one worker thread, every boundary in try/catch),
+  `native/plugin/scan_queue.*` (tickets, at most 4 waiting, take-once results, 256 kept; no RED4ext, tested through
+  `savereader_cli --queue`), `native/savereader/scan.*` (`FindSaveFolder`: the metadata `name` equal to the row's
+  `internalName`, else playthrough and whole seconds of play time, else one second off when only one save is that close;
+  `ReadSwitches` from the CET mod's `settings.json`).
+- **Paths at run time:** the saves folder from `SHGetKnownFolderPath(FOLDERID_SavedGames)` + `CD Projekt Red\Cyberpunk 2077`;
+  the game root four levels up from the DLL (`<game>/red4ext/plugins/CompletionTracker/`), for the CET settings.
+- **Build:** `scripts/build_plugin.ps1` (MSVC 14.44, `/std:c++20 /MT /O2`, SDK headers only; writes the SDK's
+  `Version.hpp` itself). `tests/test_plugin_build.py` reads the DLL's tables: the RED4ext entry points exported, only
+  system DLLs imported (a `/MD` build fails it, checked), no warning in the build log.
+- **Script side:** `Plugin.reds` and the flow in `SidecarStore.ShowFor` / `Poll` (section 6's plan, polled from a fade's
+  `OnFinish` instead of a timer; a 10 s cap; a row tried once per menu open; a result shown only while its row is still
+  selected). Sandbox compile (redscript 0.5.32): 0 errors, no warning in our files.
+- **Packaging:** `uv run python scripts/build_mod.py --plugin` adds the DLL at `red4ext/plugins/CompletionTracker/`.
+- **Not yet confirmed in game:** load tests 7 and 8 in `docs/redscript.md`.

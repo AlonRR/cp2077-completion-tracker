@@ -1,0 +1,54 @@
+module CompletionTracker
+
+// The optional RED4ext plugin (D9 (b), native/plugin/Main.cpp): it reads the save a load-screen row points to and returns
+// the sidecar JSON tracker/scan.py would write. Reached by name through Codeware's Reflection, never by a `native func`
+// declaration, so the mod loads and works the same without the DLL (a row with no sidecar then shows a dash).
+public abstract class CTPlugin {
+
+  public static func Available() -> Bool {
+    let f = Reflection.GetGlobalFunction(n"CompletionTracker_PluginVersion");
+    if !IsDefined(f) {
+      return false;
+    }
+    let ok = false;
+    let v = f.Call([], ok);
+    if !ok {
+      return false;
+    }
+    return FromVariant<Int32>(v) >= 1;
+  }
+
+  // A ticket for a scan of the row's save, or 0 when the plugin is absent or refused.
+  public static func Request(metadata: ref<SaveMetadataInfo>) -> Int32 {
+    let f = Reflection.GetGlobalFunction(n"CompletionTracker_RequestScan");
+    if !IsDefined(f) || !IsDefined(metadata) {
+      return 0;
+    }
+    let args: array<Variant>;
+    ArrayPush(args, ToVariant(metadata.internalName));
+    ArrayPush(args, ToVariant(metadata.playthroughID));
+    ArrayPush(args, ToVariant(Cast<Int64>(metadata.playTime)));
+    let ok = false;
+    let v = f.Call(args, ok);
+    if !ok {
+      return 0;
+    }
+    return FromVariant<Int32>(v);
+  }
+
+  // "" while the scan runs; then the sidecar JSON, once.
+  public static func Take(ticket: Int32) -> String {
+    let f = Reflection.GetGlobalFunction(n"CompletionTracker_TakeResult");
+    if !IsDefined(f) || ticket == 0 {
+      return "";
+    }
+    let args: array<Variant>;
+    ArrayPush(args, ToVariant(ticket));
+    let ok = false;
+    let v = f.Call(args, ok);
+    if !ok {
+      return "";
+    }
+    return FromVariant<String>(v);
+  }
+}

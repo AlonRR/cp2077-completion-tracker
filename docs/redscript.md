@@ -12,7 +12,8 @@ no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the
 | `CompletionSystem.reds` | `CompletionSystem extends ScriptableSystem`: the methods of `docs/bridge.md` to the letter, plus `RequestRefresh`, `ShowInJournal`, `AttachHeader`, `UpdateHeader`. Pending figures become committed at `Commit()`, which redraws the journal line. |
 | `SidecarStore.reds` | `SidecarStore extends ScriptableService`: owns the one RedFileSystem storage `CompletionTracker`, reads every `*.json` once per menu open into a cache, matches rows, writes the mod's sidecar. |
 | `JournalHeader.reds` | the `questLogGameController` hooks. |
-| `LoadScreen.reds` | the `LoadListItem` and `LoadGameMenuGameController` hooks. |
+| `LoadScreen.reds` | the `LoadListItem` and `LoadGameMenuGameController` hooks, and the poll that rides a 0.25 s fade on the panel (`CTStartPoll`, `OnCTPoll`). |
+| `Plugin.reds` | `CTPlugin`: the optional RED4ext plugin (D9 (b), `native/plugin/`), reached by name through Codeware's `Reflection.GetGlobalFunction`, never a `native func` declaration, so the mod loads the same without the DLL. `Available`, `Request(metadata) -> ticket`, `Take(ticket) -> JSON or ""`. |
 
 ## One sidecar format
 
@@ -141,3 +142,8 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 5. Load screen from the main menu with no game loaded: each row has a chip (dash when none), the panel shows on hover and on
    pad or keyboard selection, 100+ saves open without a stall (research open question 5), nothing logged.
 6. Scanner files copied into the storage folder show the same way (and `ok: false` shows a dash).
+7. With the plugin (`red4ext/plugins/CompletionTracker/CompletionTracker.dll`): RED4ext's log says it loaded; a row with no
+   sidecar shows "Reading this save..." with a fading panel, then its figures, matching the journal of that save once
+   loaded; scrolling fast through many rows neither stalls the menu nor crashes; a missed row's panel says why only in
+   the JSON (`error` names the name, playthrough and play time it looked for).
+8. With the DLL removed: no redscript error, rows without a sidecar show a dash and "No completion figures for this save".

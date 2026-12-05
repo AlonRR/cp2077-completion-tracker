@@ -48,3 +48,22 @@ def test_redscript_files_are_packed_at_game_root_layout(tmp_path):
         for f in on_disk:
             n = "r6/scripts/CompletionTracker/" + f
             assert z.read(n) == open(os.path.join(src, f), "rb").read()
+
+
+PLUGIN_PATH = "red4ext/plugins/CompletionTracker/CompletionTracker.dll"
+
+
+def test_the_plugin_is_packed_only_when_given(tmp_path):
+    with zipfile.ZipFile(bm.build(tmp_path / "a")) as z:
+        assert not [n for n in z.namelist() if n.startswith("red4ext/")]
+    dll = tmp_path / "CompletionTracker.dll"
+    dll.write_bytes(b"MZ-stand-in")
+    with zipfile.ZipFile(bm.build(tmp_path / "b", plugin=dll)) as z:
+        assert z.read(PLUGIN_PATH) == b"MZ-stand-in"
+        assert [n for n in z.namelist() if n.startswith("red4ext/")] == [PLUGIN_PATH]
+
+
+def test_a_missing_plugin_file_is_an_error_not_a_silent_omission(tmp_path):
+    import pytest
+    with pytest.raises(FileNotFoundError):
+        bm.build(tmp_path / "out", plugin=tmp_path / "absent.dll")

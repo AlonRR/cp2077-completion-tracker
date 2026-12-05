@@ -5,7 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REDS_DIR = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
-FILES = ["CompletionSystem.reds", "Format.reds", "SidecarStore.reds", "JournalHeader.reds", "LoadScreen.reds"]
+FILES = ["CompletionSystem.reds", "Format.reds", "SidecarStore.reds", "JournalHeader.reds", "LoadScreen.reds",
+         "Plugin.reds"]
 STORAGE_NAME = "CompletionTracker"
 
 
@@ -319,3 +320,75 @@ def test_chip_clears_the_version_label():
     # (the right margin was honoured there, so the top one should be too). About 6 px at 1280 wide is 16 ink units.
     body = func_body(strip_comments(reds("LoadScreen.reds")), "SetMetadata")
     assert "chip.SetMargin(new inkMargin(0.0, 16.0, 24.0, 0.0))" in body
+
+
+# ---- the RED4ext plugin (D9 (b)): optional, reached through Codeware's Reflection ------------------------------------
+
+def plugin_natives():
+    """{name: [param types]} as native/plugin/Main.cpp registers them."""
+    cpp = (ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8")
+    out = {}
+    for m in re.finditer(r'Register\(rtti, "(\w+)", &\w+,\s*"(\w+)", \{(.*?)\}\);', cpp, re.S):
+        out[m.group(1)] = (re.findall(r'\{"(\w+)", "\w+"\}', m.group(3)), m.group(2))
+    return out
+
+
+def test_plugin_registers_three_natives():
+    assert set(plugin_natives()) == {"CompletionTracker_PluginVersion", "CompletionTracker_RequestScan",
+                                     "CompletionTracker_TakeResult"}
+    assert plugin_natives()["CompletionTracker_RequestScan"] == (["String", "String", "Int64"], "Int32")
+    assert plugin_natives()["CompletionTracker_TakeResult"] == (["Int32"], "String")
+
+
+def test_the_mod_never_declares_a_native_so_it_loads_without_the_dll():
+    assert not re.search(r"\bnative func\b", strip_comments(all_reds()))
+
+
+def test_every_plugin_native_is_called_by_its_exact_name_through_reflection():
+    text = strip_comments(reds("Plugin.reds"))
+    for name in plugin_natives():
+        assert f'Reflection.GetGlobalFunction(n"{name}")' in text, name
+    assert "IsDefined(" in text  # a missing function (no DLL) is checked before use
+
+
+def test_request_scan_arguments_match_the_native_types():
+    body = func_body(strip_comments(reds("Plugin.reds")), "Request")
+    pushed = re.findall(r"ArrayPush\(args, ToVariant\(([^;]*)\)\);", body)
+    assert len(pushed) == 3
+    assert "internalName" in pushed[0] and "playthroughID" in pushed[1]
+    assert pushed[2].startswith("Cast<Int64>(") and "playTime" in pushed[2]
+
+
+def test_every_reflection_call_checks_its_status():
+    text = strip_comments(reds("Plugin.reds"))
+    calls = re.findall(r"\.Call\(([^)]*)\)", text)
+    assert calls and all("," in c for c in calls), calls  # the status out-param is always passed
+    assert text.count("if !ok") >= len(calls)
+
+
+def test_sidecar_first_plugin_only_on_a_miss():
+    body = func_body(strip_comments(reds("SidecarStore.reds")), "ShowFor")
+    assert body.index("this.Lookup(") < body.index("CTPlugin.Request(")
+    assert "ShowOnLoadScreen" in body or "m_showOnLoadScreen" in body
+
+
+def test_one_request_per_row_and_stale_results_dropped():
+    store = strip_comments(reds("SidecarStore.reds"))
+    show = func_body(store, "ShowFor")
+    assert "m_pendingKey" in show and "m_tried" in show
+    poll, finish = func_body(store, "Poll"), func_body(store, "FinishScan")
+    assert "FinishScan(" in poll
+    assert "Equals(this.m_shownKey, key)" in finish  # a result is shown only while its row is still the selected one
+
+
+def test_reload_forgets_scans_and_tries():
+    body = func_body(strip_comments(reds("SidecarStore.reds")), "Reload")
+    assert "ArrayClear(this.m_tried)" in body and "this.m_ticket = 0" in body
+
+
+def test_polling_rides_an_animation_and_has_a_cap():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    assert "inkanimEventType.OnFinish" in ls
+    assert re.search(r"@addMethod\(LoadGameMenuGameController\)\s+protected cb func OnCTPoll\(proxy: ref<inkAnimProxy>\) -> Bool", ls)
+    poll = func_body(strip_comments(reds("SidecarStore.reds")), "Poll")
+    assert re.search(r"m_polls\s*>\s*\d+", poll)

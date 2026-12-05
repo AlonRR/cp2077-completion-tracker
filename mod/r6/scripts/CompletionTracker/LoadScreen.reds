@@ -26,7 +26,7 @@ protected cb func OnInitialize() -> Bool {
     panel.SetMargin(new inkMargin(0.0, 0.0, 80.0, 0.0));
     panel.Reparent(this.GetRootCompoundWidget());
     this.m_ctPanel = panel;
-    store.SetPanel(panel);
+    store.SetPanel(panel, this);
   }
   return result;
 }
@@ -58,6 +58,37 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
   let has = IsDefined(found) && IsDefined(found.figures);
   this.m_ctChip.SetText(CompletionFormat.ChipText(has, has ? found.figures.overall.pct10 : -1));
   this.m_ctChip.SetVisible(store.ShowOnLoadScreen());
+}
+
+// Polling the plugin rides a short fade on the panel: each finished fade asks for the result once, then fades again while
+// the scan runs (OnFinish callbacks, as loadGameMenu.script uses them). The fade doubles as the "reading" cue.
+@addMethod(LoadGameMenuGameController)
+public func CTStartPoll() {
+  let panel = this.m_ctPanel;
+  if !IsDefined(panel) {
+    return;
+  }
+  let def = new inkAnimDef();
+  let fade = new inkAnimTransparency();
+  fade.SetStartTransparency(1.0);
+  fade.SetEndTransparency(0.55);
+  fade.SetDuration(0.25);
+  def.AddInterpolator(fade);
+  let proxy = panel.PlayAnimation(def);
+  if IsDefined(proxy) {
+    proxy.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnCTPoll");
+  }
+}
+
+@addMethod(LoadGameMenuGameController)
+protected cb func OnCTPoll(proxy: ref<inkAnimProxy>) -> Bool {
+  let store = SidecarStore.Get();
+  if IsDefined(store) && store.Poll() {
+    this.CTStartPoll();
+  } else if IsDefined(this.m_ctPanel) {
+    this.m_ctPanel.SetOpacity(1.0);
+  }
+  return true;
 }
 
 // Hover updates the details panel with the row's own save.

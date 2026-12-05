@@ -26,6 +26,14 @@ public class SidecarStore extends ScriptableService {
   private let m_showOnLoadScreen: Bool = true;
   private let m_panel: wref<inkText>;
   private let m_requests: wref<inkISystemRequestsHandler>;
+  // the plugin (Plugin.reds): one scan in flight, for the row last shown; rows tried this menu open are not asked again
+  private let m_menu: wref<LoadGameMenuGameController>;
+  private let m_ticket: Int32;
+  private let m_pendingKey: String;
+  private let m_pendingMeta: ref<SaveMetadataInfo>;
+  private let m_shownKey: String;
+  private let m_polls: Int32;
+  private let m_tried: array<String>;
 
   private cb func OnLoad() {
     this.m_storage = FileSystem.GetStorage("CompletionTracker");
@@ -50,8 +58,9 @@ public class SidecarStore extends ScriptableService {
     this.m_requests = requests;
   }
 
-  public func SetPanel(panel: wref<inkText>) {
+  public func SetPanel(panel: wref<inkText>, menu: wref<LoadGameMenuGameController>) {
     this.m_panel = panel;
+    this.m_menu = menu;
     this.RefreshPanelVisibility();
     this.ShowFor(null);
   }
@@ -66,6 +75,12 @@ public class SidecarStore extends ScriptableService {
 
   public func Reload() {
     ArrayClear(this.m_entries);
+    ArrayClear(this.m_tried);  // the switches may have changed in the CET overlay since the last menu open
+    this.m_ticket = 0;
+    this.m_pendingKey = "";
+    this.m_pendingMeta = null;
+    this.m_shownKey = "";
+    this.m_polls = 0;
     this.m_loaded = true;
     if !IsDefined(this.m_storage) {
       return;
@@ -172,13 +187,90 @@ public class SidecarStore extends ScriptableService {
     return null;
   }
 
+  // The plugin's cache key for a row: what FindSaveFolder matches on besides the name.
+  private static func RowKey(metadata: ref<SaveMetadataInfo>) -> String {
+    if !IsDefined(metadata) {
+      return "";
+    }
+    return metadata.playthroughID + "@" + IntToString(Cast<Int32>(Cast<Int64>(metadata.playTime))) + "@" + metadata.internalName;
+  }
+
+  // A sidecar first; only on a miss, and only with the plugin installed, the save itself is read (D-C).
   public func ShowFor(metadata: ref<SaveMetadataInfo>) {
     if !IsDefined(this.m_panel) {
       return;
     }
+    let key = SidecarStore.RowKey(metadata);
+    this.m_shownKey = key;
     let found = this.Lookup(metadata);
     if IsDefined(found) {
       this.m_panel.SetText(CompletionFormat.DetailsText(found.figures));
+      return;
+    }
+    if !IsDefined(metadata) || !this.m_showOnLoadScreen || ArrayContains(this.m_tried, key) {
+      this.m_panel.SetText("No completion figures for this save");
+      return;
+    }
+    if this.m_ticket != 0 && Equals(this.m_pendingKey, key) {
+      this.m_panel.SetText("Reading this save...");  // hover and button state both fire for one move
+      return;
+    }
+    let ticket = CTPlugin.Request(metadata);
+    if ticket == 0 {
+      this.m_panel.SetText("No completion figures for this save");
+      return;
+    }
+    this.m_ticket = ticket;
+    this.m_pendingKey = key;
+    this.m_pendingMeta = metadata;
+    this.m_polls = 0;
+    this.m_panel.SetText("Reading this save...");
+    if IsDefined(this.m_menu) {
+      this.m_menu.CTStartPoll();
+    }
+  }
+
+  // Called about four times a second while a scan is in flight (LoadScreen.reds, OnCTPoll). True: poll again.
+  public func Poll() -> Bool {
+    if this.m_ticket == 0 {
+      return false;
+    }
+    let text = CTPlugin.Take(this.m_ticket);
+    if Equals(text, "") {
+      this.m_polls += 1;
+      if this.m_polls > 40 {  // ten seconds: give up on this row for this menu open
+        ArrayPush(this.m_tried, this.m_pendingKey);
+        this.FinishScan(null);
+        return false;
+      }
+      return true;
+    }
+    let entry = SidecarStore.Parse(ParseJson(text));
+    if IsDefined(entry) && entry.ok && IsDefined(entry.figures) && IsDefined(this.m_pendingMeta) {
+      // matched later by Lookup's play-time pass, like a sidecar the mod wrote; kept until the next Reload
+      entry.internalName = "";
+      entry.timestamp = 0l;
+      entry.playthroughID = this.m_pendingMeta.playthroughID;
+      entry.playTime = Cast<Int64>(this.m_pendingMeta.playTime);
+      ArrayPush(this.m_entries, entry);
+      this.FinishScan(entry);
+    } else {
+      ArrayPush(this.m_tried, this.m_pendingKey);
+      this.FinishScan(null);
+    }
+    return false;
+  }
+
+  private func FinishScan(entry: ref<CTSidecar>) {
+    let key = this.m_pendingKey;
+    this.m_ticket = 0;
+    this.m_pendingKey = "";
+    this.m_pendingMeta = null;
+    if !IsDefined(this.m_panel) || !Equals(this.m_shownKey, key) {
+      return;  // the selection moved on: its own ShowFor already wrote the panel
+    }
+    if IsDefined(entry) {
+      this.m_panel.SetText(CompletionFormat.DetailsText(entry.figures));
     } else {
       this.m_panel.SetText("No completion figures for this save");
     }
