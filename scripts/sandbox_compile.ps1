@@ -23,8 +23,13 @@ param(
   [Parameter(Mandatory)] [string[]]$ScriptDirs,
   [string]$SwitchName = 'ExternalSwitch',
   [string]$User       = 'ubuntu',
-  [string]$Checkpoint = 'redscript-built',
-  [string]$CliPath    = '~/redscript/target/release/redscript-cli',
+  # Default: redscript 0.5.32, the version the game install runs (its scc.exe). redscript 1.0 is stricter
+  # and rejects code 0.5.32 accepts (Codeware itself fails), so it is not the reference. To use 1.0.4:
+  # -Checkpoint redscript-built -CliPath ~/redscript/target/release/redscript-cli
+  # -CompilerFlags '--runtime-compatible -W unforwarded_wrap_method'
+  [string]$Checkpoint = 'redscript-0532-built',
+  [string]$CliPath    = '~/redscript-0532/target/release/redscript-cli',
+  [string]$CompilerFlags = '',
   [string]$OutDir     = '',
   [switch]$Restore,
   [string]$VmAddress  = ''
@@ -79,18 +84,21 @@ foreach ($d in $ScriptDirs) {
 }
 
 # 4. Compile, then lint, with the CLI built in the VM (flags: docs/redscript.md). Each script folder
-#    is its own -s argument. --runtime-compatible matches the game's own compiler (scc): diagnostics the
-#    game tolerates are not errors, hard errors still are.
+#    is its own -s argument. $CompilerFlags is empty for 0.5.32 (it has no other flags).
 $srcArgs = (1..$ScriptDirs.Count | ForEach-Object { "-s ~/work/in/{0:d2}" -f $_ }) -join ' '
 $cmd = @"
 set -u
-$CliPath compile $srcArgs -b ~/work/final.redscripts -o ~/work/out/result.redscripts --runtime-compatible -W unforwarded_wrap_method > ~/work/compile.log 2>&1
+$CliPath compile $srcArgs -b ~/work/final.redscripts -o ~/work/out/result.redscripts $CompilerFlags > ~/work/compile.log 2>&1
 c=`$?
 echo "--- lint" >> ~/work/compile.log
-$CliPath lint $srcArgs -b ~/work/final.redscripts --runtime-compatible -W unforwarded_wrap_method >> ~/work/compile.log 2>&1
+$CliPath lint $srcArgs -b ~/work/final.redscripts $CompilerFlags >> ~/work/compile.log 2>&1
 l=`$?
 echo "compile exit `$c, lint exit `$l" >> ~/work/compile.log
-if [ `$c -ne 0 ]; then echo `$c > ~/work/exit.code; else echo `$l > ~/work/exit.code; fi
+# redscript 0.5.32 exits 0 even when it reports errors (bf9032e: 14 errors, exit 0), so an error line
+# in the log fails the run too: "ERROR [" (0.5.x) or "error[" (1.0).
+e=`$(grep -cE '^(ERROR \[|error\[)' ~/work/compile.log)
+echo "error lines: `$e" >> ~/work/compile.log
+if [ `$c -ne 0 ]; then echo `$c > ~/work/exit.code; elif [ `$e -gt 0 ]; then echo 1 > ~/work/exit.code; else echo `$l > ~/work/exit.code; fi
 "@
 $cmd = $cmd -replace "`r", ''
 $local = Join-Path $OutDir 'remote_run.sh'

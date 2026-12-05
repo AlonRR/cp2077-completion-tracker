@@ -91,19 +91,28 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 
 ### Running the compile check
 
-- VM `ct-redscript` (Hyper-V, Ubuntu 24.04), checkpoints `clean` (bare OS) and `redscript-built` (toolchain and CLI built).
-  The redscript CLI is built from source in the VM (upstream ships no Linux binary): tag `v1.0.4`, commit
-  `cbac780fde20329c1ef5c583caa295d70af703fa`, `cargo build --release -p redscript-cli` (the game-compatible compiler
-  `scc` is built beside it, `-p scc`). Third-party code runs only in the VM, never on the host.
+- **The reference compiler is redscript 0.5.32**, the version the port's install runs (its `scc.exe`, 5 Dec 2026). It is
+  built from source in the VM (upstream ships no Linux binary): tag `v0.5.32`, commit `f73003ac`, in `~/redscript-0532`,
+  `cargo build --release`; checkpoint `redscript-0532-built`. Third-party code runs only in the VM, never on the host.
+- **redscript 1.0 is not the reference.** 1.0.4 (tag `v1.0.4`, commit `cbac780f`, `~/redscript`, checkpoint
+  `redscript-built`) is stricter: on 7de5fdf it reported 34 errors, 25 of them in Codeware (which loads in the game) and
+  the rest in forms 0.5.32 accepts (`new HDRColor(...)` struct construction, a `private` override of `OnAttach`).
+  0.5.32 compiles the same inputs with no error.
+- **0.5.32 exits 0 even when it reports errors**, so the script also fails on any `ERROR [` (or 1.0's `error[`) line
+  in the log. Proved on a known-bad commit: bf9032e (13 errors in the game's log) gives 14 compile errors in the
+  sandbox and exit 1; 7de5fdf gives 0 and exit 0 (5 Dec 2026).
+- VM `ct-redscript` (Hyper-V, Ubuntu 24.04), checkpoints `clean` (bare OS), `redscript-built` (1.0.4) and
+  `redscript-0532-built` (both CLIs built; the default for `-Restore`).
 - Run: `pwsh -File scripts/sandbox_compile.ps1 -VMName ct-redscript -KeyPath <vm ssh key> -Bundle <final.redscripts> -ScriptDirs <mod scripts folder>,<dependency folders>`.
   The bundle is the game's `final.redscripts` (a copy; never the game folder). Dependency folders are the ones under
-  `out/dep-reds` (RedFileSystem, RedData, Codeware). `-Restore` first reverts the VM to `redscript-built`.
-- It copies the inputs into the VM, runs `redscript-cli compile` and `redscript-cli lint` (both with
-  `--runtime-compatible` and `-W unforwarded_wrap_method`), copies the log back, prints it, and exits 1 on any error
-  (2 for a set-up problem).
-- The CLI's flags: `compile|lint -s <src...> -b <bundle> [-W <warning>] [-L pedantic|warning] [--runtime-compatible]`,
-  `compile` also `-o <output>`; other subcommands `decompile`, `format`, `transpile-redmod`. Full help text is kept in
-  `out/sandbox-setup-report.md` of the session that built the VM.
+  `out/dep-reds` (RedFileSystem, RedData, Codeware). `-Restore` first reverts the VM to `redscript-0532-built`.
+  Run with `&` from PowerShell (`& ./scripts/sandbox_compile.ps1 ...`): through `pwsh -File` a comma list reaches
+  `-ScriptDirs` as one string.
+- It copies the inputs into the VM, runs `redscript-cli compile` and `redscript-cli lint`, copies the log back,
+  prints it, and exits 1 on any error (2 for a set-up problem).
+- 0.5.32's flags: `compile -s <src...> -b <bundle> -o <output>`, `lint -s <src...> [-b <bundle>]`, `decompile`;
+  nothing else. 1.0.4 adds `-W <warning>`, `-L`, `--runtime-compatible` (pass them with `-CompilerFlags`), so 0.5.32
+  has no `unforwarded_wrap_method` lint: that stays a static test.
 
 ## Compile results
 
