@@ -123,6 +123,15 @@ itself is not counted. Default is "quest" for every category.
   Liberty 0/53", 10 done, as the probe dump predicted. So the done count matches on both saves. 0 redscript errors, no
   crash. An autosave during the run made the mod write its sidecar (`save-22654.json`, 10/387): the in-game writer
   fills only `playTime` in its key, so a load-screen row matches it on play time alone (`docs/scanner.md`).
+- **Per category, both saves, load test 9, 5 Dec 2026 (T19).** The journal has no grouped view, so its Completed list was
+  screenshotted page by page and every title read: AutoSave-1's 83 titles match the dump's 83 Succeeded rows one to one,
+  and per category the list gives main 26, side 40, gigs 7, NCPD 3, cyberpsychos 6, Phantom Liberty 0, other 0, plus
+  Lizzie's Braindances on the Mods line: the header's figures exactly. ManualSave-46's 10 give main 6 (The Pickup, The
+  Information, The Ride, The Ripperdoc, The Rescue, The Streetkid), side 2 (The Gun, The Gift), gigs 1, NCPD 1: as its
+  header in load test 4a. Limits: gigs, NCPD and cyberpsychos are told apart by the game's own title prefixes ("GIG:",
+  "CYBERPSYCHO SIGHTING:", ...), but main against side rests on the journal paths (the game shows no type), so that split
+  checks the rule's application, not the rule. Tapeworm (`sq032`, typed MainQuest) counts as side by path (D20).
+  "Psycho Killer" (`mq043_cyberpsychos`, Active on both saves) would count as side when done, not cyberpsychos.
 
 ## Mod-added quests
 
