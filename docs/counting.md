@@ -16,12 +16,12 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 3b | `quests/street_stories/e3_vm_hack_v2/*` | excluded | inferred: a developer test leftover |
 | 5 | `ep1/*`, or the record's `ep1` flag | Phantom Liberty | measured |
 | 6 | `quests/main_quest/*` (act_01, prologue, epilogues, ...) | main jobs | measured; the prologue holds MinorQuest-typed entries, still main by path |
-| 6a | `quests/arman3_quest/*`, `quests/minor_quest/dedra_*` | excluded | mod-added: `arman3_quest/lizzies_bds` is Lizzie's Braindances (its welcome popup is on the port's load-test screenshots, 4 Dec); `dedra_*` inferred from the name. A vanilla-profile tree is asked of the port session to replace name rules with a list |
+| 6a | `quests/arman3_quest/*`, `quests/minor_quest/dedra_*`, and the names listed under "Mod-added quests" | excluded | mod-added: `arman3_quest/lizzies_bds` is Lizzie's Braindances (its welcome popup is on the port's load-test screenshots, 4 Dec); `dedra_*` inferred from the name. A vanilla-profile tree is asked of the port session to replace name rules with a list |
 | 7 | `quests/side_quest/*` | side jobs | measured (`sq032` is typed MainQuest but is a side job by path) |
 | 8 | `quests/minor_quest/mq*` | side jobs | measured |
 | 9 | `quests/minor_quest/ma_*` | cyberpsycho | measured |
 | 9a | `quests/minor_quest/mws_*`, `ue_*` | other | inferred (named after a world-state and a metro start, not jobs) |
-| 9b | any other `quests/minor_quest/*` (named side jobs such as `nccab_fare`) | side jobs | inferred: MinorQuest-typed |
+| 9b | any other `quests/minor_quest/*` (named side jobs) | side jobs | inferred: MinorQuest-typed |
 | 10 | `quests/street_stories/<district>/<giver>/sts_*` (any depth) | gigs | measured |
 | 11 | `quests/minor_activities/<district>/<sub>/*` | NCPD hustles | measured: 46 Contract-typed quests, so per quest |
 | 12 | `quests/vehicle_metaquest*`, `quests/apartment*` | other | inferred (D1 lists them; not yet seen on a save) |
@@ -67,7 +67,32 @@ itself is not counted. Default is "quest" for every category.
 
 - **NCPD unit.** Settled by probe v2: the 46 hustles are quests under `<district>/<sub>/`, so unit "quest" is the default.
   Objective mode stays available per category.
-- **Mod-added quests** (`arman3_quest`, `dedra_*`) are excluded by name until a vanilla tree gives the full vanilla list.
+- **Mod-added quests** are excluded by name until a vanilla list replaces the name rules (see below).
+
+## Mod-added quests
+
+The port's install has 34 ArchiveXL `.xl` files with a `journal:` key; their `.journal` resource names (copied to
+`out/journal-xl/`, gitignored, 5 Dec 2026) match these tree paths, which are excluded (inferred from the name match; the
+entry ids inside each `.journal` have not been read):
+
+| Tree path | `.journal` it matches |
+|---|---|
+| `quests/arman3_quest/lizzies_bds/*` | `lizzies_bds` (also measured: its popup on the load-test screenshots) |
+| `quests/minor_quest/dedra_*` | `dedra_lp2s2`, `dedra_lp2s3`, `dedra_lucy_hangout`, `dedra_lucy_p2` |
+| `quests/minor_quest/betcha_never`, `false_alarm`, `heres_brendan` | the same names |
+| `quests/minor_quest/sompar_peralez` | `sompar` |
+| `quests/minor_quest/nccab_fare`, `ncpizza_delivery`, `nctrauma_objective` | Night City Cab `fare`, Pizza `delivery`, Trauma `objective` |
+| `quests/minor_quest/imm_fix_quest` | `ImmersiveFixers` |
+| `quests/main_quest/prologue/nq_californication`, `re_californication` | `californication` |
+
+**Still counted, origin not known** (no vanilla naming, no clear `.journal` match): `quests/minor_quest/build_the_fire`,
+`quests/minor_quest/lost_on_you`, `quests/main_quest/prologue/living_in_pleasure`, `nq_panam_sex`, `re_panam_sex`,
+`nq_rita_rom`, `nq_ncpd_judy`, `re_ncpd_judy`. Likely candidates are `panam_continued`, `rita_romanced`, `hotfuzz`,
+`hotel_cali` and `NegotiableAffection`; reading the entry ids in those `.journal` files settles it. Vanilla prologue
+entries are named `q00*`.
+
+A mod that adds a quest under another name, or a user with other mods, is not covered by name rules: the shipped answer is
+a vanilla list (every vanilla quest path), with anything outside it treated as mod-added.
 - **`quests/meta/*`.** Excluded as containers by inference only; confirm on a save.
 - **Vehicle and apartment paths** are inferred; they fall to "other" either way, but a fixed path may be listed as
   unclassified until the rows are corrected.

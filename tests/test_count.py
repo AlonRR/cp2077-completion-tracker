@@ -52,7 +52,7 @@ def cat(res, name):
         ("/quests/main_quest/prologue/q000_x", "main"),
         ("/quests/vehicle_metaquest/thorton_colby", "other"),
         ("/quests/minor_quest/ue_metro_start", "other"),
-        ("/quests/minor_quest/nccab_fare", "side"),
+        ("/quests/minor_quest/mq055_romance_apartment", "side"),
         ("/quests/minor_quest/mws_wat_08_trauma_drama", "other"),
         ("quests/minor_activities/watson", "ncpd"),
         ("quests/minor_quest/ma_wat_nid_04", "cyberpsycho"),
@@ -89,6 +89,17 @@ def test_path_beats_type(run):
         # mod-added on the port's install (D1: mods' quests do not count): Lizzie's Braindances, Dedra
         "/quests/arman3_quest/lizzies_bds/bd_1",
         "/quests/minor_quest/dedra_lucy_hangout",
+        # names of installed mods' .journal files (out/journal-xl, from the port's ArchiveXL .xl files)
+        "/quests/minor_quest/betcha_never",
+        "/quests/minor_quest/false_alarm",
+        "/quests/minor_quest/heres_brendan",
+        "/quests/minor_quest/sompar_peralez",
+        "/quests/minor_quest/nccab_fare",
+        "/quests/minor_quest/ncpizza_delivery",
+        "/quests/minor_quest/nctrauma_objective",
+        "/quests/minor_quest/imm_fix_quest",
+        "/quests/main_quest/prologue/nq_californication",
+        "/quests/main_quest/prologue/re_californication",
     ],
 )
 def test_exclusions(run, path):

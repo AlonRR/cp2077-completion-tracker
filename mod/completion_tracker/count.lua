@@ -14,6 +14,16 @@ M.RULES = {
     -- mod-added on the port's install (D1: mods' quests never count); a vanilla tree will replace these by a list
     { pattern = "^quests/arman3_quest/",          exclude = true, basis = "measured" }, -- Lizzie's Braindances (LizziesBDs)
     { pattern = "^quests/minor_quest/dedra_",     exclude = true, basis = "inferred" }, -- Dedra mod quests
+    -- each matches the name of an installed mod's .journal (docs/counting.md, "Mod-added quests")
+    { pattern = "^quests/minor_quest/betcha_never$",       exclude = true, basis = "inferred" },
+    { pattern = "^quests/minor_quest/false_alarm$",        exclude = true, basis = "inferred" },
+    { pattern = "^quests/minor_quest/heres_brendan$",      exclude = true, basis = "inferred" },
+    { pattern = "^quests/minor_quest/sompar_",             exclude = true, basis = "inferred" },
+    { pattern = "^quests/minor_quest/nccab_",              exclude = true, basis = "inferred" }, -- Night City Cab
+    { pattern = "^quests/minor_quest/ncpizza_",            exclude = true, basis = "inferred" }, -- Night City Pizza
+    { pattern = "^quests/minor_quest/nctrauma_",           exclude = true, basis = "inferred" }, -- Night City Trauma
+    { pattern = "^quests/minor_quest/imm_fix_",            exclude = true, basis = "inferred" }, -- Immersive Fixers
+    { pattern = "^quests/main_quest/prologue/[nr][qe]_californication$", exclude = true, basis = "inferred" },
     { pattern = "^ep1/",             category = "ep1",         ep1_flag = true, basis = "measured" },
     { pattern = "^quests/main_quest/",                 category = "main",        basis = "measured" },
     { pattern = "^quests/side_quest/",                 category = "side",        basis = "measured" },
