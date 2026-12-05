@@ -64,7 +64,7 @@ def cat(res, name):
     ],
 )
 def test_category_rules(run, path, name):
-    res = run([rec(path)], {"dlc_installed": True})
+    res = run([rec(path)], {"dlc_installed": True, "count_vehicle_offers": True})
     assert cat(res, name) == (1, 1, 0)
     assert res.overall.total == 1
     assert len(res.unclassified) == 0
@@ -88,24 +88,9 @@ def test_path_beats_type(run):
         "/quests/street_stories/watson/watson_reward",
         "/quests/street_stories/e3_vm_hack_v2/asdasd",
         "ep1/quests/game_version_tracking/x",
-        # mod-added on the port's install (D1: mods' quests do not count): Lizzie's Braindances, Dedra
-        "/quests/arman3_quest/lizzies_bds/bd_1",
-        "/quests/minor_quest/dedra_lucy_hangout",
-        # names of installed mods' .journal files (out/journal-xl, from the port's ArchiveXL .xl files)
-        "/quests/minor_quest/betcha_never",
-        "/quests/minor_quest/false_alarm",
-        "/quests/minor_quest/heres_brendan",
-        "/quests/minor_quest/sompar_peralez",
-        "/quests/minor_quest/nccab_fare",
-        "/quests/minor_quest/ncpizza_delivery",
-        "/quests/minor_quest/nctrauma_objective",
-        "/quests/minor_quest/imm_fix_quest",
-        "/quests/main_quest/prologue/nq_californication",
-        "/quests/main_quest/prologue/re_californication",
-        # probe v3 tree (5 Dec 2026): Phantom Liberty's reward entry, a courier test entry, a mod quest (hotel_cali)
+        # probe v3 tree (5 Dec 2026): Phantom Liberty's reward entry, a courier test entry
         "ep1/quests/street_stories/combat_zone_reward",
         "ep1/quests/sandbox_activities/courier_test",
-        "ep1/quests/minor_quest/nq_cali_hotel",
     ],
 )
 def test_exclusions(run, path):
@@ -113,12 +98,6 @@ def test_exclusions(run, path):
     res = run([rec(path), rec("quests/main_quest/q1")], {"dlc_installed": True})
     assert res.overall.total == 1
     assert len(res.unclassified) == 0
-
-
-def test_mod_added_excluded(run):
-    res = run([rec("quests/side_quest/modq"), rec("quests/side_quest/sq1")],
-              {"mod_added": {"quests/side_quest/modq": True}})
-    assert cat(res, "side") == (1, 1, 0)
 
 
 def test_ep1_flag_without_prefix(run):
@@ -188,6 +167,94 @@ def test_empty(run):
     res = run([])
     assert (res.overall.done, res.overall.total, res.overall.failed) == (0, 0, 0)
     assert res.overall.pct is None
-    for n in ("main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"):
+    for n in ("main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"):
         assert res.categories[n].total == 0 and res.categories[n].pct is None
     assert len(res.unclassified) == 0
+
+
+# --- vehicle offers (D13): left out by default, a setting counts them again under Other ---------------------------------
+
+VEHICLE = ["quests/vehicle_metaquest/thorton_colby", "quests/vehicle_metaquest_x/y"]
+
+
+def test_vehicle_offers_are_left_out_by_default(run):
+    res = run([rec(p, "Active") for p in VEHICLE] + [rec("quests/main_quest/q1")])
+    assert cat(res, "other") == (0, 0, 0)
+    assert (res.overall.done, res.overall.total) == (1, 1)
+    assert len(res.unclassified) == 0
+
+
+def test_vehicle_offers_count_under_other_when_switched_on(run):
+    res = run([rec(p, "Active") for p in VEHICLE] + [rec("quests/main_quest/q1")], {"count_vehicle_offers": True})
+    assert cat(res, "other") == (0, 2, 0)
+    assert (res.overall.done, res.overall.total) == (1, 3)
+    assert len(res.unclassified) == 0
+
+
+def test_a_vehicle_offer_in_the_ep1_tree_is_left_out_too(run):
+    res = run([rec("ep1/quests/vehicle_metaquest/z")], {"dlc_installed": True})
+    assert res.overall.total == 0
+
+
+# --- quests added by mods (D15): anything not in opts.vanilla ---------------------------------------------------------
+
+VANILLA = {"quests/main_quest/q1": True, "quests/side_quest/sq1": True, "ep1/quests/main_quest/q3": True,
+           "quests/templates/t": True}
+MODQ = "quests/minor_quest/some_mod_quest"
+
+
+def mods_run(run, recs, **opts):
+    return run(recs, dict({"vanilla": VANILLA}, **opts))
+
+
+def test_a_path_outside_the_vanilla_list_is_a_mod_quest_left_out_of_the_total(run):
+    res = mods_run(run, [rec("quests/main_quest/q1"), rec(MODQ), rec(MODQ + "2", "Active")], dlc_installed=True)
+    assert cat(res, "mods") == (1, 2, 0)
+    assert cat(res, "side") == (0, 0, 0)
+    assert (res.overall.done, res.overall.total) == (1, 1)
+    assert len(res.unclassified) == 0
+
+
+def test_mod_quests_join_the_total_when_switched_on(run):
+    res = mods_run(run, [rec("quests/main_quest/q1"), rec(MODQ), rec(MODQ + "2", "Failed")], count_mod_quests=True)
+    assert cat(res, "mods") == (2, 2, 1)
+    assert (res.overall.done, res.overall.total, res.overall.failed) == (3, 3, 1)
+
+
+def test_without_a_vanilla_list_nothing_is_a_mod(run):
+    res = run([rec(MODQ)])
+    assert cat(res, "mods") == (0, 0, 0) and cat(res, "side") == (1, 1, 0)
+
+
+def test_vanilla_container_exclusions_beat_the_mod_check(run):
+    res = mods_run(run, [rec("quests/templates/not_listed"), rec("quests/meta/m"), rec("quests/main_quest/q1")])
+    assert cat(res, "mods") == (0, 0, 0) and res.overall.total == 1
+
+
+def test_a_vanilla_path_keeps_its_category_and_the_ep1_line(run):
+    res = mods_run(run, [rec("ep1/quests/main_quest/q3", ep1=True), rec("quests/side_quest/sq1")], dlc_installed=True)
+    assert cat(res, "ep1") == (1, 1, 0) and cat(res, "side") == (1, 1, 0) and cat(res, "mods") == (0, 0, 0)
+
+
+def test_leading_slashes_do_not_hide_a_vanilla_path(run):
+    res = mods_run(run, [rec("/quests/main_quest/q1")])
+    assert cat(res, "main") == (1, 1, 0) and cat(res, "mods") == (0, 0, 0)
+
+
+def test_a_mod_quest_flagged_ep1_is_dropped_without_the_dlc(run):
+    res = mods_run(run, [rec("ep1/quests/minor_quest/ep1_mod", ep1=True), rec("quests/main_quest/q1")])
+    assert cat(res, "mods") == (0, 0, 0) and res.overall.total == 1
+    res = mods_run(run, [rec("ep1/quests/minor_quest/ep1_mod", ep1=True)], dlc_installed=True)
+    assert cat(res, "mods") == (1, 1, 0)
+
+
+def test_mods_in_objective_mode_follow_the_same_total_rule(run):
+    a = rec(MODQ + "/hustle", "Active")
+    objs = [{"parent_hash": a["hash"], "state": "Succeeded"}]
+    res = mods_run(run, [a], units={"mods": "objective"}, objectives=objs)
+    assert cat(res, "mods") == (1, 1, 0) and res.overall.total == 0
+
+
+def test_categories_list_ends_with_mods(run):
+    names = [run.mod.CATEGORIES[i] for i in range(1, 9)]
+    assert names == ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"]

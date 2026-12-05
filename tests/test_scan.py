@@ -17,14 +17,18 @@ from tracker.catalogue import CatalogueRow, write_catalogue  # noqa: E402
 ROOT = Path(__file__).resolve().parent.parent
 INACTIVE, ACTIVE, SUCCEEDED, FAILED = 1, 2, 3, 4
 
+# real vanilla paths (the scanner loads the shipped vanilla list); rows 8-10 are the mod and vehicle-offer cases
 CATALOGUE = [
-    CatalogueRow(0x80000001, "quests/main_quest/q001_a", "MainQuest", False),
-    CatalogueRow(2, "quests/main_quest/q002_b", "MainQuest", False),
-    CatalogueRow(3, "quests/side_quest/sq001", "SideQuest", False),
-    CatalogueRow(4, "quests/side_quest/sq002", "SideQuest", False),
-    CatalogueRow(5, "quests/street_stories/watson/sts_wat_01", "StreetStory", False),
-    CatalogueRow(6, "quests/templates/tpl", "SideQuest", False),  # excluded by the rules
-    CatalogueRow(7, "ep1/quests/side_quest/x", "SideQuest", True),
+    CatalogueRow(0x80000001, "quests/main_quest/act_01/q101_01_firestorm", "MainQuest", False),
+    CatalogueRow(2, "quests/main_quest/act_01/q101_resurrection", "MainQuest", False),
+    CatalogueRow(3, "quests/side_quest/sq004_riders_on_the_storm", "SideQuest", False),
+    CatalogueRow(4, "quests/side_quest/sq006_dream_on", "SideQuest", False),
+    CatalogueRow(5, "quests/street_stories/watson/little_china/sts_wat_lch_01", "StreetStory", False),
+    CatalogueRow(6, "quests/templates/test_template_quest", "SideQuest", False),  # excluded by the rules
+    CatalogueRow(7, "ep1/quests/minor_quest/mq033_ep1", "SideQuest", True),
+    CatalogueRow(8, "quests/minor_quest/some_mod_quest", "MinorQuest", False),  # not in the vanilla list: a mod's, in the save
+    CatalogueRow(9, "quests/minor_quest/other_mod_quest", "MinorQuest", False),  # a mod's, never in this save
+    CatalogueRow(10, "quests/vehicle_metaquest/arch", "VehicleQuest", False),  # D13: left out by default
 ]
 
 
@@ -80,6 +84,24 @@ def test_join_by_hash_and_counts(tmp_path, cat_path):
     assert s["overall"] == {"done": 2, "total": 5, "failed": 1, "pct": 40.0}  # template excluded; ep1 off, no PL
 
 
+def test_a_mod_quest_in_the_save_is_the_mods_line_and_not_in_the_total(tmp_path, cat_path):
+    saves, out = tmp_path / "saves", tmp_path / "out"
+    make_folder(saves, "ManualSave-3", [(0x80000001, SUCCEEDED), (8, FAILED)], metadata())
+    run_scan(saves, cat_path, out)
+    s = sidecar(out, "ManualSave-3")
+    assert s["categories"]["mods"] == {"done": 1, "total": 1, "failed": 1, "pct": 100.0}  # row 9 is not in the save
+    assert s["overall"] == {"done": 1, "total": 5, "failed": 0, "pct": 20.0}
+    assert s["unclassified"] == []
+
+
+def test_vehicle_offers_are_left_out_of_the_sidecar(tmp_path, cat_path):
+    saves, out = tmp_path / "saves", tmp_path / "out"
+    make_folder(saves, "ManualSave-3", [(10, ACTIVE)], metadata())
+    run_scan(saves, cat_path, out)
+    s = sidecar(out, "ManualSave-3")
+    assert s["categories"]["other"]["total"] == 0 and s["overall"]["total"] == 5
+
+
 def test_ep1_counts_when_metadata_says_phantom_liberty(tmp_path, cat_path):
     saves, out = tmp_path / "saves", tmp_path / "out"
     make_folder(saves, "ManualSave-3", [(7, SUCCEEDED)], metadata(additionalContentIds=["EP1"]))
@@ -107,18 +129,21 @@ def test_empty_category_has_null_pct(tmp_path, cat_path):
 def test_counts_equal_count_lua_called_directly(tmp_path, cat_path):
     """One rules table: the scanner's numbers are count.lua's, for a spread of states."""
     import lupa.luajit21 as lupa
-    states = [(0x80000001, SUCCEEDED), (2, ACTIVE), (3, FAILED), (4, SUCCEEDED), (5, SUCCEEDED), (7, SUCCEEDED)]
+    states = [(0x80000001, SUCCEEDED), (2, ACTIVE), (3, FAILED), (4, SUCCEEDED), (5, SUCCEEDED), (7, SUCCEEDED), (8, FAILED)]
     saves, out = tmp_path / "saves", tmp_path / "out"
     make_folder(saves, "ManualSave-3", states, metadata(additionalContentIds=["EP1"]))
     run_scan(saves, cat_path, out)
     s = sidecar(out, "ManualSave-3")
     rt = lupa.LuaRuntime(unpack_returned_tuples=True)
     mod = rt.execute((ROOT / "mod" / "completion_tracker" / "count.lua").read_text(encoding="utf-8"))
+    vanilla = rt.execute((ROOT / "mod" / "completion_tracker" / "vanilla_quests.lua").read_text(encoding="utf-8"))
     names = {1: "Inactive", 2: "Active", 3: "Succeeded", 4: "Failed"}
     st = dict(states)
+    # a mod's row counts only when the save holds it (the scanner cannot know the mod is installed otherwise)
     recs = rt.table_from([rt.table_from({"hash": r.hash, "path": r.path, "type": r.type,
-                                          "state": names[st.get(r.hash, 1)], "ep1": r.ep1}) for r in CATALOGUE])
-    res = mod.count(recs, rt.table_from({"dlc_installed": True}))
+                                          "state": names[st.get(r.hash, 1)], "ep1": r.ep1})
+                          for r in CATALOGUE if vanilla[r.path] or r.hash in st])
+    res = mod.count(recs, rt.table_from({"dlc_installed": True, "vanilla": vanilla}))
     assert s["overall"]["done"] == res.overall.done and s["overall"]["total"] == res.overall.total
     for c in mod.CATEGORIES.values():
         assert s["categories"][c]["done"] == res.categories[c].done
@@ -144,8 +169,8 @@ def test_sidecar_shape_and_key_fields(tmp_path, cat_path):
     assert s["folder"] == "ManualSave-3"
     assert s["key"]["internalName"] == "Manual Save 3" and s["key"]["timestamp"] == 1700000000
     assert s["key"]["playthroughID"] == "abc123" and s["key"]["saveType"] == "ManualSave"
-    assert set(s["categories"]) == {"main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"}
-    assert (s["journal_entries"], s["catalogue_quests"], s["missing_from_save"]) == (1, 7, 6)
+    assert set(s["categories"]) == {"main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"}
+    assert (s["journal_entries"], s["catalogue_quests"], s["missing_from_save"]) == (1, 10, 9)
     assert result == {"saves": 1, "ok": 1, "errors": 0}
 
 

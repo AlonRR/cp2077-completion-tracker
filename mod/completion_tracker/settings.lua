@@ -1,10 +1,12 @@
--- Settings: three switches, kept in settings.json inside the mod folder (a relative name: CET's io.open resolves it there
+-- Settings: five switches, kept in settings.json inside the mod folder (a relative name: CET's io.open resolves it there
 -- and nowhere else), and their Native Settings UI entry. Without Native Settings UI the defaults apply, silently.
 local M = {}
 
 M.FILE = "settings.json"
-M.KEYS = { "show_in_journal", "show_on_load_screen", "count_phantom_liberty" }   -- also the order written
-M.DEFAULTS = { show_in_journal = true, show_on_load_screen = true, count_phantom_liberty = true }
+M.KEYS = { "show_in_journal", "show_on_load_screen", "count_phantom_liberty", "count_vehicle_offers", "count_mod_quests" }
+-- D13 and D15: vehicle offers and other mods' quests are left out of the total until switched on
+M.DEFAULTS = { show_in_journal = true, show_on_load_screen = true, count_phantom_liberty = true,
+               count_vehicle_offers = false, count_mod_quests = false }
 M.TAB = { path = "/completion_tracker", label = "Completion Tracker" }
 M.SUB = { path = "/completion_tracker/display", label = "Display" }
 M.SWITCHES = {
@@ -13,6 +15,10 @@ M.SWITCHES = {
       desc = "Show each save's completion on the load game screen." },
     { key = "count_phantom_liberty", label = "Count Phantom Liberty in the total",
       desc = "Include the Phantom Liberty quests in the overall percentage." },
+    { key = "count_vehicle_offers", label = "Count vehicle offers in the total",
+      desc = "Include the vehicle offer quests (one per car) in the overall percentage. Off by default: buying a car does not complete its offer." },
+    { key = "count_mod_quests", label = "Count mod quests in the total",
+      desc = "Include quests added by other mods in the overall percentage. They always show on their own Mods line." },
 }
 
 function M.new()
@@ -37,7 +43,7 @@ function M.new()
 
     function self:save()
         local parts = {}
-        for _, k in ipairs({ "count_phantom_liberty", "show_in_journal", "show_on_load_screen" }) do
+        for _, k in ipairs(M.KEYS) do
             parts[#parts + 1] = string.format('"%s": %s', k, tostring(self.values[k]))
         end
         local ok, f = pcall(io.open, M.FILE, "w")

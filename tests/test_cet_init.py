@@ -7,7 +7,7 @@ import pytest
 
 from cet_sim import MOD, lua_list, make_sim
 
-CATS = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"]
+CATS = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"]
 
 
 @pytest.fixture
@@ -53,7 +53,7 @@ def test_first_walk_pushes_counts_then_commit_and_no_sidecar(sim):
     sim.ready()
     sim.run(10)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,true)"
+    assert s[0] == "SetSettings(true,true,true,false)"
     # 9 quests: main 1/2 (q001 active), side 1+0/2 ... overall counts come from count.lua; check shape and order
     assert s[1].startswith("SetCurrent(")
     assert [c.split("(")[1].split(",")[0] for c in s if c.startswith("SetCategory")] == CATS
@@ -80,7 +80,7 @@ def test_save_complete_recollects_pushes_then_writes_the_sidecar_last(sim):
     sim.lua_.execute('SIM.fire("gameuiInGameMenuGameController", "OnSavingComplete", true)')
     sim.run(5)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,true)" and "Commit()" in s
+    assert s[0] == "SetSettings(true,true,true,false)" and "Commit()" in s
     assert s[-2:] == ["Commit()", "WriteSaveSidecar()"]
     assert s.count("WriteSaveSidecar()") == 1
 
@@ -141,7 +141,7 @@ def test_settings_change_recollects_and_persists(sim):
     sim.S_["nsCallbacks"]["Count Phantom Liberty in the total"](False)
     sim.run(3)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,false)"
+    assert s[0] == "SetSettings(true,true,false,false)"
     assert "SetCurrent(4,7,1,571)" in s  # PL left out of the total: 4 of 7
     assert json.loads((sim.folder / "settings.json").read_text())["count_phantom_liberty"] is False
 
@@ -152,14 +152,14 @@ def test_saved_settings_are_loaded_at_start(sim):
     sim.load()
     sim.ready()
     sim.run(10)
-    assert sim.sys()[0] == "SetSettings(false,true,true)"
+    assert sim.sys()[0] == "SetSettings(false,true,true,false)"
 
 
 def test_defaults_apply_silently_without_native_settings(sim):
     sim.load()
     sim.ready()
     sim.run(10)
-    assert sim.sys()[0] == "SetSettings(true,true,true)"
+    assert sim.sys()[0] == "SetSettings(true,true,true,false)"
     assert sim.log() == []
 
 
@@ -200,3 +200,71 @@ def test_no_error_when_the_journal_is_empty(sim):
     sim.run(10)
     assert sim.sys() == []  # no counts to show: nothing pushed
     assert len(sim.log()) == 1
+
+
+# --- D13 and D15 through the whole CET side ---------------------------------------------------------------------------
+
+def test_a_mod_quest_is_the_mods_line_and_not_in_the_overall(sim):
+    sim.lua_.execute(
+        'SIM.build({ { path = "quests/main_quest/q001_main", type = "MainQuest", state = "Succeeded" },'
+        ' { path = "quests/minor_quest/some_mod_quest", type = "MinorQuest", state = "Succeeded" },'
+        ' { path = "quests/minor_quest/another_mod", type = "MinorQuest", state = "Active" } })')
+    sim.load()
+    sim.ready()
+    sim.run(10)
+    s = sim.sys()
+    assert "SetCurrent(1,1,0,1000)" in s and "SetCategory(mods,1,2,0,500)" in s
+
+
+def test_the_mod_quest_switch_puts_them_in_the_overall_and_tells_redscript(sim):
+    sim.lua_.execute(
+        'SIM.build({ { path = "quests/main_quest/q001_main", type = "MainQuest", state = "Succeeded" },'
+        ' { path = "quests/minor_quest/some_mod_quest", type = "MinorQuest", state = "Active" } })')
+    (sim.folder / "settings.json").write_text('{"count_mod_quests": true}')
+    sim.load()
+    sim.ready()
+    sim.run(10)
+    s = sim.sys()
+    assert s[0] == "SetSettings(true,true,true,true)"
+    assert "SetCurrent(1,2,0,500)" in s and "SetCategory(mods,0,1,0,-1)" not in s and "SetCategory(mods,0,1,0,0)" in s
+
+
+def test_vehicle_offers_follow_their_switch(sim):
+    quests = ('SIM.build({ { path = "quests/main_quest/q001_main", type = "MainQuest", state = "Succeeded" },'
+              ' { path = "quests/vehicle_metaquest/arch", type = "VehicleQuest", state = "Inactive" } })')
+    sim.lua_.execute(quests)
+    sim.lua_.execute('package.loaded["vanilla_quests"]["quests/vehicle_metaquest/arch"] = true')
+    sim.load()
+    sim.ready()
+    sim.run(10)
+    assert "SetCurrent(1,1,0,1000)" in sim.sys() and "SetCategory(other,0,0,0,-1)" in sim.sys()
+
+
+def test_vehicle_offers_count_under_other_when_switched_on(sim):
+    sim.lua_.execute('SIM.build({ { path = "quests/main_quest/q001_main", type = "MainQuest", state = "Succeeded" },'
+                     ' { path = "quests/vehicle_metaquest/arch", type = "VehicleQuest", state = "Inactive" } })')
+    sim.lua_.execute('package.loaded["vanilla_quests"]["quests/vehicle_metaquest/arch"] = true')
+    (sim.folder / "settings.json").write_text('{"count_vehicle_offers": true}')
+    sim.load()
+    sim.ready()
+    sim.run(10)
+    assert "SetCurrent(1,2,0,500)" in sim.sys() and "SetCategory(other,0,1,0,0)" in sim.sys()
+
+
+def test_the_shipped_vanilla_list_is_the_one_loaded(sim):
+    # not the simulated game's stub: the real file, so the sim's made-up paths all fall under Mods
+    sim.lua_.execute("SIM.useShippedVanilla()")
+    sim.load()
+    sim.ready()
+    sim.run(10)
+    assert "SetCurrent(0,0,0,-1)" in sim.sys() and "SetCategory(mods,5,9,1,556)" in sim.sys()
+
+
+def test_a_missing_vanilla_list_is_logged_once_and_counts_everything(sim):
+    sim.lua_.execute('package.loaded["vanilla_quests"] = nil; '
+                     'package.preload["vanilla_quests"] = function() error("module vanilla_quests not found") end')
+    sim.load()
+    sim.ready()
+    sim.run(10)
+    assert "SetCurrent(5,9,1,556)" in sim.sys()
+    assert len([m for m in sim.log() if "vanilla_quests" in m]) == 1

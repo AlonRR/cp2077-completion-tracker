@@ -22,7 +22,7 @@ function COUNTED(dlc) return Count.count(RECS, { dlc_installed = dlc }) end
 DEFAULTS = { show_in_journal = true, show_on_load_screen = true, count_phantom_liberty = true }
 """
 
-CATS = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"]
+CATS = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"]
 
 
 @pytest.fixture
@@ -40,7 +40,7 @@ def test_push_call_order_and_values(sim):
     lua, S = sim
     assert lua.eval("B:push(COUNTED(true), DEFAULTS)") is True
     assert calls(S) == (
-        ["SetSettings(true,true,true)", "SetCurrent(5,8,1,625)"]
+        ["SetSettings(true,true,true,false)", "SetCurrent(5,8,1,625)"]
         + [
             "SetCategory(main,1,2,0,500)",
             "SetCategory(side,3,4,1,750)",
@@ -49,6 +49,7 @@ def test_push_call_order_and_values(sim):
             "SetCategory(cyberpsycho,0,0,0,-1)",
             "SetCategory(ep1,1,2,0,500)",
             "SetCategory(other,0,0,0,-1)",
+            "SetCategory(mods,0,0,0,-1)",
         ]
         + ["Commit()"]
     )
@@ -67,7 +68,7 @@ def test_pl_not_counted_in_the_total_keeps_its_own_line(sim):
     lua.execute("local s = {}; for k, v in pairs(DEFAULTS) do s[k] = v end; s.count_phantom_liberty = false; "
                 "B:push(COUNTED(true), s)")
     c = calls(S)
-    assert "SetSettings(true,true,false)" in c
+    assert "SetSettings(true,true,false,false)" in c
     assert "SetCurrent(4,6,1,667)" in c  # 5/8 minus the two PL quests: 4 of 6
     assert "SetCategory(ep1,1,2,0,500)" in c
 
@@ -133,3 +134,20 @@ def test_take_refresh_request(sim):
     S["refresh"] = True
     assert lua.eval("B:takeRefreshRequest()") is True
     assert lua.eval("B:takeRefreshRequest()") is False
+
+
+def test_set_settings_carries_the_mod_quest_switch(sim):
+    lua, S = sim
+    lua.execute("local s = {}; for k, v in pairs(DEFAULTS) do s[k] = v end; s.count_mod_quests = true; "
+                "B:push(COUNTED(true), s)")
+    assert "SetSettings(true,true,true,true)" in calls(S)
+
+
+def test_the_mods_line_is_sent_whatever_the_switch_says(sim):
+    lua, S = sim
+    lua.execute("local recs = { { hash = 1, path = 'quests/main_quest/a', state = 'Succeeded', ep1 = false },"
+                " { hash = 2, path = 'quests/minor_quest/m', state = 'Succeeded', ep1 = false } };"
+                "local c = Count.count(recs, { vanilla = { ['quests/main_quest/a'] = true } });"
+                "B:push(c, DEFAULTS)")
+    c = calls(S)
+    assert "SetCategory(mods,1,1,0,1000)" in c and "SetCurrent(1,1,0,1000)" in c

@@ -68,7 +68,7 @@ function M.new(opts)
         if sys == nil then return false end
         local v = M.build(counted, settings)
         if not call(sys, "SetSettings", settings.show_in_journal ~= false, settings.show_on_load_screen ~= false,
-                    settings.count_phantom_liberty ~= false) then return false end
+                    settings.count_phantom_liberty ~= false, settings.count_mod_quests == true) then return false end
         local o = v.overall
         if not call(sys, "SetCurrent", o.done, o.total, o.failed, o.pct10) then return false end
         for _, c in ipairs(v.categories) do

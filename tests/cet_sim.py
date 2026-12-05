@@ -198,6 +198,11 @@ SIM.build({
     { path = "ep1/quests/main_quest/q301_pl", type = "MainQuest", state = "Succeeded" },
     { path = "ep1/quests/main_quest/q302_pl", type = "MainQuest", state = "Active" },
 })
+-- The vanilla list (D15) of this simulated game: the paths above. A test that wants the shipped list puts it back with
+-- SIM.useShippedVanilla() before init.lua loads; a test that adds a mod's quest just adds a path outside this set.
+package.loaded["vanilla_quests"] = {}
+for _, n in ipairs(SIM.all) do package.loaded["vanilla_quests"][pathOf(n)] = true end
+function SIM.useShippedVanilla() package.loaded["vanilla_quests"] = nil end
 """
 
 
