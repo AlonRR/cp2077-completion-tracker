@@ -56,6 +56,17 @@ a journal layout that does not match (`docs/save-journal.md`: strict checks).
   The first real run should check which of these exist.
 - A catalogue quest absent from the save's journal counts as `Inactive` (not done, in the total).
 
+## Measured on a public 2.2 save (5 Dec 2026)
+
+Nexus mod 14809's `ManualSave-49` (game version 2.2, `docs/counting.md`): the container and journal parse with no error
+(8,303 entries), and the metadata keys `name`, `playthroughID`, `playTime`, `level`, `additionalContentIds`,
+`timestampString`, `gameVersion` exist; it also has `finishedQuests` (space-separated names) and `activeQuests` (hex
+hashes). **A trap for older saves:** 10 NCPD hustles its `finishedQuests` lists (`ma_hey_spr_11`, `ma_pac_wwd_02`,
+`ma_std_arr_03`, `ma_std_rcr_08`, `ma_wat_lch_01`, `ma_wat_nid_01`/`02`/`03`/`06` absent, `ma_wat_lch_05` Active) are not
+done in its journal by the 2.5 catalogue's hashes. Not yet known whether 2.5 moved those entries (new path, new hash) or
+the game keeps NCPD completion elsewhere; the in-game count reads the live 2.5 journal, so this affects only the scanner
+on saves from before 2.5.
+
 ## How the load screen will find the sidecars (to be wired later)
 
 The folder name is not a field of a load-screen row (`docs/research/display-and-saves.md`, Q1), so the sidecar's file name is

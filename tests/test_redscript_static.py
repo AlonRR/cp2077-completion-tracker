@@ -228,3 +228,21 @@ def test_every_wrapper_forwards():
     text = all_reds()
     assert len(wrap_bodies(text)) >= 6
     assert unforwarded(text) == []
+
+
+def func_body(text, name):
+    m = re.search(r"func " + name + r"\([^)]*\)[^{]*\{", text)
+    assert m, name
+    depth, i = 1, m.end()
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    return text[m.end():i - 1]
+
+
+def test_journal_line_includes_other():
+    # D14 (a), 5 Dec 2026: the journal line shows every category with quests, Other included, so its parts add up to the
+    # total the percentage is of. The line loops over all of CategoryNames(), never a shorter fixed bound.
+    body = func_body(strip_comments(reds("Format.reds")), "JournalLine")
+    assert "ArraySize(names)" in body
+    assert not re.search(r"while i < [0-6]\b", body)

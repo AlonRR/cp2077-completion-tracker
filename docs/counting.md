@@ -80,7 +80,21 @@ itself is not counted. Default is "quest" for every category.
   offer typed MinorQuest). The game's quest log lists `VehicleQuest` (`questLogGameController.GetListedCategories`, 2.5
   sources), so D1 (a) counts them. But every one of their 512 journal nodes is Inactive on both probe saves, the level-41
   one included, so it is not known that any of them can complete. The journal line also hides Other while its 39 sit in the
-  total, so the shown parts add to 348 and the percentage is of 387.
+  total, so the shown parts add to 348 and the percentage is of 387 (D14 (a), 5 Dec: the line now shows Other).
+- **A public completionist save (5 Dec 2026, read offline, kept out of git under `out/nexus-saves/`).** Nexus mod 14809,
+  "Iconic Endgame Netrunner": game version 2.2, level 60, Phantom Liberty, `isModded` true, and by its description every
+  ownable vehicle and every purchasable apartment owned. What the scanner reads:
+  - **Vehicle offers:** not one of the 36 `vehicle_metaquest` quests has any journal entry in the save, though every
+    vehicle is owned. Buying a car does not complete its offer quest. Other is 1/39 (the 1 is `mws_se5_07`).
+  - **Overall 207/387 = 53.5%**: "completionist" here means iconic weapons and vehicles, not every job. NCPD 6/46,
+    cyberpsychos 4/17, main 26/46 (all endings unlocked, the last mission not played).
+  - **The save's metadata has `finishedQuests`**, the game's own list of finished quest names (196 here). Its names are
+    not all the journal's leaf names (`q000`, `mq001`, `sq004`, `sa_ep1_30` match no catalogue path), so it is a
+    cross-check, not a source. Against it, 10 NCPD hustles it lists as finished are absent from the save's journal (9)
+    or Active (1): see `docs/scanner.md`.
+  - **Mod-added quests:** every name in `finishedQuests` is a vanilla one, so the mods in this save added no finished
+    quest. The journal node holds 8,303 entries (objectives and other nodes as well as quests); a hash does not name its
+    path, so the scanner cannot tell a mod's entry from a vanilla non-quest node.
 
 ## Checked against the journal
 

@@ -63,12 +63,13 @@ public abstract class CompletionFormat {
   }
 
   // "Completion 52.7%  ·  Main 14/27 · Side 30/50 · Gigs 20/40"; categories with nothing to count are left out.
+  // Every category with quests is shown, Other included, so the parts add up to the total (D14 (a)).
   public static func JournalLine(figures: ref<CTFigures>) -> String {
     let text = "Completion " + CompletionFormat.PercentText(figures.overall.pct10);
     let names = CompletionFormat.CategoryNames();
     let shown = 0;
     let i = 0;
-    while i < 6 {
+    while i < ArraySize(names) {
       let b = figures.cats[i];
       if b.total > 0 {
         text += Equals(shown, 0) ? "  ·  " : " · ";
