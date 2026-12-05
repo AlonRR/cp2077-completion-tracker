@@ -47,6 +47,9 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
     chip.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
     chip.SetAnchor(inkEAnchor.CenterRight);
     chip.SetAnchorPoint(new Vector2(1.0, 0.5));
+    // the row's root ignored the anchor in load test 4b (chip at top-left): alignment is what a flex parent honours
+    chip.SetHAlign(inkEHorizontalAlign.Right);
+    chip.SetVAlign(inkEVerticalAlign.Center);
     chip.SetMargin(new inkMargin(0.0, 0.0, 24.0, 0.0));
     chip.Reparent(this.GetRootCompoundWidget());
     this.m_ctChip = chip;

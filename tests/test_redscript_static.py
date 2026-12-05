@@ -246,3 +246,11 @@ def test_journal_line_includes_other():
     body = func_body(strip_comments(reds("Format.reds")), "JournalLine")
     assert "ArraySize(names)" in body
     assert not re.search(r"while i < [0-6]\b", body)
+
+
+def test_chip_aligns_right_as_well_as_anchors():
+    # Load test 4b (5 Dec 2026): the chip landed at the row's top-left, not its right (D7): the row's root does not lay
+    # out by anchor, so the chip also sets its alignment, which a flex or panel parent honours.
+    body = func_body(strip_comments(reds("LoadScreen.reds")), "SetMetadata")
+    assert "chip.SetHAlign(inkEHorizontalAlign.Right)" in body
+    assert "chip.SetVAlign(inkEVerticalAlign.Center)" in body
