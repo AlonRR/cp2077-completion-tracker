@@ -8,7 +8,7 @@ private let m_ctHeader: wref<inkText>;
 @wrapMethod(questLogGameController)
 protected cb func OnInitialize() -> Bool {
   let result = wrappedMethod();
-  let system = CompletionSystem.Get(this.GetPlayerControlledObject().GetGame());
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
   if IsDefined(system) {
     let header = new inkText();
     header.SetName(n"ctHeader");
@@ -29,9 +29,9 @@ protected cb func OnInitialize() -> Bool {
 }
 
 @wrapMethod(questLogGameController)
-protected cb func OnJournalReady(entry: wref<JournalEntry>) -> Bool {
-  let result = wrappedMethod(entry);
-  let system = CompletionSystem.Get(this.GetPlayerControlledObject().GetGame());
+protected cb func OnJournalReady(entryHash: Uint32, className: CName, notifyOption: JournalNotifyOption, changeType: JournalChangeType) -> Bool {
+  let result = wrappedMethod(entryHash, className, notifyOption, changeType);
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
   if IsDefined(system) {
     system.UpdateHeader();
   }

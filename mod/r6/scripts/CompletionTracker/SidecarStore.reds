@@ -1,5 +1,8 @@
 module CompletionTracker
 
+import RedFileSystem.*
+import RedData.Json.*
+
 // Reads and writes the per-save sidecars, one JSON shape for both writers: the scanner (tracker/scan.py, docs/scanner.md)
 // and this mod's WriteSaveSidecar. Files live only in the RedFileSystem storage "CompletionTracker" (r6/storages/...);
 // the saves folder is never touched. A service (it lives through the main menu, where the load screen runs); the storage
@@ -80,25 +83,30 @@ public class SidecarStore extends ScriptableService {
     }
   }
 
+  // RedData: the key getters are on JsonObject, so each object is cast from the JsonVariant a read returns
   private static func Parse(json: ref<JsonVariant>) -> ref<CTSidecar> {
-    if !IsDefined(json) || !json.IsObject() {
+    let obj = json as JsonObject;
+    if !IsDefined(obj) {
       return null;
     }
     let s = new CTSidecar();
-    s.ok = json.GetKeyBool("ok");
-    if !s.ok || !json.HasKey("key") {
+    s.ok = obj.GetKeyBool("ok");
+    let key = obj.GetKey("key") as JsonObject;
+    if !s.ok || !IsDefined(key) {
       return s;
     }
-    let key = json.GetKey("key");
     s.internalName = key.GetKeyString("internalName");
     s.saveType = key.GetKeyString("saveType");
     s.timestamp = key.GetKeyInt64("timestamp");
     s.playthroughID = key.GetKeyString("playthroughID");
     s.playTime = key.GetKeyInt64("playTime");
     let f = CTFigures.Create();
-    f.dlcEp1 = json.GetKeyBool("dlc_ep1");
-    f.overall = SidecarStore.ParseBucket(json.GetKey("overall"));
-    let cats = json.GetKey("categories");
+    f.dlcEp1 = obj.GetKeyBool("dlc_ep1");
+    f.overall = SidecarStore.ParseBucket(obj.GetKey("overall"));
+    let cats = obj.GetKey("categories") as JsonObject;
+    if !IsDefined(cats) {
+      return null;
+    }
     let names = CompletionFormat.CategoryNames();
     let i = 0;
     while i < 7 {
@@ -112,10 +120,11 @@ public class SidecarStore extends ScriptableService {
   // The percentage is recomputed from the counts, so the scanner's float and the mod's agree.
   private static func ParseBucket(json: ref<JsonVariant>) -> ref<CTBucket> {
     let b = CTBucket.Empty();
-    if IsDefined(json) && json.IsObject() {
-      b.done = Cast<Int32>(json.GetKeyInt64("done"));
-      b.total = Cast<Int32>(json.GetKeyInt64("total"));
-      b.failed = Cast<Int32>(json.GetKeyInt64("failed"));
+    let obj = json as JsonObject;
+    if IsDefined(obj) {
+      b.done = Cast<Int32>(obj.GetKeyInt64("done"));
+      b.total = Cast<Int32>(obj.GetKeyInt64("total"));
+      b.failed = Cast<Int32>(obj.GetKeyInt64("failed"));
       b.pct10 = CompletionFormat.Pct10(b.done, b.total);
     }
     return b;
@@ -139,10 +148,10 @@ public class SidecarStore extends ScriptableService {
           if Equals(pass, 0) && NotEquals(e.internalName, "") && Equals(e.internalName, metadata.internalName) && Equals(e.saveType, type) {
             return e;
           }
-          if Equals(pass, 1) && e.timestamp > 0 && Equals(e.timestamp, stamp) {
+          if Equals(pass, 1) && e.timestamp > 0l && Equals(e.timestamp, stamp) {
             return e;
           }
-          if Equals(pass, 2) && e.playTime > 0 && Equals(e.playTime, played) && (Equals(e.playthroughID, "") || Equals(e.playthroughID, metadata.playthroughID)) {
+          if Equals(pass, 2) && e.playTime > 0l && Equals(e.playTime, played) && (Equals(e.playthroughID, "") || Equals(e.playthroughID, metadata.playthroughID)) {
             return e;
           }
         }
@@ -175,10 +184,10 @@ public class SidecarStore extends ScriptableService {
     }
     let meta = GameInstance.GetSystemRequestsHandler().GetLatestSaveMetadata();
     let played = Cast<Int64>(meta.playTime);
-    if played <= 0 {
+    if played <= 0l {
       return;
     }
-    let file = this.m_storage.GetFile("save-" + Int64ToString(played) + ".json");
+    let file = this.m_storage.GetFile("save-" + IntToString(Cast<Int32>(played)) + ".json");
     if IsDefined(file) {
       file.WriteText(SidecarStore.ToJson(figures, played, meta.gameVersion));
       this.m_loaded = false;
@@ -196,7 +205,7 @@ public class SidecarStore extends ScriptableService {
     }
     let text = "{\"ok\":true,\"scanner_version\":\"mod\",\"catalogue_hash\":null,\"folder\":null,";
     text += "\"key\":{\"name\":null,\"internalName\":null,\"timestamp\":null,\"timestampString\":null,\"playthroughID\":null,\"saveType\":null,";
-    text += "\"playTime\":" + Int64ToString(playTime) + ",\"level\":null,\"gameVersion\":\"" + gameVersion + "\"},";
+    text += "\"playTime\":" + IntToString(Cast<Int32>(playTime)) + ",\"level\":null,\"gameVersion\":\"" + gameVersion + "\"},";
     text += "\"dlc_ep1\":" + (f.dlcEp1 ? "true" : "false") + ",\"warnings\":[],";
     text += "\"overall\":" + SidecarStore.BucketJson(f.overall) + ",\"categories\":{" + cats + "}}";
     return text;

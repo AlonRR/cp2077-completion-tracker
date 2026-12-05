@@ -112,7 +112,7 @@ def test_no_path_outside_the_redfilesystem_storage():
         lit = lit.replace('\\"', "")  # escaped quotes belong to JSON text, not to a path
         assert not re.search(r"\w/\w|\|\.\.|^/\w", lit), lit
         assert not re.search(r"^[A-Za-z]:|saves|sav\.dat|AppData|cyber_engine_tweaks|bin", lit, re.I), lit
-    assert text.count("FileSystem.") == text.count("FileSystem.GetStorage") == 1
+    assert len(re.findall(r"\bFileSystem\.", text)) == text.count("FileSystem.GetStorage") == 1  # not RedFileSystem.*
     assert f'FileSystem.GetStorage("{STORAGE_NAME}")' in text
     assert "FileSystem.GetSharedStorage" not in text
     for call in re.findall(r"\.(GetFile|GetFiles|WriteText|ReadAsJson|ReadAsText|DeleteFile)\(", text):
@@ -122,7 +122,14 @@ def test_no_path_outside_the_redfilesystem_storage():
 def test_the_hooks_wrap_what_the_research_names():
     jh, ls = strip_comments(reds("JournalHeader.reds")), strip_comments(reds("LoadScreen.reds"))
     assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnInitialize", jh)
-    assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnJournalReady", jh)
+    # signatures as in the 2.5 script sources (questLog.script, loadGameMenu.script, animatedListItem.script)
+    assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnJournalReady\(entryHash: Uint32, className: CName, "
+                     r"notifyOption: JournalNotifyOption, changeType: JournalChangeType\) -> Bool", jh)
+    assert "wrappedMethod(entryHash, className, notifyOption, changeType)" in jh
+    assert re.search(r"@wrapMethod\(LoadListItem\)\s+protected cb func OnHoverOver\(evt: ref<inkPointerEvent>\) -> Bool", ls)
+    assert re.search(r"@wrapMethod\(AnimatedListItemController\)\s+protected cb func OnButtonStateChanged\(controller: "
+                     r"wref<inkButtonController>, oldState: inkEButtonState, newState: inkEButtonState\) -> Bool", ls)
+    assert "OnSelected" not in ls  # not a LoadListItem method on 2.5 (UNRESOLVED_METHOD, load test 2)
     assert re.search(r"@wrapMethod\(LoadListItem\)\s+public func SetMetadata\(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt isEp1Enabled: Bool\)", ls)
     assert re.search(r"@wrapMethod\(LoadGameMenuGameController\)\s+protected cb func OnInitialize", ls)
     assert jh.count("wrappedMethod(") >= 2 and ls.count("wrappedMethod(") >= 3
@@ -161,3 +168,24 @@ def test_buckets_start_with_nothing_to_show():
     assert text.count("new CTBucket()") == 1
     empty = re.search(r"public static func Empty\(\) -> ref<CTBucket> \{(.*?)\n  \}", text, re.S).group(1)
     assert "new CTBucket()" in empty and "pct10 = -1" in empty
+
+
+def test_dependency_modules_are_imported():
+    # RedFileSystem and RedData declare modules; without the imports every type is unresolved (load test 2, 5 Dec 2026)
+    text = reds("SidecarStore.reds")
+    assert re.search(r"^import RedFileSystem\.\*$", text, re.M) and re.search(r"^import RedData\.Json\.\*$", text, re.M)
+
+
+def test_json_getters_only_on_json_objects():
+    # RedData's key getters are JsonObject methods; JsonVariant has none of them
+    text = strip_comments(reds("SidecarStore.reds"))
+    for var, typ in re.findall(r"(\w+): ref<(JsonVariant|JsonObject)>", text):
+        if typ == "JsonVariant":
+            assert not re.search(rf"\b{var}\.(GetKey|HasKey|IsObject)", text), var
+
+
+def test_no_int64_against_plain_int_literals_or_missing_functions():
+    text = strip_comments(all_reds())
+    assert "Int64ToString" not in text
+    for name in re.findall(r"let (\w+): Int64;", text) + ["played"]:
+        assert not re.search(rf"\b{name}\s*(?:[<>]=?|==)\s*-?\d+\b(?!l)", text), name

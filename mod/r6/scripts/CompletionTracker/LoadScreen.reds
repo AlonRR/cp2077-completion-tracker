@@ -68,13 +68,22 @@ protected cb func OnHoverOver(evt: ref<inkPointerEvent>) -> Bool {
   return result;
 }
 
-// Keyboard and gamepad selection move focus without a hover.
-@wrapMethod(LoadListItem)
-protected cb func OnSelected(itemController: wref<inkListItemController>, discreteNav: Bool) -> Bool {
-  let result = wrappedMethod(itemController, discreteNav);
-  let store = SidecarStore.Get();
-  if IsDefined(store) {
-    store.ShowFor(this.m_metadata);
+// Keyboard and gamepad selection move focus without a pointer event; the button state still turns Hover. The event is
+// defined on AnimatedListItemController (2.5 scripts, animatedListItem.script), so the wrap is there and narrows to a row.
+@addMethod(LoadListItem)
+public func CTMetadata() -> ref<SaveMetadataInfo> {
+  return this.m_metadata;
+}
+
+@wrapMethod(AnimatedListItemController)
+protected cb func OnButtonStateChanged(controller: wref<inkButtonController>, oldState: inkEButtonState, newState: inkEButtonState) -> Bool {
+  let result = wrappedMethod(controller, oldState, newState);
+  let item = this as LoadListItem;
+  if IsDefined(item) && Equals(newState, inkEButtonState.Hover) {
+    let store = SidecarStore.Get();
+    if IsDefined(store) {
+      store.ShowFor(item.CTMetadata());
+    }
   }
   return result;
 }
