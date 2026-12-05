@@ -312,3 +312,10 @@ def test_chip_and_panel_text_sizes():
     text = strip_comments(reds("LoadScreen.reds"))
     assert "chip.SetFontSize(48)" in func_body(text, "SetMetadata")
     assert "panel.SetFontSize(42)" in func_body(text, "OnInitialize")
+
+
+def test_chip_clears_the_version_label():
+    # Load test 6 (5 Dec 2026): at size 48 the chip's top covered the bottom of "Version 2.5"; a top margin moves it down
+    # (the right margin was honoured there, so the top one should be too). About 6 px at 1280 wide is 16 ink units.
+    body = func_body(strip_comments(reds("LoadScreen.reds")), "SetMetadata")
+    assert "chip.SetMargin(new inkMargin(0.0, 16.0, 24.0, 0.0))" in body

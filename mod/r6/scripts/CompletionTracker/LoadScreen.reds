@@ -50,7 +50,7 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
     // the anchor was ignored (4b: top-left); HAlign moves it right, VAlign is ignored (5: under "Version 2.5"), kept there (D17 (a))
     chip.SetHAlign(inkEHorizontalAlign.Right);
     chip.SetVAlign(inkEVerticalAlign.Center);
-    chip.SetMargin(new inkMargin(0.0, 0.0, 24.0, 0.0));
+    chip.SetMargin(new inkMargin(0.0, 16.0, 24.0, 0.0));  // top 16: clear "Version 2.5" (load test 6)
     chip.Reparent(this.GetRootCompoundWidget());
     this.m_ctChip = chip;
   }
