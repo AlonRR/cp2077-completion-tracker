@@ -1,12 +1,13 @@
 module CompletionTracker
 
 // The object the CET Lua side calls (docs/bridge.md). Lua counts and pushes; this holds the figures, redraws the journal
-// header, and writes the per-save sidecar. Call order: SetSettings, SetCurrent, SetCategory x7, Commit.
+// header, and writes the per-save sidecar. Call order: SetSettings, SetCurrent, SetCategory once per category, Commit.
 
 public class CompletionSystem extends ScriptableSystem {
   private let m_showInJournal: Bool = true;
   private let m_showOnLoadScreen: Bool = true;
   private let m_countPhantomLiberty: Bool = true;
+  private let m_countModQuests: Bool = false;
   private let m_pending: ref<CTFigures>;
   private let m_committed: ref<CTFigures>;
   private let m_hasCommitted: Bool;
@@ -24,10 +25,11 @@ public class CompletionSystem extends ScriptableSystem {
 
   // ---- called from Lua (docs/bridge.md) ----
 
-  public func SetSettings(showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool) {
+  public func SetSettings(showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool) {
     this.m_showInJournal = showInJournal;
     this.m_showOnLoadScreen = showOnLoadScreen;
     this.m_countPhantomLiberty = countPhantomLiberty;
+    this.m_countModQuests = countModQuests;
     let store = SidecarStore.Get();
     if IsDefined(store) {
       store.SetShowOnLoadScreen(showOnLoadScreen);
@@ -103,7 +105,7 @@ public class CompletionSystem extends ScriptableSystem {
     }
     header.SetVisible(this.m_showInJournal && this.m_hasCommitted);
     if this.m_hasCommitted {
-      header.SetText(CompletionFormat.JournalLine(this.m_committed));
+      header.SetText(CompletionFormat.JournalLine(this.m_committed, this.m_countModQuests));
     }
   }
 

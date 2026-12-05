@@ -17,7 +17,7 @@ public class CTBucket {
   }
 }
 
-// One count: the overall line and the seven categories in the fixed order of CompletionFormat.CategoryNames().
+// One count: the overall line and the categories in the fixed order of CompletionFormat.CategoryNames().
 public class CTFigures {
   public let overall: ref<CTBucket>;
   public let cats: array<ref<CTBucket>>;
@@ -26,8 +26,9 @@ public class CTFigures {
   public static func Create() -> ref<CTFigures> {
     let f = new CTFigures();
     f.overall = CTBucket.Empty();
+    let names = CompletionFormat.CategoryNames();
     let i = 0;
-    while i < 7 {
+    while i < ArraySize(names) {
       ArrayPush(f.cats, CTBucket.Empty());
       i += 1;
     }
@@ -37,7 +38,7 @@ public class CTFigures {
 
 public abstract class CompletionFormat {
   public static func CategoryNames() -> array<String> {
-    return ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"];
+    return ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"];
   }
 
   public static func CategoryLabel(name: String) -> String {
@@ -47,6 +48,7 @@ public abstract class CompletionFormat {
     if Equals(name, "ncpd") { return "NCPD"; }
     if Equals(name, "cyberpsycho") { return "Cyberpsychos"; }
     if Equals(name, "ep1") { return "Phantom Liberty"; }
+    if Equals(name, "mods") { return "Mods"; }
     return "Other";
   }
 
@@ -63,15 +65,16 @@ public abstract class CompletionFormat {
   }
 
   // "Completion 52.7%  ·  Main 14/27 · Side 30/50 · Gigs 20/40"; categories with nothing to count are left out.
-  // Every category with quests is shown, Other included, so the parts add up to the total (D14 (a)).
-  public static func JournalLine(figures: ref<CTFigures>) -> String {
+  // Every category with quests is shown, Other included, so the parts add up to the total (D14 (a)). Mods are shown only
+  // when they are in the total (includeMods, D15); the details panel always shows them.
+  public static func JournalLine(figures: ref<CTFigures>, includeMods: Bool) -> String {
     let text = "Completion " + CompletionFormat.PercentText(figures.overall.pct10);
     let names = CompletionFormat.CategoryNames();
     let shown = 0;
     let i = 0;
     while i < ArraySize(names) {
       let b = figures.cats[i];
-      if b.total > 0 {
+      if b.total > 0 && (includeMods || NotEquals(names[i], "mods")) {
         text += Equals(shown, 0) ? "  ·  " : " · ";
         text += CompletionFormat.CategoryLabel(names[i]) + " " + IntToString(b.done) + "/" + IntToString(b.total);
         shown += 1;
@@ -90,7 +93,7 @@ public abstract class CompletionFormat {
     }
     let names = CompletionFormat.CategoryNames();
     let i = 0;
-    while i < 7 {
+    while i < ArraySize(names) {
       let b = figures.cats[i];
       if b.total > 0 {
         text += "\n" + CompletionFormat.CategoryLabel(names[i]) + "  " + IntToString(b.done) + "/" + IntToString(b.total);

@@ -18,7 +18,7 @@ carries on; nothing is retried per frame beyond the normal triggers below.
 
 | Method | Arguments |
 |---|---|
-| `SetSettings` | `showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool` |
+| `SetSettings` | `showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool` |
 | `SetCurrent` | `overallDone: Int32, overallTotal: Int32, overallFailed: Int32, pctTimes10: Int32` |
 | `SetCategory` | `name: String, done: Int32, total: Int32, failed: Int32, pctTimes10: Int32` |
 | `Commit` | none |
@@ -31,8 +31,13 @@ carries on; nothing is retried per frame beyond the normal triggers below.
   journal listed (`docs/counting.md`).
 - `SetCurrent`'s figures are the overall line. With `countPhantomLiberty` false the overall figures already leave the
   Phantom Liberty quests out; the `ep1` category line is unchanged. The setting is sent so the display can say so.
-- Category `name` is one of, always all seven, in this order: `main`, `side`, `gigs`, `ncpd`, `cyberpsycho`, `ep1`, `other`
-  (the keys of `count.lua`'s `CATEGORIES`). Without Phantom Liberty `ep1` arrives as `0, 0, 0, -1`.
+- `countModQuests` (D15) tells the redscript side whether the overall figures include the `mods` category: the journal line
+  shows a Mods part only then, so its parts add up to the total the percentage is of (D14). The details panel always shows
+  the Mods line. The vehicle-offer setting (D13) is not sent: those quests are left out of, or counted in, `other` by Lua.
+- Category `name` is one of, always all eight, in this order: `main`, `side`, `gigs`, `ncpd`, `cyberpsycho`, `ep1`, `other`,
+  `mods` (the keys of `count.lua`'s `CATEGORIES`; new ones only go last, `Commit` reads `ep1` by position). Without Phantom
+  Liberty `ep1` arrives as `0, 0, 0, -1`. `mods` is quests whose path is not in the vanilla list (`docs/counting.md`); it is
+  sent whether or not it counts in the overall figures.
 - Lua passes Lua numbers and booleans; they arrive as the declared types (CET converts). Names are exact, case sensitive.
 
 ## Call order
@@ -41,7 +46,7 @@ One count is always this sequence, from one Lua call, and nothing else is sent b
 
 1. `SetSettings(...)`
 2. `SetCurrent(...)`
-3. `SetCategory(...)` seven times, in the order above
+3. `SetCategory(...)` eight times, in the order above
 4. `Commit()`
 
 The redscript side should keep the values from steps 1 to 3 as pending and publish them (update the screen, keep them for
@@ -74,8 +79,10 @@ draw uses the last committed figures; the fresh count follows within a second.
 
 ## Settings
 
-The three switches live in the CET mod's `settings.json` (Native Settings UI tab "Completion Tracker"); redscript gets them
-only through `SetSettings`. Defaults, when there is no file or no Native Settings UI: all three true.
+The five switches live in the CET mod's `settings.json` (Native Settings UI tab "Completion Tracker"): show in journal, show
+on load screen, count Phantom Liberty in the total, count vehicle offers in the total (D13), count mod quests in the total
+(D15). Redscript gets four of them through `SetSettings`. Defaults, when there is no file or no Native Settings UI: the first
+three true, the last two false. An older `settings.json` without the new keys keeps those defaults.
 
 ## Not assumed by this file
 

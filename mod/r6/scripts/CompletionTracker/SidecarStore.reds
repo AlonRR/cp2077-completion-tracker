@@ -114,10 +114,13 @@ public class SidecarStore extends ScriptableService {
     if !IsDefined(cats) {
       return null;
     }
+    // a sidecar written before a category existed (before "mods") has no key for it: that bucket stays empty
     let names = CompletionFormat.CategoryNames();
     let i = 0;
-    while i < 7 {
-      f.cats[i] = SidecarStore.ParseBucket(cats.GetKey(names[i]));
+    while i < ArraySize(names) {
+      if cats.HasKey(names[i]) {
+        f.cats[i] = SidecarStore.ParseBucket(cats.GetKey(names[i]));
+      }
       i += 1;
     }
     s.figures = f;
@@ -209,7 +212,7 @@ public class SidecarStore extends ScriptableService {
     let names = CompletionFormat.CategoryNames();
     let cats = "";
     let i = 0;
-    while i < 7 {
+    while i < ArraySize(names) {
       cats += (i > 0 ? "," : "") + "\"" + names[i] + "\":" + SidecarStore.BucketJson(f.cats[i]);
       i += 1;
     }

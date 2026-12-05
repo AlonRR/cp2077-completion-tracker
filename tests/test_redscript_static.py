@@ -100,7 +100,7 @@ def test_sidecar_field_names_match_the_scanner_writer():
                                 "scanner_version", "catalogue_hash", "warnings"}
     assert needed - set(key_fields) - {"key"} <= keys, needed - keys  # "key" is assigned as base["key"], not a dict literal
     assert needed <= literals, needed - literals
-    cats = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other"]
+    cats = ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"]
     assert all(f'"{c}"' in reds("Format.reds") for c in cats)  # the one list both writer and reader use
 
 
@@ -254,3 +254,53 @@ def test_chip_aligns_right_as_well_as_anchors():
     body = func_body(strip_comments(reds("LoadScreen.reds")), "SetMetadata")
     assert "chip.SetHAlign(inkEHorizontalAlign.Right)" in body
     assert "chip.SetVAlign(inkEVerticalAlign.Center)" in body
+
+
+# --- D13, D15: the Mods category ---------------------------------------------------------------------------------------
+
+def lua_categories():
+    lua = (ROOT / "mod" / "completion_tracker" / "count.lua").read_text(encoding="utf-8")
+    body = re.search(r"M\.CATEGORIES = \{([^}]*)\}", lua).group(1)
+    return re.findall(r'"(\w+)"', body)
+
+
+def test_reds_category_names_are_count_luas_categories_in_order():
+    body = func_body(strip_comments(reds("Format.reds")), "CategoryNames")
+    assert re.findall(r'"(\w+)"', body) == lua_categories()
+    assert lua_categories()[-1] == "mods"  # Commit() reads ep1 by position: new categories only go last
+
+
+def test_no_loop_over_the_categories_has_a_literal_bound():
+    # the category count grew from 7 to 8; every loop takes it from the names list, so the next change needs no hunt
+    text = strip_comments(all_reds())
+    assert not re.search(r"while i < \d+", text)
+    assert text.count("ArraySize(names)") >= 5  # Create, JournalLine, DetailsText, Parse, ToJson
+
+
+def test_mods_has_a_label():
+    body = func_body(strip_comments(reds("Format.reds")), "CategoryLabel")
+    assert '"mods"' in body and '"Mods"' in body
+
+
+def test_the_journal_line_skips_mods_unless_they_count():
+    # D15: when mods are in the total the line shows them, so its parts add up (D14); otherwise it leaves them out
+    body = func_body(strip_comments(reds("Format.reds")), "JournalLine")
+    assert "includeMods" in body and '"mods"' in body
+    sig = re.search(r"public static func JournalLine\(([^)]*)\)", strip_comments(reds("Format.reds"))).group(1)
+    assert "includeMods: Bool" in sig
+    assert "JournalLine(this.m_committed, this.m_countModQuests)" in strip_comments(reds("CompletionSystem.reds"))
+
+
+def test_the_details_panel_shows_mods_whatever_the_switch_says():
+    body = func_body(strip_comments(reds("Format.reds")), "DetailsText")
+    assert "includeMods" not in body and "ArraySize(names)" in body
+
+
+def test_an_old_sidecar_without_mods_still_reads():
+    body = func_body(strip_comments(reds("SidecarStore.reds")), "Parse")
+    assert "cats.HasKey(names[i])" in body
+
+
+def test_the_sidecar_writer_covers_every_category():
+    body = func_body(strip_comments(reds("SidecarStore.reds")), "ToJson")
+    assert "ArraySize(names)" in body
