@@ -89,6 +89,22 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 - the types and members of items 5 to 7 exist; `@addField` private fields are accepted;
 - `redscript-cli lint` has no `unforwarded_wrap_method` (each wrapper calls `wrappedMethod`).
 
+### Running the compile check
+
+- VM `ct-redscript` (Hyper-V, Ubuntu 24.04), checkpoints `clean` (bare OS) and `redscript-built` (toolchain and CLI built).
+  The redscript CLI is built from source in the VM (upstream ships no Linux binary): tag `v1.0.4`, commit
+  `cbac780fde20329c1ef5c583caa295d70af703fa`, `cargo build --release -p redscript-cli` (the game-compatible compiler
+  `scc` is built beside it, `-p scc`). Third-party code runs only in the VM, never on the host.
+- Run: `pwsh -File scripts/sandbox_compile.ps1 -VMName ct-redscript -KeyPath <vm ssh key> -Bundle <final.redscripts> -ScriptDirs <mod scripts folder>,<dependency folders>`.
+  The bundle is the game's `final.redscripts` (a copy; never the game folder). Dependency folders are the ones under
+  `out/dep-reds` (RedFileSystem, RedData, Codeware). `-Restore` first reverts the VM to `redscript-built`.
+- It copies the inputs into the VM, runs `redscript-cli compile` and `redscript-cli lint` (both with
+  `--runtime-compatible` and `-W unforwarded_wrap_method`), copies the log back, prints it, and exits 1 on any error
+  (2 for a set-up problem).
+- The CLI's flags: `compile|lint -s <src...> -b <bundle> [-W <warning>] [-L pedantic|warning] [--runtime-compatible]`,
+  `compile` also `-o <output>`; other subcommands `decompile`, `format`, `transpile-redmod`. Full help text is kept in
+  `out/sandbox-setup-report.md` of the session that built the VM.
+
 ## Compile results
 
 | Load test | Commit | Result |
