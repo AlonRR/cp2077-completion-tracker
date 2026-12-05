@@ -7,7 +7,14 @@ public class CTBucket {
   public let done: Int32;
   public let total: Int32;
   public let failed: Int32;
-  public let pct10: Int32 = -1;
+  public let pct10: Int32;
+
+  // the only way a bucket is made: a field initialiser must be a literal, so -1 is set here
+  public static func Empty() -> ref<CTBucket> {
+    let b = new CTBucket();
+    b.pct10 = -1;
+    return b;
+  }
 }
 
 // One count: the overall line and the seven categories in the fixed order of CompletionFormat.CategoryNames().
@@ -18,10 +25,10 @@ public class CTFigures {
 
   public static func Create() -> ref<CTFigures> {
     let f = new CTFigures();
-    f.overall = new CTBucket();
+    f.overall = CTBucket.Empty();
     let i = 0;
     while i < 7 {
-      ArrayPush(f.cats, new CTBucket());
+      ArrayPush(f.cats, CTBucket.Empty());
       i += 1;
     }
     return f;

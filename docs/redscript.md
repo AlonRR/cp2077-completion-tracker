@@ -69,6 +69,12 @@ the default (true), since only the CET settings file holds the user's choice.
 - the types and members of items 5 to 7 exist; `@addField` private fields are accepted;
 - `redscript-cli lint` has no `unforwarded_wrap_method` (each wrapper calls `wrappedMethod`).
 
+## Compile results
+
+| Load test | Commit | Result |
+|---|---|---|
+| 1 (port, 5 Dec 2026, AutoSave-1) | 229e8b6 | one error, `INVALID_CONSTANT` at `Format.reds:10`: a field initialiser must be a literal and `-1` is an expression. The game then crashed while loading the save (a failed compile drops every redscript mod's scripts). Fixed by `CTBucket.Empty()`; a static test now holds every field initialiser to a literal |
+
 ## What a load test must confirm (port session, one change per test)
 
 1. The mod loads with no redscript error at start (a compile failure disables the whole script cache: check the log first).

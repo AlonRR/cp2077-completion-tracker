@@ -146,3 +146,18 @@ def test_no_trailers_or_machine_details():
     text = all_reds()
     # drive letters and profile folders; real names stay out of this file too (the push gate scans tests)
     assert not re.search(r"[A-Za-z]:\\\\|[A-Za-z]:/|/Users/|\\Users\\", text, re.I)
+
+
+def test_field_initialisers_are_plain_literals():
+    # the compiler accepts only a literal there; -1 is an expression (INVALID_CONSTANT, port load test, 5 Dec 2026)
+    for f in FILES:
+        for m in re.finditer(r"^\s*(?:public |private |protected )?(?:persistent )?let \w+: [^=;]+=\s*([^;]+);", strip_comments(reds(f)), re.M):
+            assert re.fullmatch(r"true|false|\d+|\d+\.\d+|\"[^\"]*\"|n\"[^\"]*\"", m.group(1).strip()), (f, m.group(0))
+
+
+def test_buckets_start_with_nothing_to_show():
+    # a bucket is made only by CTBucket.Empty(), which sets pct10 to -1 ("nothing to show")
+    text = strip_comments(all_reds())
+    assert text.count("new CTBucket()") == 1
+    empty = re.search(r"public static func Empty\(\) -> ref<CTBucket> \{(.*?)\n  \}", text, re.S).group(1)
+    assert "new CTBucket()" in empty and "pct10 = -1" in empty

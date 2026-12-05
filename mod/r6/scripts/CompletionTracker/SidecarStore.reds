@@ -111,7 +111,7 @@ public class SidecarStore extends ScriptableService {
 
   // The percentage is recomputed from the counts, so the scanner's float and the mod's agree.
   private static func ParseBucket(json: ref<JsonVariant>) -> ref<CTBucket> {
-    let b = new CTBucket();
+    let b = CTBucket.Empty();
     if IsDefined(json) && json.IsObject() {
       b.done = Cast<Int32>(json.GetKeyInt64("done"));
       b.total = Cast<Int32>(json.GetKeyInt64("total"));

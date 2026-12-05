@@ -108,7 +108,7 @@ public class CompletionSystem extends ScriptableSystem {
   }
 
   private static func Bucket(done: Int32, total: Int32, failed: Int32, pct10: Int32) -> ref<CTBucket> {
-    let b = new CTBucket();
+    let b = CTBucket.Empty();
     b.done = done;
     b.total = total;
     b.failed = failed;
