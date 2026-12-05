@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "probe v3 ok, catalogue shipped (15b774f). Load test 2 (bf9032e): 13 compile errors, fixed from the 2.5 script sources (60e64f0, 7de5fdf); load test 3 asked (bus 20261205T085525182-000224669). D10 (b) sandbox compile waits on A11 (5 Dec: approve a copy of the game script cache). Then hand check against the journal on two saves"
+    next:     "load test 3 of 7de5fdf asked (bus 20261205T085525182-000224669). D10 (b) approved as A11 (5 Dec): script cache copy asked of the port (bus 20261205T091012655-000225551); sandbox VM ct-redscript with redscript-cli built from source (no Linux release) being set up on branch sandbox-compile, report out/sandbox-setup-report.md. Then hand check against the journal on two saves"
     trackers: [docs/brief.md]
     review:   2026-12-04
