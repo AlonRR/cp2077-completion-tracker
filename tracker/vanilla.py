@@ -23,6 +23,14 @@ MOD_ADDED_PATTERNS = [
     r"^quests/minor_quest/imm_fix_",                 # Immersive Fixers
     r"^quests/main_quest/prologue/[nr][qe]_californication$",
     r"^quests/minor_quest/nq_cali_hotel$",           # hotel_cali, under ep1/
+    # each found in exactly one mod archive and in no base-game archive (port session, 5 Dec 2026, with q005_heist as a
+    # control found in 91 base-game resources)
+    r"^quests/main_quest/prologue/living_in_pleasure$",      # AfterlifeExitSandbox
+    r"^quests/main_quest/prologue/[nr][qe]_ncpd_judy$",      # HotFuzz
+    r"^quests/main_quest/prologue/[nr][qe]_panam_sex$",      # Encore (panam_continued)
+    r"^quests/main_quest/prologue/nq_rita_rom$",             # RitaRomanced
+    r"^quests/minor_quest/build_the_fire$",                  # Lucy Romanced
+    r"^quests/minor_quest/lost_on_you$",                     # Lucy Romanced
 ]
 
 _RES = [re.compile(p) for p in MOD_ADDED_PATTERNS]

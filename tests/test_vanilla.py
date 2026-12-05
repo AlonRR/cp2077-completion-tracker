@@ -19,11 +19,11 @@ def test_the_shipped_file_is_what_the_script_produces():
     assert SHIPPED.read_bytes() == render_lua(read_catalogue(CATALOGUE)).encode("utf-8")
 
 
-def test_sizes_27_mod_rows_leave_426_vanilla():
+def test_sizes_35_mod_rows_leave_418_vanilla():
     rows = read_catalogue(CATALOGUE)
     mods = [r.path for r in rows if is_mod_added(r.path)]
-    assert len(rows) == 453 and len(mods) == 27
-    assert len(vanilla_paths(rows)) == 426
+    assert len(rows) == 453 and len(mods) == 35
+    assert len(vanilla_paths(rows)) == 418
     assert not set(mods) & set(vanilla_paths(rows))
 
 
@@ -33,7 +33,9 @@ def test_sizes_27_mod_rows_leave_426_vanilla():
     ("quests/main_quest/prologue/nq_californication", True),
     ("ep1/quests/minor_quest/nq_cali_hotel", True),   # the ep1/ prefix is stripped before the match
     ("quests/minor_quest/mq001_y", False),
-    ("quests/minor_quest/build_the_fire", False),     # origin not known: stays vanilla (docs/counting.md)
+    ("quests/minor_quest/build_the_fire", True),      # Lucy Romanced (found in its archive, 5 Dec 2026)
+    ("quests/main_quest/prologue/nq_panam_sex", True),  # Encore
+    ("quests/main_quest/prologue/q005_heist", False),   # a vanilla prologue job stays vanilla
     ("quests/street_stories/generic_sts_quest", False),  # a vanilla non-quest is not a mod
 ])
 def test_mod_name_rules(path, mod):

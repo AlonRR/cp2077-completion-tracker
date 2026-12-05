@@ -36,27 +36,28 @@ def count_catalogue(**opts):
 
 
 def test_defaults_leave_out_vehicle_offers_and_mod_quests():
-    # D13 (36 vehicle offers out: Other 39 -> 3) and D15 (27 mod-added rows shown as Mods, not in the total)
+    # D13 (36 vehicle offers out: Other 39 -> 3) and D15 (35 mod-added rows shown as Mods, not in the total; 8 of them
+    # confirmed from the mod archives by the port session, 5 Dec 2026: main 47 -> 41, side 112 -> 110)
     total, cats = count_catalogue()
-    assert cats == {"main": 47, "side": 112, "gigs": 73, "ncpd": 46, "cyberpsycho": 17, "ep1": 53, "other": 3, "mods": 27}
-    assert total == 351
+    assert cats == {"main": 41, "side": 110, "gigs": 73, "ncpd": 46, "cyberpsycho": 17, "ep1": 53, "other": 3, "mods": 35}
+    assert total == 343
 
 
-def test_vehicle_offers_switch_restores_the_387():
+def test_vehicle_offers_switch_adds_the_36_offers():
     total, cats = count_catalogue(count_vehicle_offers=True)
-    assert cats["other"] == 39 and cats["mods"] == 27
-    assert total == 387
+    assert cats["other"] == 39 and cats["mods"] == 35
+    assert total == 343 + 36
 
 
 def test_mod_quests_switch_adds_the_mods_line_to_the_total():
     total, cats = count_catalogue(count_mod_quests=True)
-    assert total == 351 + 27 and cats["mods"] == 27
+    assert total == 343 + 35 and cats["mods"] == 35
     total, _ = count_catalogue(count_mod_quests=True, count_vehicle_offers=True)
-    assert total == 387 + 27
+    assert total == 343 + 36 + 35
 
 
 def test_without_the_vanilla_list_the_old_387_has_no_mod_rule():
-    # count.lua holds no mod names: with no list the 27 mod rows are ordinary rows of their folders
+    # count.lua holds no mod names: with no list the 35 mod rows are ordinary rows of their folders
     rt = lupa.LuaRuntime(unpack_returned_tuples=True)
     mod = rt.execute((ROOT / "mod" / "completion_tracker" / "count.lua").read_text(encoding="utf-8"))
     recs = [rt.table_from({"hash": r.hash, "path": r.path, "type": r.type, "state": "Inactive", "ep1": r.ep1})
