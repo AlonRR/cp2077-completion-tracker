@@ -14,6 +14,7 @@ M.RULES = {
     { pattern = "^quests/street_stories/e3_vm_hack_v2/", exclude = true, basis = "inferred" }, -- dev leftover
     { pattern = "^ep1/",             category = "ep1",         ep1_flag = true, basis = "measured" },
     { pattern = "^quests/main_quest/",                 category = "main",        basis = "measured" },
+    { pattern = "^quests/side_quest/sq032_tapeworm$",  category = "main",        basis = "decided" }, -- D20 (a): typed MainQuest
     { pattern = "^quests/side_quest/",                 category = "side",        basis = "measured" },
     { pattern = "^quests/minor_quest/mq",              category = "side",        basis = "measured" },
     { pattern = "^quests/minor_quest/ma_",             category = "cyberpsycho", basis = "measured" },

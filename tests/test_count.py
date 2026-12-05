@@ -75,6 +75,12 @@ def test_path_beats_type(run):
     assert cat(res, "side") == (1, 1, 0) and cat(res, "main") == (0, 0, 0)
 
 
+def test_tapeworm_counts_as_main(run):
+    # D20 (a), 5 Dec 2026: Tapeworm sits under side_quest/ but the game types it MainQuest; it counts as main
+    res = run([rec("quests/side_quest/sq032_tapeworm", qtype="MainQuest")])
+    assert cat(res, "main") == (1, 1, 0) and cat(res, "side") == (0, 0, 0)
+
+
 @pytest.mark.parametrize(
     "path",
     [

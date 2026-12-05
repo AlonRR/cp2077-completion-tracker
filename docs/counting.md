@@ -18,7 +18,8 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 6 | `quests/main_quest/*` (act_01, prologue, epilogues, ...) | main jobs | measured; the prologue holds MinorQuest-typed entries, still main by path |
 | 3c | `quests/vehicle_metaquest*` | excluded unless `count_vehicle_offers` | D13 (5 Dec): the 36 vehicle offers; with the setting on they are "other" (row 12) |
 | 3d | any path not in the vanilla list (`opts.vanilla`) | Mods | D15 (5 Dec): see "Mod-added quests"; in the overall total only with `count_mod_quests`. With no list given nothing is told apart |
-| 7 | `quests/side_quest/*` | side jobs | measured (`sq032` is typed MainQuest but is a side job by path) |
+| 6b | `quests/side_quest/sq032_tapeworm` | main jobs | decided: D20 (a), 5 Dec 2026; the game types it MainQuest (Johnny's relic line) |
+| 7 | `quests/side_quest/*` | side jobs | measured |
 | 8 | `quests/minor_quest/mq*` | side jobs | measured |
 | 9 | `quests/minor_quest/ma_*` | cyberpsycho | measured |
 | 9a | `quests/minor_quest/mws_*`, `ue_*` | other | inferred (named after a world-state and a metro start, not jobs) |
@@ -63,7 +64,7 @@ false), `count_mod_quests` (default false), `units`, `objectives`. The result's 
 ncpd, cyberpsycho, ep1, other, mods (`mods` last).
 
 **Default figures on the probe v3 catalogue with Phantom Liberty (5 Dec 2026, computed by `tests/test_quest_catalogue.py`):**
-main 46, side 113, gigs 73, NCPD 46, cyberpsychos 17, Phantom Liberty 53, other 3, total 351; Mods 27 on their own line. With
+main 47, side 112 (Tapeworm moved to main, D20), gigs 73, NCPD 46, cyberpsychos 17, Phantom Liberty 53, other 3, total 351; Mods 27 on their own line. With
 `count_vehicle_offers` the other line is 39 and the total 387 (the old figure). With `count_mod_quests` the total is 351 + 27
 = 378 (414 with both). The Mods 27 are catalogue rows of the author's install; a user's own count lists only what the journal
 holds.
@@ -130,7 +131,7 @@ itself is not counted. Default is "quest" for every category.
   Information, The Ride, The Ripperdoc, The Rescue, The Streetkid), side 2 (The Gun, The Gift), gigs 1, NCPD 1: as its
   header in load test 4a. Limits: gigs, NCPD and cyberpsychos are told apart by the game's own title prefixes ("GIG:",
   "CYBERPSYCHO SIGHTING:", ...), but main against side rests on the journal paths (the game shows no type), so that split
-  checks the rule's application, not the rule. Tapeworm (`sq032`, typed MainQuest) counts as side by path (D20).
+  checks the rule's application, not the rule. Tapeworm (`sq032`, typed MainQuest) counted as side by path then; since D20 (a) it counts as main.
   "Psycho Killer" (`mq043_cyberpsychos`, Active on both saves) would count as side when done, not cyberpsychos.
 
 ## Mod-added quests

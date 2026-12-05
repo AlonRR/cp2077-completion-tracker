@@ -17,6 +17,7 @@ recorded here with its date.
 | D15 | Quests added by other mods | (b) by default: left out of the %, detected as any quest not in the shipped vanilla list, shown as their own "Mods x/y" line in the details panel; a setting includes them in the % total (5 Dec) |
 | D16 | Details panel text size on the load-save screen | (b) larger, about a row's place name ("The Glen"), still at the right (5 Dec) |
 | D17 | Where the % chip sits on a load-save row | (a) where load test 5 put it, at the row's right under "Version 2.5", larger: about the date's size (5 Dec). Amends D7's "at the row's right" |
+| D20 | Tapeworm (`quests/side_quest/sq032_tapeworm`, typed MainQuest) | (a) counted as Main, as the game types it (5 Dec) |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
 
 ## Consequences of the answers

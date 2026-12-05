@@ -38,7 +38,7 @@ def count_catalogue(**opts):
 def test_defaults_leave_out_vehicle_offers_and_mod_quests():
     # D13 (36 vehicle offers out: Other 39 -> 3) and D15 (27 mod-added rows shown as Mods, not in the total)
     total, cats = count_catalogue()
-    assert cats == {"main": 46, "side": 113, "gigs": 73, "ncpd": 46, "cyberpsycho": 17, "ep1": 53, "other": 3, "mods": 27}
+    assert cats == {"main": 47, "side": 112, "gigs": 73, "ncpd": 46, "cyberpsycho": 17, "ep1": 53, "other": 3, "mods": 27}
     assert total == 351
 
 
