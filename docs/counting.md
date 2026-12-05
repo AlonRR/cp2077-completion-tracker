@@ -164,7 +164,10 @@ the entry ids inside each `.journal` have not been read):
 `quests/minor_quest/lost_on_you`, `quests/main_quest/prologue/living_in_pleasure`, `nq_panam_sex`, `re_panam_sex`,
 `nq_rita_rom`, `nq_ncpd_judy`, `re_ncpd_judy`. Likely candidates are `panam_continued`, `rita_romanced`, `hotfuzz`,
 `hotel_cali` and `NegotiableAffection`; reading the entry ids in those `.journal` files settles it. Vanilla prologue
-entries are named `q00*`.
+entries are named `q00*`. They are on the vanilla list (`mod/completion_tracker/vanilla_quests.lua`), so they count in
+the % today: if all 8 are mods', main is 41 rather than 47 and side 110 rather than 112. 5 Dec 2026: the install's
+`AfterlifeExitSandbox.archive.xl` names `living_in_pleasure` in a comment (that one is a mod's); the rest asked of the
+port session (bus 20261205T193053342-000262702).
 
 Those still-counted quests stay in the vanilla list, so they count as vanilla until their origin is known. A user's own
 mods are covered whatever their names: anything outside the list is a mod's.
