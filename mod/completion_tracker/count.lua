@@ -9,7 +9,8 @@ M.RULES = {
     { pattern = "^quests/templates/",             exclude = true, basis = "measured" },
     { pattern = "generic_sts_quest",              exclude = true, basis = "measured" },
     { pattern = "^quests/meta/",                  exclude = true, basis = "inferred" }, -- containers; see docs/counting.md
-    { pattern = "^quests/street_stories/[^/]+/[^/]+_reward$", exclude = true, basis = "inferred" }, -- per-district reward entry
+    { pattern = "^quests/street_stories/.*_reward$", exclude = true, basis = "inferred" }, -- per-district (and PL) reward entry
+    { pattern = "^quests/sandbox_activities/courier_test$", exclude = true, basis = "inferred" }, -- PL test entry
     { pattern = "^quests/street_stories/e3_vm_hack_v2/", exclude = true, basis = "inferred" }, -- dev leftover
     -- mod-added on the port's install (D1: mods' quests never count); a vanilla tree will replace these by a list
     { pattern = "^quests/arman3_quest/",          exclude = true, basis = "measured" }, -- Lizzie's Braindances (LizziesBDs)
@@ -24,6 +25,7 @@ M.RULES = {
     { pattern = "^quests/minor_quest/nctrauma_",           exclude = true, basis = "inferred" }, -- Night City Trauma
     { pattern = "^quests/minor_quest/imm_fix_",            exclude = true, basis = "inferred" }, -- Immersive Fixers
     { pattern = "^quests/main_quest/prologue/[nr][qe]_californication$", exclude = true, basis = "inferred" },
+    { pattern = "^quests/minor_quest/nq_cali_hotel$",      exclude = true, basis = "inferred" }, -- hotel_cali (under ep1/)
     { pattern = "^ep1/",             category = "ep1",         ep1_flag = true, basis = "measured" },
     { pattern = "^quests/main_quest/",                 category = "main",        basis = "measured" },
     { pattern = "^quests/side_quest/",                 category = "side",        basis = "measured" },

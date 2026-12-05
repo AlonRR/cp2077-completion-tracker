@@ -14,8 +14,9 @@ and mtime for mtime after a scan, and that no file under it is ever opened for w
 
 1. `uv run python scripts/build_catalogue.py <journal_tree.tsv> -o <catalogue.tsv>`: keeps the `gameJournalQuest` rows of the
    probe's tree: hash (unsigned u32; the tree prints it signed), path (leading `/` stripped), type, ep1 flag; sorted by path
-   then hash, one row per hash. The real catalogue is not in the repo yet: it is built from the probe's tree once probe v3
-   confirms the tree is complete (Phantom Liberty included). The catalogue is the denominator: a quest the save has never
+   then hash, one row per hash. The shipped catalogue is `data/quest_catalogue.tsv`: 453 quests, 56 of them Phantom
+   Liberty, built from the probe v3 tree (5 Dec 2026; the same file from both saves). `tests/test_quest_catalogue.py` holds
+   its size and that `count.lua` classifies every row. The catalogue is the denominator: a quest the save has never
    met is not in the save's journal node, so the join counts it as `Inactive`.
 2. `uv run python scripts/scan_saves.py <saves dir> --catalogue <catalogue.tsv> --out <dir>`: for every subfolder that has a
    `sav.dat` or a `metadata.*.json` (`ManualSave-N`, `AutoSave-N`, `QuickSave-N`, `PointOfNoReturn`, ...):

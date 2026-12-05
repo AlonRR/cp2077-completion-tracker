@@ -27,7 +27,14 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 12 | `quests/vehicle_metaquest*`, `quests/apartment*` | other | inferred (D1 lists them; not yet seen on a save) |
 | - | anything else | other, and listed in `unclassified` | - |
 
-Paths in the journal tree start with a leading "/"; the core strips it. Rows were checked against two real probe v2 trees
+**Probe v3** (5 Dec 2026, both saves, the same tree): 453 quests, 56 under `ep1/` (all with the ep1 flag). With Phantom
+Liberty installed, 387 count: main 46, side 113, gigs 73, NCPD 46, cyberpsycho 17, Phantom Liberty 53, other 39, and
+`unclassified` empty. v3 added three exclusions: `ep1/quests/street_stories/combat_zone_reward` (the reward rule now takes
+any depth), `ep1/quests/sandbox_activities/courier_test`, and the mod quest `ep1/quests/minor_quest/nq_cali_hotel`
+(`hotel_cali`). The v3 tree lists the base tree twice (from `/quests` and from `quests`); paths are compared without the
+leading "/", so each quest is one record.
+
+Paths in the journal tree start with a leading "/"; the core strips it. Rows were first checked against two real probe v2 trees
 (397 quest records each; 37 excluded, 360 counted; per category main 60, side 125, gigs 73, NCPD 46, cyberpsycho 17,
 other 39, ep1 0 because that probe had no ep1 flag set) with `unclassified` empty. Folder prefixes in those trees
 (record counts, before exclusions):

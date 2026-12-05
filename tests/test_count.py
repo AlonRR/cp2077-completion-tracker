@@ -57,6 +57,8 @@ def cat(res, name):
         ("quests/minor_activities/watson", "ncpd"),
         ("quests/minor_quest/ma_wat_nid_04", "cyberpsycho"),
         ("ep1/quests/main_quest/q301_a", "ep1"),
+        ("ep1/quests/sandbox_activities/courier_outro", "ep1"),
+        ("ep1/quests/street_stories/sts_ep1_01", "ep1"),
         ("quests/vehicle_metaquest/x", "other"),
         ("quests/apartment/y", "other"),
     ],
@@ -100,10 +102,15 @@ def test_path_beats_type(run):
         "/quests/minor_quest/imm_fix_quest",
         "/quests/main_quest/prologue/nq_californication",
         "/quests/main_quest/prologue/re_californication",
+        # probe v3 tree (5 Dec 2026): Phantom Liberty's reward entry, a courier test entry, a mod quest (hotel_cali)
+        "ep1/quests/street_stories/combat_zone_reward",
+        "ep1/quests/sandbox_activities/courier_test",
+        "ep1/quests/minor_quest/nq_cali_hotel",
     ],
 )
 def test_exclusions(run, path):
-    res = run([rec(path), rec("quests/main_quest/q1")])
+    # with Phantom Liberty installed, so an ep1 path is dropped by its rule, not by the DLC switch
+    res = run([rec(path), rec("quests/main_quest/q1")], {"dlc_installed": True})
     assert res.overall.total == 1
     assert len(res.unclassified) == 0
 
