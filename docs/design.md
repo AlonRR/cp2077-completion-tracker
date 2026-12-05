@@ -15,6 +15,8 @@ recorded here with its date.
 | D14 | Other in the journal line | (a) shown, like every category with quests, so the parts add up to the total the percentage is of (5 Dec) |
 | D13 | Vehicle offers (the 36 `quests/vehicle_metaquest` quests, which never complete even with every car owned) | (c) left out of the count by default; (a) counting them (under Other) is a setting (5 Dec). Amends D1 for vehicle offers. |
 | D15 | Quests added by other mods | (b) by default: left out of the %, detected as any quest not in the shipped vanilla list, shown as their own "Mods x/y" line in the details panel; a setting includes them in the % total (5 Dec) |
+| D16 | Details panel text size on the load-save screen | (b) larger, about a row's place name ("The Glen"), still at the right (5 Dec) |
+| D17 | Where the % chip sits on a load-save row | (a) where load test 5 put it, at the row's right under "Version 2.5", larger: about the date's size (5 Dec). Amends D7's "at the row's right" |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
 
 ## Consequences of the answers

@@ -19,7 +19,7 @@ protected cb func OnInitialize() -> Bool {
     panel.SetName(n"ctDetails");
     panel.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
     panel.SetFontStyle(n"Regular");
-    panel.SetFontSize(32);
+    panel.SetFontSize(42);
     panel.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
     panel.SetAnchor(inkEAnchor.CenterRight);
     panel.SetAnchorPoint(new Vector2(1.0, 0.5));
@@ -43,11 +43,11 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
     chip.SetName(n"ctChip");
     chip.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
     chip.SetFontStyle(n"Medium");
-    chip.SetFontSize(30);
+    chip.SetFontSize(48);
     chip.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
     chip.SetAnchor(inkEAnchor.CenterRight);
     chip.SetAnchorPoint(new Vector2(1.0, 0.5));
-    // the row's root ignored the anchor in load test 4b (chip at top-left): alignment is what a flex parent honours
+    // the anchor was ignored (4b: top-left); HAlign moves it right, VAlign is ignored (5: under "Version 2.5"), kept there (D17 (a))
     chip.SetHAlign(inkEHorizontalAlign.Right);
     chip.SetVAlign(inkEVerticalAlign.Center);
     chip.SetMargin(new inkMargin(0.0, 0.0, 24.0, 0.0));

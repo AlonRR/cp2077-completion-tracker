@@ -304,3 +304,11 @@ def test_an_old_sidecar_without_mods_still_reads():
 def test_the_sidecar_writer_covers_every_category():
     body = func_body(strip_comments(reds("SidecarStore.reds")), "ToJson")
     assert "ArraySize(names)" in body
+
+
+def test_chip_and_panel_text_sizes():
+    # D17 (a), D16 (b), 5 Dec 2026: the chip stays under "Version 2.5" at about the date's size; the panel's text is about
+    # a row's place name ("The Glen"). Sizes estimated from load test 5's screenshot (chip 30 read about half the date).
+    text = strip_comments(reds("LoadScreen.reds"))
+    assert "chip.SetFontSize(48)" in func_body(text, "SetMetadata")
+    assert "panel.SetFontSize(42)" in func_body(text, "OnInitialize")
