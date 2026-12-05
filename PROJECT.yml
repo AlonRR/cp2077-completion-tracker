@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "probe v3 failed in game (no coroutine in CET), fixed in 11e0aed; rerun asked of the port (bus 20261205T072827907-000219448), then the mod load test on bf9032e (first test of 229e8b6 failed to compile, Format.reds:10, fixed; bus 20261205T073658802-000219962); no vanilla-profile run possible, so a vanilla list from the v3 tree minus mod quests (docs/counting.md); then fix compile errors, hand check on two saves"
+    next:     "probe v3 ok on both saves (out/probe-runs-v3): 453 quests, 56 PL; catalogue shipped (data/quest_catalogue.tsv, 15b774f). Waiting: mod load test on bf9032e (bus 20261205T073658802-000219962); then fix compile errors per D10, then hand check against the journal on two saves; 8 quests of unknown origin listed in docs/counting.md"
     trackers: [docs/brief.md]
     review:   2026-12-04
