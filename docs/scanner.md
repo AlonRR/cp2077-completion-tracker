@@ -16,7 +16,7 @@ and mtime for mtime after a scan, and that no file under it is ever opened for w
    probe's tree: hash (unsigned u32; the tree prints it signed), path (leading `/` stripped), type, ep1 flag; sorted by path
    then hash, one row per hash. The shipped catalogue is `data/quest_catalogue.tsv`: 453 quests, 56 of them Phantom
    Liberty, built from the probe v3 tree (5 Dec 2026; the same file from both saves). `tests/test_quest_catalogue.py` holds
-   its size and that `count.lua` classifies every row. The catalogue is the denominator: a quest the save has never
+   its size and that `count.lua` classifies every row; `scripts/build_vanilla.py` derives the vanilla list from it. The catalogue is the denominator: a quest the save has never
    met is not in the save's journal node, so the join counts it as `Inactive`.
 2. `uv run python scripts/scan_saves.py <saves dir> --catalogue <catalogue.tsv> --out <dir>`: for every subfolder that has a
    `sav.dat` or a `metadata.*.json` (`ManualSave-N`, `AutoSave-N`, `QuickSave-N`, `PointOfNoReturn`, ...):
@@ -24,6 +24,9 @@ and mtime for mtime after a scan, and that no file under it is ever opened for w
    - `tracker/save_journal.py` parses it (`docs/save-journal.md`: measured on two saves);
    - the states join onto the catalogue by hash; entries in the save that the catalogue does not hold are ignored;
    - `tracker/scan.py` runs `mod/completion_tracker/count.lua` through lupa on the joined records: the rules exist only there.
+     It passes the shipped vanilla list (`mod/completion_tracker/vanilla_quests.lua`, D15) and the mod's defaults: vehicle
+     offers and mod quests are left out of the overall figures (D13, D15). A catalogue row outside the vanilla list is a mod's
+     quest from the author's install, so it joins only when the save's journal holds it (Mods line); the others are skipped.
    Phantom Liberty counts when the metadata's `additionalContentIds` has `EP1`, or when the save holds an entry the
    catalogue flags ep1 (a save with no metadata still decides).
 3. One `<folder>.json` per save in `--out`, written by a temporary file and a rename.
@@ -37,7 +40,8 @@ Exit code 0 when the scan ran (the summary line gives `N saves, K ok, M errors`)
                "gameVersion" },                      // copied from the metadata, null when absent
       "dlc_ep1": false, "warnings": [],
       "overall": {"done", "total", "failed", "pct"}, // pct is null when total is 0
-      "categories": { "main": {...}, "side": {...}, "gigs": {...}, "ncpd": {...}, "cyberpsycho": {...}, "ep1": {...}, "other": {...} },
+      "categories": { "main": {...}, "side": {...}, "gigs": {...}, "ncpd": {...}, "cyberpsycho": {...}, "ep1": {...}, "other": {...},
+                      "mods": {...} },   // "mods" (D15) is in no overall figure; sidecars from before it have no such key
       "unclassified": [paths no rule matched], "journal_entries": 0, "catalogue_quests": 0, "missing_from_save": 0 }
 
 A save that cannot be read gets `{ "ok": false, "error": "<Type: message>", "key": {...}, "warnings": [...], scanner_version,

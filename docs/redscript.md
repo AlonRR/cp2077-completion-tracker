@@ -8,7 +8,7 @@ no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the
 
 | File | Holds |
 |---|---|
-| `Format.reds` | `CTBucket`, `CTFigures` (data) and `CompletionFormat`, pure static text functions: `PercentText`, `ChipText`, `JournalLine`, `DetailsText`, `CategoryLabel`, `Pct10`. No game access. |
+| `Format.reds` | `CTBucket`, `CTFigures` (data) and `CompletionFormat`, pure static text functions: `PercentText`, `ChipText`, `JournalLine` (takes `includeMods`), `DetailsText`, `CategoryLabel`, `Pct10`. No game access. |
 | `CompletionSystem.reds` | `CompletionSystem extends ScriptableSystem`: the methods of `docs/bridge.md` to the letter, plus `RequestRefresh`, `ShowInJournal`, `AttachHeader`, `UpdateHeader`. Pending figures become committed at `Commit()`, which redraws the journal line. |
 | `SidecarStore.reds` | `SidecarStore extends ScriptableService`: owns the one RedFileSystem storage `CompletionTracker`, reads every `*.json` once per menu open into a cache, matches rows, writes the mod's sidecar. |
 | `JournalHeader.reds` | the `questLogGameController` hooks. |
@@ -17,7 +17,7 @@ no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the
 ## One sidecar format
 
 The mod writes the scanner's shape (`docs/scanner.md`, `tracker/scan.py`): `ok`, `scanner_version` (`"mod"`), `catalogue_hash`
-and `folder` (null), `key{...}`, `dlc_ep1`, `warnings`, `overall`, `categories` (seven names), each `{done,total,failed,pct}`.
+and `folder` (null), `key{...}`, `dlc_ep1`, `warnings`, `overall`, `categories` (eight names, `mods` last; a file without `mods` still reads), each `{done,total,failed,pct}`.
 The loader reads both writers' files from the same folder; it recomputes the percentage from the counts and ignores
 `scanner_version` and `catalogue_hash` (no staleness check yet). An `ok: false` file shows a dash.
 Where the files are: `r6/storages/CompletionTracker/` (RedFileSystem). The scanner's `--out` must point there for the load

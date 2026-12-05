@@ -16,7 +16,8 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 3b | `quests/street_stories/e3_vm_hack_v2/*` | excluded | inferred: a developer test leftover |
 | 5 | `ep1/*`, or the record's `ep1` flag | Phantom Liberty | measured |
 | 6 | `quests/main_quest/*` (act_01, prologue, epilogues, ...) | main jobs | measured; the prologue holds MinorQuest-typed entries, still main by path |
-| 6a | `quests/arman3_quest/*`, `quests/minor_quest/dedra_*`, and the names listed under "Mod-added quests" | excluded | mod-added: `arman3_quest/lizzies_bds` is Lizzie's Braindances (its welcome popup is on the port's load-test screenshots, 4 Dec); `dedra_*` inferred from the name. A vanilla-profile tree is asked of the port session to replace name rules with a list |
+| 3c | `quests/vehicle_metaquest*` | excluded unless `count_vehicle_offers` | D13 (5 Dec): the 36 vehicle offers; with the setting on they are "other" (row 12) |
+| 3d | any path not in the vanilla list (`opts.vanilla`) | Mods | D15 (5 Dec): see "Mod-added quests"; in the overall total only with `count_mod_quests`. With no list given nothing is told apart |
 | 7 | `quests/side_quest/*` | side jobs | measured (`sq032` is typed MainQuest but is a side job by path) |
 | 8 | `quests/minor_quest/mq*` | side jobs | measured |
 | 9 | `quests/minor_quest/ma_*` | cyberpsycho | measured |
@@ -24,7 +25,7 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 9b | any other `quests/minor_quest/*` (named side jobs) | side jobs | inferred: MinorQuest-typed |
 | 10 | `quests/street_stories/<district>/<giver>/sts_*` (any depth) | gigs | measured |
 | 11 | `quests/minor_activities/<district>/<sub>/*` | NCPD hustles | measured: 46 Contract-typed quests, so per quest |
-| 12 | `quests/vehicle_metaquest*`, `quests/apartment*` | other | inferred (D1 lists them; not yet seen on a save) |
+| 12 | `quests/vehicle_metaquest*` (only with `count_vehicle_offers`), `quests/apartment*` | other | inferred (D1 lists them; not yet seen on a save) |
 | - | anything else | other, and listed in `unclassified` | - |
 
 **Probe v3** (5 Dec 2026, both saves, the same tree): 453 quests, 56 under `ep1/` (all with the ep1 flag). With Phantom
@@ -53,7 +54,19 @@ other 39, ep1 0 because that probe had no ep1 flag set) with `unclassified` empt
 | `quests/templates/` | 2 |
 
 Exclusions are matched with a leading `ep1/` removed, so the Phantom Liberty copies of excluded folders are excluded too.
-A caller can also mark paths (or hashes) as mod-added with `opts.mod_added = {[path] = true}`; they are dropped first (D1).
+The order inside `count.lua`'s `classify`: the container exclusions; the vehicle offers (their setting); a path outside
+`opts.vanilla` is Mods; then the category rules. Paths are compared without the leading `/` and with their `ep1/` prefix.
+`opts.mod_added` (marking paths by hand) is gone: the vanilla list does that job.
+
+Options of `count.count(records, opts)`: `dlc_installed`, `vanilla` (set of vanilla paths), `count_vehicle_offers` (default
+false), `count_mod_quests` (default false), `units`, `objectives`. The result's categories are `CATEGORIES`: main, side, gigs,
+ncpd, cyberpsycho, ep1, other, mods (`mods` last).
+
+**Default figures on the probe v3 catalogue with Phantom Liberty (5 Dec 2026, computed by `tests/test_quest_catalogue.py`):**
+main 46, side 113, gigs 73, NCPD 46, cyberpsychos 17, Phantom Liberty 53, other 3, total 351; Mods 27 on their own line. With
+`count_vehicle_offers` the other line is 39 and the total 387 (the old figure). With `count_mod_quests` the total is 351 + 27
+= 378 (414 with both). The Mods 27 are catalogue rows of the author's install; a user's own count lists only what the journal
+holds.
 
 ## States and totals
 
@@ -62,7 +75,7 @@ total (the total is every quest of the category the journal lists). `pct` is `do
 total 0 it is `nil`.
 
 Phantom Liberty (D2): with `opts.dlc_installed` its records get their own line and also count in the overall total; without
-it they are ignored entirely.
+it they are ignored entirely, a mod's quest flagged ep1 included (it is dropped, not counted under Mods).
 
 ## Units
 
@@ -74,13 +87,16 @@ itself is not counted. Default is "quest" for every category.
 
 - **NCPD unit.** Settled by probe v2: the 46 hustles are quests under `<district>/<sub>/`, so unit "quest" is the default.
   Objective mode stays available per category.
-- **Mod-added quests** are excluded by name until a vanilla list replaces the name rules (see below).
-- **Vehicle offers (Other, D13 and D14 open, 5 Dec 2026).** Other holds 39 quests: 35 `VehicleQuest` under
+- **Mod-added quests (D15, 5 Dec 2026)** are told apart by the vanilla list (see below): the name rules are gone from
+  `count.lua`. Not yet checked in game: that the journal's paths equal the list's paths for every vanilla quest (a path that
+  differs would show a vanilla quest under Mods); the port session's load test shows it as a Mods line far from 27.
+- **Vehicle offers (D13 decided 5 Dec 2026: left out by default, `count_vehicle_offers` counts them under Other).** Before D13
+  Other held 39 quests: 35 `VehicleQuest` under
   `quests/vehicle_metaquest/` and 4 `MinorQuest` (`mws_se5_07`, `mws_wat_08_trauma_drama`, `ue_metro_start`, and one vehicle
   offer typed MinorQuest). The game's quest log lists `VehicleQuest` (`questLogGameController.GetListedCategories`, 2.5
-  sources), so D1 (a) counts them. But every one of their 512 journal nodes is Inactive on both probe saves, the level-41
-  one included, so it is not known that any of them can complete. The journal line also hides Other while its 39 sit in the
-  total, so the shown parts add to 348 and the percentage is of 387 (D14 (a), 5 Dec: the line now shows Other).
+  sources), but every one of their 512 journal nodes is Inactive on both probe saves, the level-41 one included, and the
+  public completionist save (below) shows buying a car does not complete its offer. Hence D13. D14 (a): the journal line shows
+  Other, so its parts add up to the total the percentage is of.
 - **A public completionist save (5 Dec 2026, read offline, kept out of git under `out/nexus-saves/`).** Nexus mod 14809,
   "Iconic Endgame Netrunner": game version 2.2, level 60, Phantom Liberty, `isModded` true, and by its description every
   ownable vehicle and every purchasable apartment owned. What the scanner reads:
@@ -110,9 +126,19 @@ itself is not counted. Default is "quest" for every category.
 
 ## Mod-added quests
 
-The port's install has 34 ArchiveXL `.xl` files with a `journal:` key; their `.journal` resource names (copied to
-`out/journal-xl/`, gitignored, 5 Dec 2026) match these tree paths, which are excluded (inferred from the name match; the
-entry ids inside each `.journal` have not been read):
+**How a mod's quest is told apart (D15, 5 Dec 2026).** `mod/completion_tracker/vanilla_quests.lua` is a set of every quest
+path of the vanilla game (426 paths, with their `ep1/` prefix and the vanilla container entries), generated by
+`scripts/build_vanilla.py` from `data/quest_catalogue.tsv` (`tracker/vanilla.py`). A quest whose path is not in it is a mod's
+and is the Mods category: the details panel shows it as its own "Mods x/y" line, and the overall percentage includes it only
+with `count_mod_quests`; the journal line then shows Mods too, so its parts add up (D14), and otherwise leaves it out.
+`tests/test_vanilla.py` holds that the shipped file is what the script produces. `init.lua` loads it (a missing file is logged
+once and nothing is told apart); the scanner loads the same file.
+
+The catalogue was probed on the port's install, which has mods, so the script leaves out the 27 rows that match the name
+rules below (the rules that used to be in `count.lua`; they now live only in `tracker/vanilla.py`, and a catalogue probed on a
+vanilla install would need none). The port's install has 34 ArchiveXL `.xl` files with a `journal:` key; their `.journal`
+resource names (copied to `out/journal-xl/`, gitignored, 5 Dec 2026) match these tree paths (inferred from the name match;
+the entry ids inside each `.journal` have not been read):
 
 | Tree path | `.journal` it matches |
 |---|---|
@@ -130,10 +156,16 @@ entry ids inside each `.journal` have not been read):
 `hotel_cali` and `NegotiableAffection`; reading the entry ids in those `.journal` files settles it. Vanilla prologue
 entries are named `q00*`.
 
-A mod that adds a quest under another name, or a user with other mods, is not covered by name rules: the shipped answer is
-a vanilla list (every vanilla quest path), with anything outside it treated as mod-added.
+Those still-counted quests stay in the vanilla list, so they count as vanilla until their origin is known. A user's own
+mods are covered whatever their names: anything outside the list is a mod's.
+
+The scanner (`tracker/scan.py`) counts a catalogue row outside the vanilla list only when the save's journal holds it, since
+the catalogue's mod rows are those of the author's install; vanilla rows missing from a save still count as Inactive.
+Sidecars written before this change have no `mods` entry and are read with an empty Mods line; their figures are the old
+ones (vehicle offers in the total) until the save is re-saved with the mod or rescanned.
+
 - **`quests/meta/*`.** Excluded as containers by inference only; confirm on a save.
-- **Vehicle and apartment paths** are inferred; they fall to "other" either way, but a fixed path may be listed as
-  unclassified until the rows are corrected.
+- **Vehicle and apartment paths** are inferred; they fall to "other" either way (vehicle offers only with
+  `count_vehicle_offers`), but a fixed path may be listed as unclassified until the rows are corrected.
 - **Undiscovered quests.** `GetQuests` lists only quests the player has met, so the total grows during play; a full
   denominator needs another source (probe-run-1, "Next check").
