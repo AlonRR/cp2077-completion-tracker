@@ -1,0 +1,332 @@
+// See scan.hpp. Mirrors tracker/scan.py scan_one and count.lua M.count (the parts the class table does not settle).
+#include "scan.hpp"
+
+#include <algorithm>
+#include <cstdio>
+#include <filesystem>
+#include <fstream>
+#include <iterator>
+#include <unordered_map>
+#include <vector>
+
+#include "quest_classes.generated.hpp"
+#include "savereader.hpp"
+
+namespace ctsave {
+namespace {
+
+namespace fs = std::filesystem;
+
+const char* const kScannerVersion = "plugin-1";
+const char* const kKeyFields[] = {"name",     "internalName", "timestamp", "timestampString", "playthroughID",
+                                  "saveType", "playTime",     "level",     "gameVersion"};
+const char* const kCategoryNames[] = {"main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"};
+const int kCategories = 8;
+
+// ---- a small JSON reader: enough to walk the metadata file and copy values verbatim ----------------------------------
+
+struct Json {
+    const std::string& s;
+    std::size_t i = 0;
+    bool bad = false;
+
+    explicit Json(const std::string& text) : s(text) {}
+
+    void Ws() {
+        while (i < s.size() && (s[i] == ' ' || s[i] == '\t' || s[i] == '\n' || s[i] == '\r')) ++i;
+    }
+    // A string at i; returns its decoded text for the simple escapes (keys and EP1 need no more).
+    std::string String() {
+        std::string out;
+        if (i >= s.size() || s[i] != '"') {
+            bad = true;
+            return out;
+        }
+        ++i;
+        while (i < s.size() && s[i] != '"') {
+            if (s[i] == '\\') {
+                if (++i >= s.size()) break;
+                char c = s[i];
+                if (c == 'u') {
+                    i += 4;  // \uXXXX: kept out of the decoded text (no key or EP1 uses it)
+                    out += '?';
+                } else {
+                    out += (c == 'n' ? '\n' : c == 't' ? '\t' : c);
+                }
+                ++i;
+            } else {
+                out += s[i++];
+            }
+        }
+        if (i >= s.size()) {
+            bad = true;
+            return out;
+        }
+        ++i;
+        return out;
+    }
+    // Skips one value; returns [start, end) of its text.
+    std::pair<std::size_t, std::size_t> Value(int depth = 0) {
+        Ws();
+        std::size_t start = i;
+        if (depth > 64 || i >= s.size()) {
+            bad = true;
+            return {start, start};
+        }
+        char c = s[i];
+        if (c == '"') {
+            String();
+        } else if (c == '{' || c == '[') {
+            char close = c == '{' ? '}' : ']';
+            ++i;
+            Ws();
+            if (i < s.size() && s[i] == close) {
+                ++i;
+                return {start, i};
+            }
+            while (!bad) {
+                Ws();
+                if (c == '{') {
+                    String();
+                    Ws();
+                    if (i >= s.size() || s[i] != ':') {
+                        bad = true;
+                        break;
+                    }
+                    ++i;
+                }
+                Value(depth + 1);
+                Ws();
+                if (i < s.size() && s[i] == ',') {
+                    ++i;
+                    continue;
+                }
+                if (i < s.size() && s[i] == close) {
+                    ++i;
+                    break;
+                }
+                bad = true;
+            }
+        } else {
+            while (i < s.size() && s[i] != ',' && s[i] != '}' && s[i] != ']' && s[i] != ' ' && s[i] != '\n' &&
+                   s[i] != '\r' && s[i] != '\t')
+                ++i;
+            if (i == start) bad = true;
+        }
+        return {start, i};
+    }
+};
+
+// Members of the object whose text is s[from, to): name -> value span. Empty on a malformed object.
+std::vector<std::pair<std::string, std::pair<std::size_t, std::size_t>>> Members(const std::string& s, std::size_t from) {
+    std::vector<std::pair<std::string, std::pair<std::size_t, std::size_t>>> out;
+    Json j(s);
+    j.i = from;
+    j.Ws();
+    if (j.i >= s.size() || s[j.i] != '{') return {};
+    ++j.i;
+    j.Ws();
+    if (j.i < s.size() && s[j.i] == '}') return out;
+    while (true) {
+        j.Ws();
+        std::string name = j.String();
+        j.Ws();
+        if (j.bad || j.i >= s.size() || s[j.i] != ':') return {};
+        ++j.i;
+        auto span = j.Value();
+        if (j.bad) return {};
+        out.push_back({name, span});
+        j.Ws();
+        if (j.i < s.size() && s[j.i] == ',') {
+            ++j.i;
+            continue;
+        }
+        if (j.i < s.size() && s[j.i] == '}') return out;
+        return {};
+    }
+}
+
+bool FullyValid(const std::string& s) {
+    Json j(s);
+    j.Value();
+    j.Ws();
+    return !j.bad && j.i == s.size();
+}
+
+struct Metadata {
+    bool present = false;
+    std::vector<std::string> warnings;
+    std::unordered_map<std::string, std::string> raw;  // key field -> JSON text of its value
+    bool ep1 = false;                                   // "EP1" in additionalContentIds
+};
+
+std::string Escape(const std::string& in) {
+    std::string out;
+    for (unsigned char c : in) {
+        if (c == '"' || c == '\\') {
+            out += '\\';
+            out += char(c);
+        } else if (c < 0x20) {
+            char buf[8];
+            std::snprintf(buf, sizeof buf, "\\u%04x", c);
+            out += buf;
+        } else {
+            out += char(c);
+        }
+    }
+    return out;
+}
+
+Metadata ReadMetadata(const fs::path& folder) {
+    Metadata m;
+    std::vector<fs::path> files;
+    std::error_code ec;
+    for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
+        std::string n = it->path().filename().u8string();
+        if (n.size() > 14 && n.compare(0, 9, "metadata.") == 0 && n.compare(n.size() - 5, 5, ".json") == 0)
+            files.push_back(it->path());
+    }
+    if (files.empty()) {
+        m.warnings.push_back("no metadata json in the save folder");
+        return m;
+    }
+    std::sort(files.begin(), files.end());
+    std::string name = files[0].filename().u8string();
+    std::ifstream f(files[0], std::ios::binary);
+    std::string text((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    if (text.size() >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB) text.erase(0, 3);
+    if (!f.good() && !f.eof()) {
+        m.warnings.push_back("metadata unreadable (" + name + "): read failed");
+        return m;
+    }
+    if (!FullyValid(text)) {
+        m.warnings.push_back("metadata unreadable (" + name + "): not JSON");
+        return m;
+    }
+    auto top = Members(text, 0);
+    std::size_t metaAt = 0;
+    bool wrapped = false;
+    for (auto& kv : top) {
+        if (kv.first == "Data") {
+            wrapped = true;
+            auto data = Members(text, kv.second.first);
+            bool found = false;
+            for (auto& d : data)
+                if (d.first == "metadata") {
+                    metaAt = d.second.first;
+                    found = true;
+                }
+            if (!found) {
+                m.warnings.push_back("metadata unreadable (" + name + "): no metadata in Data");
+                return m;
+            }
+        }
+    }
+    Json probe(text);
+    probe.i = metaAt;
+    probe.Ws();
+    if (probe.i >= text.size() || text[probe.i] != '{') {
+        m.warnings.push_back("metadata unreadable (" + name + "): metadata is not an object");
+        return m;
+    }
+    (void)wrapped;
+    m.present = true;
+    for (auto& kv : Members(text, metaAt)) {
+        std::string value = text.substr(kv.second.first, kv.second.second - kv.second.first);
+        m.raw[kv.first] = value;
+        if (kv.first == "additionalContentIds" && !value.empty() && value[0] == '[') {
+            Json arr(text);
+            arr.i = kv.second.first + 1;
+            while (!arr.bad && arr.i < kv.second.second) {
+                arr.Ws();
+                if (arr.i < text.size() && text[arr.i] == '"') {
+                    if (arr.String() == "EP1") m.ep1 = true;
+                } else {
+                    arr.Value();
+                }
+                arr.Ws();
+                if (arr.i < text.size() && (text[arr.i] == ',' || text[arr.i] == ']')) ++arr.i;
+            }
+        }
+    }
+    return m;
+}
+
+struct Bucket {
+    int done = 0, total = 0, failed = 0;
+    void Add(std::uint32_t state) {
+        ++total;
+        if (state == 3 || state == 4) ++done;  // D3: Succeeded and Failed are done
+        if (state == 4) ++failed;
+    }
+};
+
+std::string BucketJson(const Bucket& b) {
+    std::string pct = "null";
+    if (b.total > 0) {
+        long long p10 = (2000LL * b.done + b.total) / (2LL * b.total);  // count.lua: floor(done/total*1000 + 0.5)
+        pct = std::to_string(p10 / 10) + "." + std::to_string(p10 % 10);
+    }
+    return "{\"done\": " + std::to_string(b.done) + ", \"total\": " + std::to_string(b.total) +
+           ", \"failed\": " + std::to_string(b.failed) + ", \"pct\": " + pct + "}";
+}
+
+}  // namespace
+
+std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
+    fs::path folder = fs::u8path(folderUtf8);
+    Metadata meta = ReadMetadata(folder);
+
+    std::string key = "{";
+    for (std::size_t k = 0; k < sizeof kKeyFields / sizeof *kKeyFields; ++k) {
+        auto it = meta.raw.find(kKeyFields[k]);
+        key += std::string(k ? ", " : "") + "\"" + kKeyFields[k] + "\": " + (it == meta.raw.end() ? "null" : it->second);
+    }
+    key += "}";
+    std::string warnings = "[";
+    for (std::size_t k = 0; k < meta.warnings.size(); ++k) warnings += (k ? ", \"" : "\"") + Escape(meta.warnings[k]) + "\"";
+    warnings += "]";
+    std::string base = "\"scanner_version\": \"" + std::string(kScannerVersion) + "\", \"catalogue_hash\": \"" +
+                       kCatalogueHash + "\", \"folder\": \"" + Escape(folder.filename().u8string()) + "\", \"key\": " + key +
+                       ", \"warnings\": " + warnings;
+
+    Result journal = ReadJournalFile((folder / "sav.dat").u8string());
+    if (!journal.ok) return "{\"ok\": false, " + base + ", \"error\": \"" + Escape(journal.error) + "\"}";
+
+    std::unordered_map<std::uint32_t, std::uint32_t> states;
+    states.reserve(journal.entries.size() * 2);
+    for (const auto& e : journal.entries) states[e.hash] = e.state;
+
+    bool dlc = meta.ep1;
+    int inCatalogue = 0, rows = 0;
+    for (const auto& r : kQuestClasses) {
+        ++rows;
+        bool inSave = states.count(r.hash) != 0;
+        if (inSave) ++inCatalogue;
+        if (inSave && r.ep1Any) dlc = true;
+    }
+
+    Bucket cats[kCategories], overall;
+    for (const auto& r : kQuestClasses) {
+        auto it = states.find(r.hash);
+        bool inSave = it != states.end();
+        if (!r.vanilla && !inSave) continue;  // a mod's row counts only when this save holds it
+        std::uint32_t state = inSave ? it->second : 1;  // absent = Inactive
+        int cls = sw.countVehicleOffers ? r.clsOn : r.clsOff;
+        if (cls == kClass_excluded) continue;
+        if (!dlc && (cls == kClass_ep1 || (cls == kClass_mods && r.ep1Flag))) continue;
+        cats[cls].Add(state);
+        if (cls != kClass_mods || sw.countModQuests) overall.Add(state);
+    }
+
+    std::string out = "{\"ok\": true, " + base + ", \"dlc_ep1\": " + (dlc ? "true" : "false") +
+                      ", \"overall\": " + BucketJson(overall) + ", \"categories\": {";
+    for (int c = 0; c < kCategories; ++c)
+        out += std::string(c ? ", " : "") + "\"" + kCategoryNames[c] + "\": " + BucketJson(cats[c]);
+    out += "}, \"unclassified\": [], \"journal_entries\": " + std::to_string(journal.entries.size()) +
+           ", \"catalogue_quests\": " + std::to_string(rows) +
+           ", \"missing_from_save\": " + std::to_string(rows - inCatalogue) + "}";
+    return out;
+}
+
+}  // namespace ctsave

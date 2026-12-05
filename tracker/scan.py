@@ -108,6 +108,12 @@ def scan_one(folder, rows, catalogue_hash):
         return {"ok": False, **base, "warnings": warnings, "error": f"{type(e).__name__}: {e}"}
 
 
+def _catalogue_hash(catalogue_path):
+    """The sidecar's catalogue_hash: sha256 of the catalogue file's bytes (the plugin embeds the same, D9 (b))."""
+    with open(catalogue_path, "rb") as f:
+        return hashlib.sha256(f.read()).hexdigest()
+
+
 def _is_save_folder(p):
     return p.is_dir() and ((p / "sav.dat").exists() or any(p.glob("metadata.*.json")))
 
@@ -125,8 +131,7 @@ def scan_saves(saves_dir, catalogue_path, out_dir):
     if not saves_dir.is_dir():
         raise ScanError(f"saves folder {saves_dir} not found")
     try:
-        with open(catalogue_path, "rb") as f:
-            catalogue_hash = hashlib.sha256(f.read()).hexdigest()
+        catalogue_hash = _catalogue_hash(catalogue_path)
         rows = read_catalogue(catalogue_path)
     except (OSError, ValueError, KeyError) as e:
         raise ScanError(f"cannot read catalogue {catalogue_path}: {e}") from e

@@ -28,7 +28,7 @@ pytestmark = pytest.mark.skipif(GXX is None, reason="no g++ on PATH: the C++ sav
 @pytest.fixture(scope="module")
 def cli(tmp_path_factory):
     out = tmp_path_factory.mktemp("savereader") / ("savereader_cli" + (".exe" if os.name == "nt" else ""))
-    sources = [str(SRC / "savereader.cpp"), str(SRC / "savereader_cli.cpp")]
+    sources = [str(SRC / "savereader.cpp"), str(SRC / "scan.cpp"), str(SRC / "savereader_cli.cpp")]
     r = subprocess.run([GXX, "-std=c++17", "-O2", "-Wall", "-Wextra", "-Werror", "-static", "-o", str(out), *sources],
                        capture_output=True, text=True)
     assert r.returncode == 0, r.stderr
@@ -127,3 +127,110 @@ def test_random_damage_never_crashes(cli, tmp_path):
         code, out = run(cli, bytes(raw), tmp_path)
         assert code in (0, 1), (trial, code)
         assert out.startswith("ERROR\t") if code else True
+
+
+# --- the sidecar mode: the C++ scanner against tracker/scan.py (D9 (b)) -------------------------------------------------
+
+import json  # noqa: E402
+
+from tracker.catalogue import read_catalogue  # noqa: E402
+from tracker.scan import _catalogue_hash, count_records, scan_one, vanilla_paths  # noqa: E402
+
+CATALOGUE = ROOT / "data" / "quest_catalogue.tsv"
+ROWS = read_catalogue(CATALOGUE)
+STATE_NAMES = {1: "Inactive", 2: "Active", 3: "Succeeded", 4: "Failed"}
+COMPARED = ["ok", "dlc_ep1", "overall", "categories", "unclassified", "journal_entries", "catalogue_quests",
+            "missing_from_save", "key", "catalogue_hash", "folder"]
+
+
+def sidecar(cli, folder, *flags):
+    r = subprocess.run([str(cli), "--sidecar", str(folder), *flags], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+    return json.loads(r.stdout)
+
+
+def make_folder(tmp_path, name, states, meta=None, raw_meta=None):
+    folder = tmp_path / name
+    folder.mkdir()
+    (folder / "sav.dat").write_bytes(make_save([("Head", b"h" * 33), ("JournalManager", journal_payload(states))],
+                                              chunk=4096))
+    if raw_meta is not None:
+        (folder / "metadata.9.json").write_text(raw_meta, encoding="utf-8")
+    elif meta is not None:
+        (folder / "metadata.9.json").write_text(json.dumps({"Data": {"metadata": meta}}), encoding="utf-8")
+    return folder
+
+
+def random_states(seed, with_ep1=True, with_mods=True, unknown=20):
+    rnd = random.Random(seed)
+    vanilla = vanilla_paths()
+    pick = [r for r in ROWS if (with_ep1 or not (r.ep1 or r.path.startswith("ep1/")))
+            and (with_mods or r.path in vanilla)]
+    chosen = rnd.sample(pick, min(len(pick), 300))
+    states = [(r.hash, rnd.choice([1, 2, 3, 3, 3, 4])) for r in chosen]
+    states += [(rnd.getrandbits(32) | 1, rnd.choice([1, 3])) for _ in range(unknown)]  # not in the catalogue
+    return list({h: s for h, s in states}.items())
+
+
+META = {"name": "ManualSave-7", "internalName": "Manual Save 7", "timestamp": 1764950400, "timestampString": "x",
+        "playthroughID": "abc-123", "saveType": 0, "playTime": 190054.1, "level": 41, "gameVersion": "2.5",
+        "additionalContentIds": ["EP1"]}
+
+
+@pytest.mark.parametrize("case", ["ep1_meta", "ep1_by_entry", "no_dlc", "no_mods", "no_metadata"])
+def test_sidecar_equals_the_python_scanner(cli, tmp_path, case):
+    meta = dict(META)
+    states = random_states(len(case))
+    if case == "ep1_by_entry":
+        meta["additionalContentIds"] = []
+    elif case == "no_dlc":
+        meta["additionalContentIds"] = []
+        states = random_states(3, with_ep1=False)
+    elif case == "no_mods":
+        states = random_states(4, with_mods=False)
+    folder = make_folder(tmp_path, "ManualSave-7", states, meta=None if case == "no_metadata" else meta)
+    want = scan_one(folder, ROWS, _catalogue_hash(CATALOGUE))
+    got = sidecar(cli, folder)
+    assert {k: got[k] for k in COMPARED} == {k: want[k] for k in COMPARED}
+    assert len(got["warnings"]) == len(want["warnings"])
+
+
+@pytest.mark.parametrize("vehicles,mods", [(True, False), (False, True), (True, True)])
+def test_sidecar_switches_equal_count_lua(cli, tmp_path, vehicles, mods):
+    states = random_states(11)
+    folder = make_folder(tmp_path, "AutoSave-3", states, meta=META)
+    s = {h: STATE_NAMES[v] for h, v in states}
+    vanilla = vanilla_paths()
+    records = [{"hash": r.hash, "path": r.path, "type": r.type, "state": s.get(r.hash, "Inactive"), "ep1": r.ep1}
+               for r in ROWS if r.path in vanilla or r.hash in s]
+    want = count_records(records, True, count_vehicle_offers=vehicles, count_mod_quests=mods)
+    flags = (["--vehicles"] if vehicles else []) + (["--mods"] if mods else [])
+    got = sidecar(cli, folder, *flags)
+    assert got["overall"] == want["overall"] and got["categories"] == want["categories"]
+
+
+def test_sidecar_metadata_shapes(cli, tmp_path):
+    # metadata without the Data wrapper, keys absent (null), nested values and escapes in strings that must not confuse it
+    raw = json.dumps({"internalName": "Quick \"Save\" {1}", "level": 3, "extra": {"a": [1, {"b": "]"}]},
+                      "additionalContentIds": ["X", "EP1"]})
+    folder = make_folder(tmp_path, "QuickSave-1", random_states(5), raw_meta=raw)
+    want = scan_one(folder, ROWS, _catalogue_hash(CATALOGUE))
+    got = sidecar(cli, folder)
+    assert {k: got[k] for k in COMPARED} == {k: want[k] for k in COMPARED}
+
+
+def test_sidecar_broken_metadata_is_a_warning_and_a_bad_save_an_error_sidecar(cli, tmp_path):
+    folder = make_folder(tmp_path, "AutoSave-9", random_states(6), raw_meta="{not json")
+    got, want = sidecar(cli, folder), scan_one(folder, ROWS, _catalogue_hash(CATALOGUE))
+    assert got["ok"] and len(got["warnings"]) == 1 == len(want["warnings"]) and got["overall"] == want["overall"]
+    (folder / "sav.dat").write_bytes(b"garbage")
+    got, want = sidecar(cli, folder), scan_one(folder, ROWS, _catalogue_hash(CATALOGUE))
+    assert got["ok"] is False and want["ok"] is False and got["error"] and got["key"] == want["key"]
+
+
+@pytest.mark.skipif(not PUBLIC_SAVE.exists(), reason="the public Nexus save is not downloaded here (out/ is gitignored)")
+def test_sidecar_equals_the_python_scanner_on_a_real_save(cli):
+    folder = PUBLIC_SAVE.parent
+    want = scan_one(folder, ROWS, _catalogue_hash(CATALOGUE))
+    got = sidecar(cli, folder)
+    assert {k: got[k] for k in COMPARED} == {k: want[k] for k in COMPARED}

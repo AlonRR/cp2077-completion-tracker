@@ -55,6 +55,9 @@ local function classify(path, ep1, opts)
     return "other", false, true -- unknown path
 end
 
+-- exported for the build-time class table of the D9 (b) plugin (tracker/quest_classes.py); not used in game
+M.classify = classify
+
 local function pct(done, total)
     if total == 0 then return nil end
     return math.floor(done / total * 1000 + 0.5) / 10
