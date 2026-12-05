@@ -4,3 +4,4 @@
 *.py text eol=lf
 *.ps1 text eol=crlf
 *.lua text eol=lf
+data/*.tsv text eol=lf
