@@ -56,6 +56,9 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 - RedFileSystem: module `RedFileSystem`, `FileSystem.GetStorage(name) -> ref<FileSystemStorage>`, `GetFiles()`,
   `GetFile(path)`, `File.GetFilename()`, `ReadAsJson() -> ref<JsonVariant>`, `WriteText(text, opt mode) -> Bool`.
   RedData: module `RedData.Json`; `GetKey*`/`HasKey` are `JsonObject` methods.
+- The port's install has RedFileSystem 0.16.0, RedData 0.11.0 and Codeware 1.21.5 (its `red4ext.log`; copies in
+  `out/dep-reds/`); every name above is the same there. Codeware's own `ButtonHintsManager extends ScriptableService`
+  is looked up with `GameInstance.GetScriptableServiceContainer().GetService(n"Module.Class")`, as `SidecarStore` is.
 
 ## Guessed (not in `docs/research/display-and-saves.md`, or only as a name)
 
