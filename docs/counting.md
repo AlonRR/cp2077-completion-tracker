@@ -75,6 +75,20 @@ itself is not counted. Default is "quest" for every category.
 - **NCPD unit.** Settled by probe v2: the 46 hustles are quests under `<district>/<sub>/`, so unit "quest" is the default.
   Objective mode stays available per category.
 - **Mod-added quests** are excluded by name until a vanilla list replaces the name rules (see below).
+- **Vehicle offers (Other, D13 and D14 open, 5 Dec 2026).** Other holds 39 quests: 35 `VehicleQuest` under
+  `quests/vehicle_metaquest/` and 4 `MinorQuest` (`mws_se5_07`, `mws_wat_08_trauma_drama`, `ue_metro_start`, and one vehicle
+  offer typed MinorQuest). The game's quest log lists `VehicleQuest` (`questLogGameController.GetListedCategories`, 2.5
+  sources), so D1 (a) counts them. But every one of their 512 journal nodes is Inactive on both probe saves, the level-41
+  one included, so it is not known that any of them can complete. The journal line also hides Other while its 39 sit in the
+  total, so the shown parts add to 348 and the percentage is of 387.
+
+## Checked against the journal
+
+- **AutoSave-1 (late save), load test 3, 5 Dec 2026.** The journal's tabs read 20 active and 83 completed; the probe dump of
+  the same save has 20 Active and 83 Succeeded. The mod shows 82 done: the 83 less Lizzie's Braindances
+  (`quests/arman3_quest/`, a mod's quest, D1). So the done count matches on this save. The journal shows no total, so
+  the 387 cannot be checked against it; the per-category figures are not yet checked by hand, and the second save
+  (ManualSave-46) is not yet run with the mod.
 
 ## Mod-added quests
 
