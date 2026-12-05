@@ -199,3 +199,32 @@ def test_requests_handler_comes_from_the_save_event():
     assert re.search(r"@wrapMethod\(gameuiInGameMenuGameController\)\s+protected cb func OnSavingComplete\(success: Bool, "
                      r"locks: array<gameSaveLock>\) -> Bool", text)
     assert "SetRequestsHandler(this.GetSystemRequestsHandler())" in text
+
+
+def wrap_bodies(text):
+    """[(header, body)] for each @wrapMethod in text; body is the brace-matched function body."""
+    out = []
+    for m in re.finditer(r"@wrapMethod\([^)]*\)[^{]*\{", text):
+        depth, i = 1, m.end()
+        while depth and i < len(text):
+            depth += {"{": 1, "}": -1}.get(text[i], 0)
+            i += 1
+        out.append((m.group(0), text[m.end():i - 1]))
+    return out
+
+
+def unforwarded(text):
+    return [h for h, b in wrap_bodies(strip_comments(text)) if "wrappedMethod(" not in b]
+
+
+def test_unforwarded_detector_bites():
+    bad = "@wrapMethod(X)\nprotected cb func A() -> Bool {\n  if true { return true; }\n  return false;\n}\n"
+    good = "@wrapMethod(X)\nprotected cb func A() -> Bool {\n  if true { Log(\"a\"); }\n  return wrappedMethod();\n}\n"
+    assert len(unforwarded(bad)) == 1 and unforwarded(good) == []
+
+
+def test_every_wrapper_forwards():
+    # redscript 0.5.32 (the game's compiler) has no unforwarded_wrap_method lint, so this test is the check.
+    text = all_reds()
+    assert len(wrap_bodies(text)) >= 6
+    assert unforwarded(text) == []
