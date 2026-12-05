@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "port load tests queued for 4-5 Dec: probe v3 + vanilla profile (bus 20261204T184330466-000173523, 20261204T193309626-000176502), then the mod first compile (bus 20261204T201830915-000179224); then ship the vanilla catalogue, fix compile errors, hand check against the journal on two saves"
+    next:     "probe v3 failed in game (no coroutine in CET), fixed in 11e0aed; rerun asked of the port (bus 20261205T072827907-000219448), then the mod first load test on 26345e9 (bus 20261205T073234927-000219697); no vanilla-profile run possible, so a vanilla list from the v3 tree minus mod quests (docs/counting.md); then fix compile errors, hand check on two saves"
     trackers: [docs/brief.md]
     review:   2026-12-04
