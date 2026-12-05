@@ -25,6 +25,7 @@ public class SidecarStore extends ScriptableService {
   private let m_loaded: Bool;
   private let m_showOnLoadScreen: Bool = true;
   private let m_panel: wref<inkText>;
+  private let m_requests: wref<inkISystemRequestsHandler>;
 
   private cb func OnLoad() {
     this.m_storage = FileSystem.GetStorage("CompletionTracker");
@@ -41,6 +42,12 @@ public class SidecarStore extends ScriptableService {
 
   public func ShowOnLoadScreen() -> Bool {
     return this.m_showOnLoadScreen;
+  }
+
+  // only a menu controller can reach the requests handler (inkIGameController.GetSystemRequestsHandler); the in-game menu
+  // hands it over when a save completes, before Lua's observer of the same event asks for the sidecar
+  public func SetRequestsHandler(requests: wref<inkISystemRequestsHandler>) {
+    this.m_requests = requests;
   }
 
   public func SetPanel(panel: wref<inkText>) {
@@ -179,23 +186,26 @@ public class SidecarStore extends ScriptableService {
   // The key is the newest save's play time (the one field the engine hands over without loading it); the load screen
   // matches it in Lookup's third pass. The file name is the play time in seconds, so a re-save overwrites its own file.
   public func WriteForLatestSave(figures: ref<CTFigures>) {
-    if !IsDefined(this.m_storage) {
+    if !IsDefined(this.m_storage) || !IsDefined(this.m_requests) {
       return;
     }
-    let meta = GameInstance.GetSystemRequestsHandler().GetLatestSaveMetadata();
+    let meta = this.m_requests.GetLatestSaveMetadata();
+    if !IsDefined(meta) {
+      return;
+    }
     let played = Cast<Int64>(meta.playTime);
     if played <= 0l {
       return;
     }
     let file = this.m_storage.GetFile("save-" + IntToString(Cast<Int32>(played)) + ".json");
     if IsDefined(file) {
-      file.WriteText(SidecarStore.ToJson(figures, played, meta.gameVersion));
+      file.WriteText(SidecarStore.ToJson(figures, played));
       this.m_loaded = false;
     }
   }
 
   // The scanner's shape (tracker/scan.py): pct is a number with one decimal, null when total is 0.
-  private static func ToJson(f: ref<CTFigures>, playTime: Int64, gameVersion: String) -> String {
+  private static func ToJson(f: ref<CTFigures>, playTime: Int64) -> String {
     let names = CompletionFormat.CategoryNames();
     let cats = "";
     let i = 0;
@@ -205,7 +215,7 @@ public class SidecarStore extends ScriptableService {
     }
     let text = "{\"ok\":true,\"scanner_version\":\"mod\",\"catalogue_hash\":null,\"folder\":null,";
     text += "\"key\":{\"name\":null,\"internalName\":null,\"timestamp\":null,\"timestampString\":null,\"playthroughID\":null,\"saveType\":null,";
-    text += "\"playTime\":" + IntToString(Cast<Int32>(playTime)) + ",\"level\":null,\"gameVersion\":\"" + gameVersion + "\"},";
+    text += "\"playTime\":" + IntToString(Cast<Int32>(playTime)) + ",\"level\":null,\"gameVersion\":null},";  // LatestSaveMetadataInfo has no version
     text += "\"dlc_ep1\":" + (f.dlcEp1 ? "true" : "false") + ",\"warnings\":[],";
     text += "\"overall\":" + SidecarStore.BucketJson(f.overall) + ",\"categories\":{" + cats + "}}";
     return text;
@@ -218,4 +228,15 @@ public class SidecarStore extends ScriptableService {
     }
     return "{\"done\":" + IntToString(b.done) + ",\"total\":" + IntToString(b.total) + ",\"failed\":" + IntToString(b.failed) + ",\"pct\":" + pct + "}";
   }
+}
+
+// A save completed in game: hand the requests handler to the store first (CompletionSystem.WriteSaveSidecar needs it).
+// Signature as in the 2.5 scripts (inGameMenuGameController.script).
+@wrapMethod(gameuiInGameMenuGameController)
+protected cb func OnSavingComplete(success: Bool, locks: array<gameSaveLock>) -> Bool {
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.SetRequestsHandler(this.GetSystemRequestsHandler());
+  }
+  return wrappedMethod(success, locks);
 }

@@ -189,3 +189,13 @@ def test_no_int64_against_plain_int_literals_or_missing_functions():
     assert "Int64ToString" not in text
     for name in re.findall(r"let (\w+): Int64;", text) + ["played"]:
         assert not re.search(rf"\b{name}\s*(?:[<>]=?|==)\s*-?\d+\b(?!l)", text), name
+
+
+def test_requests_handler_comes_from_the_save_event():
+    # 2.5: GetSystemRequestsHandler is an inkIGameController method, not a GameInstance getter; LatestSaveMetadataInfo
+    # has no gameVersion (systemRequestsHandler.script)
+    text = strip_comments(all_reds())
+    assert "GameInstance.GetSystemRequestsHandler" not in text and "meta.gameVersion" not in text
+    assert re.search(r"@wrapMethod\(gameuiInGameMenuGameController\)\s+protected cb func OnSavingComplete\(success: Bool, "
+                     r"locks: array<gameSaveLock>\) -> Bool", text)
+    assert "SetRequestsHandler(this.GetSystemRequestsHandler())" in text

@@ -40,6 +40,23 @@ Matching a row to a sidecar (three passes): `internalName` with `saveType`; then
 The show-on-load-screen setting reaches the store through `SetSettings`; in a main menu before any game was loaded it is
 the default (true), since only the CET settings file holds the user's choice.
 
+## Checked against sources (5 Dec 2026)
+
+The game's 2.5 scripts as published in the `CDPR-Modding-Documentation/Cyberpunk-Scripts` GitHub repository (commit
+"v2.5", 31 Oct 2026), and RedFileSystem 0.16.1 / RedData 0.11.1 from their GitHub repositories (`rayshader`); copies for
+reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled by them:
+- `questLogGameController.OnJournalReady(entryHash: Uint32, className: CName, notifyOption: JournalNotifyOption,
+  changeType: JournalChangeType)`, an event; `OnInitialize()` exists; `GetPlayerControlledObject()` returns `GameObject`.
+- `LoadListItem extends AnimatedListItemController`; `SetMetadata(metadata, isVisible, optional isEp1Enabled)`,
+  `OnHoverOver(e: inkPointerEvent)`, private `m_metadata: SaveMetadataInfo`; no `OnSelected`. Selection by keyboard or pad
+  is taken from `AnimatedListItemController.OnButtonStateChanged(controller, oldState, newState)` turning `Hover`.
+- `SaveMetadataInfo.timestamp: Uint64`, `playTime: Double`. `LatestSaveMetadataInfo` has `playTime` but no `gameVersion`.
+- `GetSystemRequestsHandler()` is a menu-controller method (`inkIGameController`), so the store gets it from
+  `gameuiInGameMenuGameController.OnSavingComplete(success: Bool, locks: array<gameSaveLock>)`.
+- RedFileSystem: module `RedFileSystem`, `FileSystem.GetStorage(name) -> ref<FileSystemStorage>`, `GetFiles()`,
+  `GetFile(path)`, `File.GetFilename()`, `ReadAsJson() -> ref<JsonVariant>`, `WriteText(text, opt mode) -> Bool`.
+  RedData: module `RedData.Json`; `GetKey*`/`HasKey` are `JsonObject` methods.
+
 ## Guessed (not in `docs/research/display-and-saves.md`, or only as a name)
 
 1. `questLogGameController.OnJournalReady(entry: wref<JournalEntry>)`: the parameter list is a guess; the name is real.
@@ -74,6 +91,7 @@ the default (true), since only the CET settings file holds the user's choice.
 | Load test | Commit | Result |
 |---|---|---|
 | 1 (port, 5 Dec 2026, AutoSave-1) | 229e8b6 | one error, `INVALID_CONSTANT` at `Format.reds:10`: a field initialiser must be a literal and `-1` is an expression. The game then crashed while loading the save (a failed compile drops every redscript mod's scripts). Fixed by `CTBucket.Empty()`; a static test now holds every field initialiser to a literal |
+| 2 (port, 5 Dec 2026, AutoSave-1) | bf9032e | 13 errors, crash on load as before: no `import RedFileSystem.*` / `import RedData.Json.*` (every type unresolved); RedData's key getters are on `JsonObject`, not `JsonVariant`; `OnJournalReady` has four parameters on 2.5; `LoadListItem` has no `OnSelected`; `Int64` compared with plain `0` and no `Int64ToString`. Fixed in 60e64f0 and the next commit from the 2.5 script sources; each has a static test |
 
 ## What a load test must confirm (port session, one change per test)
 
