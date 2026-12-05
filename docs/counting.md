@@ -101,8 +101,12 @@ itself is not counted. Default is "quest" for every category.
 - **AutoSave-1 (late save), load test 3, 5 Dec 2026.** The journal's tabs read 20 active and 83 completed; the probe dump of
   the same save has 20 Active and 83 Succeeded. The mod shows 82 done: the 83 less Lizzie's Braindances
   (`quests/arman3_quest/`, a mod's quest, D1). So the done count matches on this save. The journal shows no total, so
-  the 387 cannot be checked against it; the per-category figures are not yet checked by hand, and the second save
-  (ManualSave-46) is not yet run with the mod.
+  the 387 cannot be checked against it; the per-category figures are not yet checked by hand.
+- **ManualSave-46 (early save), load test 4a, 5 Dec 2026, 7de5fdf.** The journal's tabs read 6 active and 10 completed;
+  the header reads "Completion 2.6% · Main 6/46 · Side 2/113 · Gigs 1/73 · NCPD 1/46 · Cyberpsychos 0/17 · Phantom
+  Liberty 0/53", 10 done, as the probe dump predicted. So the done count matches on both saves. 0 redscript errors, no
+  crash. An autosave during the run made the mod write its sidecar (`save-22654.json`, 10/387): the in-game writer
+  fills only `playTime` in its key, so a load-screen row matches it on play time alone (`docs/scanner.md`).
 
 ## Mod-added quests
 
