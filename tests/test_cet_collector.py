@@ -240,3 +240,29 @@ def test_no_coroutine_in_the_mod_lua():
     # CET on 2.5 has no coroutine library (cet_sim.CET_LIBS)
     for f in sorted(MOD_DIR.glob("*.lua")):
         assert "coroutine." not in f.read_text(encoding="utf-8"), f.name
+
+
+def test_loading_an_earlier_save_in_game_collects_again(sim):
+    # Load test 9 (5 Dec 2026): AutoSave-1 (62 h) was loaded, then ManualSave-46 (7 h) from the pause menu's Load Game.
+    # The game never went back to pre-game, the game clock went backwards, and the journal showed no header at all.
+    sim.ready()
+    sim.S_["gameT"] = 220000  # a late save's clock
+    sim.run(10)
+    assert sim.done() == 1
+    sim.S_["hasPlayer"] = False  # the loading screen
+    sim.run(2)
+    sim.S_["gameT"] = 1000  # far behind the first save's clock
+    sim.S_["hasPlayer"] = True
+    sim.run(10)
+    assert sim.done() == 2
+
+
+def test_the_game_clock_going_back_alone_still_collects_again(sim):
+    # the same load, if the player object were never seen missing in between
+    sim.ready()
+    sim.S_["gameT"] = 220000
+    sim.run(10)
+    assert sim.done() == 1
+    sim.S_["gameT"] = 1000
+    sim.run(10)
+    assert sim.done() == 2

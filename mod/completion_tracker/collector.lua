@@ -74,9 +74,12 @@ function M.new(opts)
         local okPre, pre = pcall(function() return Game.GetSystemRequestsHandler():IsPreGame() end)
         if not okPre or pre ~= false then self.t0 = nil return false end
         local okP, player = pcall(function() return Game.GetPlayer() end)
-        if not okP or player == nil then return false end
+        -- a load from the pause menu never passes through pre-game: a missing player (the loading screen) or a game
+        -- clock that went backwards (an earlier save) also starts a new session (load test 9, 5 Dec 2026)
+        if not okP or player == nil then self.t0 = nil return false end
         local okT, now = pcall(function() return Game.GetTimeSystem():GetGameTimeStamp() end)
         if not okT or type(now) ~= "number" then return false end
+        if self.t0 ~= nil and now < self.t0 then self.t0 = now return false end
         if self.t0 == nil then self.t0 = now end
         return now - self.t0 >= M.PLAY_GAME_SECONDS
     end
