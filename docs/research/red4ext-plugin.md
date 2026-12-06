@@ -280,5 +280,6 @@ https://github.com/Jake-Shadle/xwin; lz4 https://github.com/lz4/lz4. Repo files:
   when the save or the game has it (`Switches::gameHasPhantomLiberty`; `savereader_cli --game-pl` in the tests).
 - **The Mods line** the panel shows and the journal header leaves out is by design (`Format.reds`, D15): the journal
   shows Mods only when they are in the total; the details panel always does.
-- **Confirmed in game:** load tests 11 (item 8, no DLL) and 12 (item 7, 3d57c23) in `docs/redscript.md`. Not yet: the
-  Phantom Liberty fix in game, and a graceful close (test 12 ended the game with a hard kill, so Unload did not run).
+- **Confirmed in game:** load tests 11 (item 8, no DLL), 12 (item 7, 3d57c23) and 13 (item 7 rerun, 96f5055: the
+  Phantom Liberty total equal to the journal on 2.31 saves, and a graceful close with Unload logged, no warning) in
+  `docs/redscript.md`. D9 (b) is done.
