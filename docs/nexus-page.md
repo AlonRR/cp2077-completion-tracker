@@ -68,6 +68,12 @@ vehicle offers in the total, Count mod quests in the total.
 
 ## Before publishing
 
+- **Draft made 6 Dec 2026 (T25):** Nexus mod 40732, unpublished. General (this page's text, version 1.0.0, AI tags
+  "AI-Generated" for mod content and media with a note), Files (the zip, Main, 1.0.0), Requirements (mod-level, the
+  "legacy" mode, so no file versions are pinned; Native Settings UI noted as optional) and Permissions (third-party
+  content yes, RED4ext.SDK credited; custom licence text stating MIT) are saved. Left for the uploader: the Media step
+  (at least one image) and the Publish button.
+
 - The user's account and the upload are the user's own steps; the zip is `out/completion_tracker_cet.zip` built with
   `uv run python scripts/build_mod.py --plugin` from a tagged commit.
 - Check the requirements' current versions against the game patch of the day: RedFileSystem and RedData list RED4ext
