@@ -78,4 +78,9 @@ With Native Settings UI: Settings > Mods > Completion Tracker.
 - **Design and research:** `docs/design.md` (the decisions), `docs/counting.md` (the rules), `docs/scanner.md` and
   `docs/save-journal.md` (reading a save), `docs/research/` (how the game was measured).
 
+## Licence
+
+MIT (`LICENSE`). The RED4ext plugin is compiled against RED4ext.SDK (MIT); its notice ships beside the DLL in the release
+zip.
+
 _Parts of this repository were drafted with the help of an LLM agent; reviewed and verified locally._

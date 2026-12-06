@@ -12,8 +12,9 @@ published by this repo.
 - **Game version:** 2.5
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
-- **Permissions:** follow the repo's licence once chosen; the RED4ext plugin's file carries the RED4ext.SDK MIT notice.
-- **Source:** a link to the public repository, if one is published.
+- **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the
+  notice. The RED4ext plugin's folder carries the RED4ext.SDK MIT notice.
+- **Source:** the public GitHub repository (D24 (a), 6 Dec 2026), `AlonRR/cp2077-completion-tracker`.
 - **Images:** screenshots of the journal line and of the Load Game panel, taken on a save of the uploader's own (not the port
   session's test saves).
 - **LLM disclosure:** Nexus asks about AI-generated content on upload; the honest answer is that the code and text were
