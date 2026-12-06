@@ -71,9 +71,13 @@ vehicle offers in the total, Count mod quests in the total.
 - **Draft made 6 Dec 2026 (T25):** Nexus mod 40732, unpublished. General (this page's text, version 1.0.0, AI tags
   "AI-Generated" for mod content and media with a note), Files (the zip, Main, 1.0.0), Requirements (mod-level, the
   "legacy" mode, so no file versions are pinned; Native Settings UI noted as optional) and Permissions (third-party
-  content yes, RED4ext.SDK credited; custom licence text stating MIT) are saved. Media: two gallery images from the
-  load tests (the Load Game screen with the breakdown panel, run 7, and the journal line, run 8; 1280x720, no header).
-  The run 8 settings screenshot was left out: it lists the tester's other installed mods. Left: the Publish button.
+  content yes, RED4ext.SDK credited; custom licence text stating MIT) are saved. Media: empty again. Two load-test
+  captures were added and then removed the same day: they were 1280x720, and the Load Game list's save thumbnails
+  show adult content. The settings-page capture is unusable too (it lists other installed mods).
+- **Screenshots wanted** (asked of the port session on the bus, 6 Dec 2026): 1920x1080 PNG, on saves whose visible
+  thumbnails are clean; the Load Game panel and the journal line, each twice: with other quest-adding mods enabled (the
+  Mods line shows) and with only this mod and its requirements; optionally a clean wide shot to crop to the 1300x372
+  header. No mod-menu shots. They land in the untracked `out/nexus-shots/`.
 
 - The user's account and the upload are the user's own steps; the zip is `out/completion_tracker_cet.zip` built with
   `uv run python scripts/build_mod.py --plugin` from a tagged commit.
