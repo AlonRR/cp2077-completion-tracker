@@ -53,14 +53,40 @@ def test_redscript_files_are_packed_at_game_root_layout(tmp_path):
 PLUGIN_PATH = "red4ext/plugins/CompletionTracker/CompletionTracker.dll"
 
 
+SDK_LICENCE_PATH = "red4ext/plugins/CompletionTracker/THIRD_PARTY_LICENSE-RED4ext.SDK.md"
+
+
+def stand_ins(tmp_path):
+    dll = tmp_path / "CompletionTracker.dll"
+    dll.write_bytes(b"MZ-stand-in")
+    lic = tmp_path / "LICENSE.md"
+    lic.write_text("MIT License stand-in\n", encoding="utf-8")
+    return dll, lic
+
+
 def test_the_plugin_is_packed_only_when_given(tmp_path):
     with zipfile.ZipFile(bm.build(tmp_path / "a")) as z:
         assert not [n for n in z.namelist() if n.startswith("red4ext/")]
-    dll = tmp_path / "CompletionTracker.dll"
-    dll.write_bytes(b"MZ-stand-in")
-    with zipfile.ZipFile(bm.build(tmp_path / "b", plugin=dll)) as z:
+    dll, lic = stand_ins(tmp_path)
+    with zipfile.ZipFile(bm.build(tmp_path / "b", plugin=dll, sdk_licence=lic)) as z:
         assert z.read(PLUGIN_PATH) == b"MZ-stand-in"
-        assert [n for n in z.namelist() if n.startswith("red4ext/")] == [PLUGIN_PATH]
+        assert sorted(n for n in z.namelist() if n.startswith("red4ext/")) == sorted([PLUGIN_PATH, SDK_LICENCE_PATH])
+
+
+def test_the_plugin_ships_with_the_sdk_licence_it_was_compiled_against(tmp_path):
+    # The DLL holds RED4ext.SDK header code (MIT): its notice goes with every copy. It is copied from the SDK clone under
+    # out/ at build time, so the notice (which names its author) never becomes a tracked file of this repo.
+    dll, lic = stand_ins(tmp_path)
+    with zipfile.ZipFile(bm.build(tmp_path / "out", plugin=dll, sdk_licence=lic)) as z:
+        assert z.read(SDK_LICENCE_PATH) == lic.read_bytes()
+    assert bm.SDK_LICENCE == bm.ROOT / "out" / "third_party" / "red4ext-sdk" / "LICENSE.md"
+
+
+def test_a_plugin_without_its_sdk_licence_is_an_error(tmp_path):
+    import pytest
+    dll, _ = stand_ins(tmp_path)
+    with pytest.raises(FileNotFoundError):
+        bm.build(tmp_path / "out", plugin=dll, sdk_licence=tmp_path / "absent.md")
 
 
 def test_a_missing_plugin_file_is_an_error_not_a_silent_omission(tmp_path):

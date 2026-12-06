@@ -7,6 +7,7 @@ Writes out/completion_tracker_cet.zip with the layouts
   r6/scripts/CompletionTracker/*.reds                               (the redscript side)
   red4ext/plugins/CompletionTracker/CompletionTracker.dll           (with --plugin: the optional RED4ext plugin, D9 (b),
                                                                      built first by scripts/build_plugin.ps1 into out/plugin)
+  red4ext/plugins/CompletionTracker/THIRD_PARTY_LICENSE-RED4ext.SDK.md   (with --plugin: the SDK's MIT notice)
 """
 import sys
 import zipfile
@@ -19,12 +20,18 @@ REDS_SRC = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
 REDS_DEST = "r6/scripts/CompletionTracker"
 PLUGIN_BUILT = ROOT / "out" / "plugin" / "CompletionTracker.dll"
 PLUGIN_DEST = "red4ext/plugins/CompletionTracker/CompletionTracker.dll"
+# The DLL holds RED4ext.SDK header code (MIT), so its notice ships beside it. Copied from the SDK clone (gitignored) at build
+# time, never tracked here: the notice names its author.
+SDK_LICENCE = ROOT / "out" / "third_party" / "red4ext-sdk" / "LICENSE.md"
+SDK_LICENCE_DEST = "red4ext/plugins/CompletionTracker/THIRD_PARTY_LICENSE-RED4ext.SDK.md"
 SKIP_SUFFIXES = (".json", ".pyc", ".log", ".tsv")
 
 
-def build(out_dir=None, plugin=None):
+def build(out_dir=None, plugin=None, sdk_licence=SDK_LICENCE):
     if plugin is not None and not Path(plugin).is_file():
         raise FileNotFoundError(f"no plugin DLL at {plugin}: run scripts/build_plugin.ps1 first")
+    if plugin is not None and not Path(sdk_licence).is_file():
+        raise FileNotFoundError(f"no RED4ext.SDK licence at {sdk_licence}: the plugin cannot ship without it")
     out_dir = Path(out_dir) if out_dir else ROOT / "out"
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "completion_tracker_cet.zip"
@@ -36,6 +43,7 @@ def build(out_dir=None, plugin=None):
             z.write(f, f"{REDS_DEST}/{f.name}")
         if plugin is not None:
             z.write(plugin, PLUGIN_DEST)
+            z.write(sdk_licence, SDK_LICENCE_DEST)
     return out
 
 

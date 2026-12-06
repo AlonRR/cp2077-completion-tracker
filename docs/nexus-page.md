@@ -1,0 +1,73 @@
+# Nexus page draft
+
+A draft of the mod's Nexus Mods page, to paste when the user publishes it (`docs/brief.md`, In scope). Nexus pages take
+BBCode; the headings below map to `[size=4][b]...[/b][/size]` and the lists to `[list][*]...[/list]`. Nothing here is
+published by this repo.
+
+## Fields
+
+- **Name:** Completion Tracker
+- **Category:** User Interface (alternative: Gameplay)
+- **Version:** 1.0.0 (the plugin reports 1.0.0 to RED4ext)
+- **Game version:** 2.5
+- **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
+  Native Settings UI as optional.
+- **Permissions:** follow the repo's licence once chosen; the RED4ext plugin's file carries the RED4ext.SDK MIT notice.
+- **Source:** a link to the public repository, if one is published.
+- **Images:** screenshots of the journal line and of the Load Game panel, taken on a save of the uploader's own (not the port
+  session's test saves).
+- **LLM disclosure:** Nexus asks about AI-generated content on upload; the honest answer is that the code and text were
+  drafted with an LLM agent and reviewed and tested by the author.
+
+## Summary (the one-line field)
+
+See how much of Night City you have finished: a completion percentage with a breakdown by category, in the journal and on
+the Load Game screen.
+
+## Description
+
+**Completion Tracker** shows how much of Cyberpunk 2077 you have completed, as a percentage, with a breakdown by category.
+
+**Where it shows**
+
+- At the top of the journal: overall completion, then Main, Side, Gigs, NCPD, Cyberpsychos, Phantom Liberty and Other.
+- On the Load Game screen: a percentage on every save, and a panel with the full breakdown for the selected save, so you
+  can compare saves without loading them.
+
+**What counts**
+
+- Every quest the journal lists: main jobs, side jobs, gigs, NCPD scanner hustles, cyberpsychos, apartment offers and the
+  rest.
+- Failed or missed jobs count as done (they cannot be redone); the panel shows how many failed.
+- Phantom Liberty counts when you have it, on its own line. You can leave it out of the total.
+- Vehicle offers are left out by default (the game never marks them complete, even with every car bought); a setting
+  counts them.
+- Quests added by other mods are shown on their own Mods line and left out of the total by default; a setting counts them.
+
+**Old saves**
+
+Every save made with the mod installed carries its figures. Saves made before you installed it are read by the included
+RED4ext plugin when you select them on the Load Game screen: read only, in well under a second, and nothing is written to
+your saves. Without the plugin those saves show a dash until loaded and saved once.
+
+**Compatibility**
+
+- Built and tested on game version 2.5 with Phantom Liberty.
+- The RED4ext plugin is built for 2.5 only. After a game patch RED4ext skips it until an update is out; the rest of the
+  mod keeps working.
+- Changes nothing in the game's quests or saves: it only reads the journal and the save files.
+
+**Install**
+
+Install with a mod manager, or extract into the game folder. Uninstall by removing the mod and the folder
+`r6/storages/CompletionTracker`.
+
+**Settings** (with Native Settings UI): Show in journal, Show on load screen, Count Phantom Liberty in the total, Count
+vehicle offers in the total, Count mod quests in the total.
+
+## Before publishing
+
+- The user's account and the upload are the user's own steps; the zip is `out/completion_tracker_cet.zip` built with
+  `uv run python scripts/build_mod.py --plugin` from a tagged commit.
+- Check the requirements' current versions against the game patch of the day: RedFileSystem and RedData list RED4ext
+  1.31.0 or later and redscript 0.5.32 or later for game 2.5 (their Nexus pages, read 6 Dec 2026).

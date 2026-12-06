@@ -4,6 +4,6 @@ projects:
   - name:     Cyberpunk 2077 completion tracker
     kind:     build
     state:    active
-    next:     "load test 3 of 7de5fdf asked (bus 20261205T085525182-000224669). Sandbox compile ready (scripts/sandbox_compile.ps1, VM ct-redscript, checkpoint redscript-built, redscript v1.0.4 cbac780); first real run waits on the script cache copy from the port (bus 20261205T091012655-000225551) into out/game-cache/. Then hand check against the journal on two saves"
-    trackers: [docs/brief.md]
-    review:   2026-12-04
+    next:     "goal met and the RED4ext plugin passes in game (load test 13, 6 Dec 2026). Public release prepared under D22 (c): README for players, docs/nexus-page.md, SDK licence packed with the DLL, history scan clean. Waits on the user's licence and destination choices"
+    trackers: [docs/brief.md, docs/nexus-page.md]
+    review:   2026-12-06
