@@ -336,7 +336,7 @@ def plugin_natives():
 def test_plugin_registers_three_natives():
     assert set(plugin_natives()) == {"CompletionTracker_PluginVersion", "CompletionTracker_RequestScan",
                                      "CompletionTracker_TakeResult"}
-    assert plugin_natives()["CompletionTracker_RequestScan"] == (["String", "String", "Int64"], "Int32")
+    assert plugin_natives()["CompletionTracker_RequestScan"] == (["String", "String", "Int64", "Bool"], "Int32")
     assert plugin_natives()["CompletionTracker_TakeResult"] == (["Int32"], "String")
 
 
@@ -354,9 +354,16 @@ def test_every_plugin_native_is_called_by_its_exact_name_through_reflection():
 def test_request_scan_arguments_match_the_native_types():
     body = func_body(strip_comments(reds("Plugin.reds")), "Request")
     pushed = re.findall(r"ArrayPush\(args, ToVariant\(([^;]*)\)\);", body)
-    assert len(pushed) == 3
+    assert len(pushed) == 4
     assert "internalName" in pushed[0] and "playthroughID" in pushed[1]
     assert pushed[2].startswith("Cast<Int64>(") and "playTime" in pushed[2]
+    assert pushed[3] == "IsEP1()"  # the running game's DLC, as the live journal counts it (load test 7, 6 Dec 2026)
+
+
+def test_plugin_scan_takes_phantom_liberty_from_the_request():
+    text = re.sub(r"//[^\n]*", "", (ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8"))
+    assert re.search(r"\.gameHasPhantomLiberty\s*=\s*\w+\.gameHasPhantomLiberty\s*;", text)
+    assert re.search(r"GetParameter\(aFrame,\s*&gameHasPhantomLiberty\)", text)
 
 
 def test_every_reflection_call_checks_its_status():

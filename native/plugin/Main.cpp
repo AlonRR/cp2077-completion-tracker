@@ -3,7 +3,8 @@
 //
 // Script side (global functions, called through Codeware's Reflection so the mod works when this DLL is absent):
 //   CompletionTracker_PluginVersion() -> Int32
-//   CompletionTracker_RequestScan(internalName: String, playthroughID: String, playTimeSeconds: Int64) -> Int32 ticket
+//   CompletionTracker_RequestScan(internalName: String, playthroughID: String, playTimeSeconds: Int64,
+//                                 gameHasPhantomLiberty: Bool) -> Int32 ticket   (the last is IsEP1() of the running game)
 //   CompletionTracker_TakeResult(ticket: Int32) -> String   "" while pending; then the JSON, once
 //
 // Safety: the worker thread touches no engine object; every native callback and the worker catch everything; the parser
@@ -66,6 +67,7 @@ std::string Work(const ctsave::SaveQuery& q) {
     auto settings = gGameRoot / L"bin" / L"x64" / L"plugins" / L"cyber_engine_tweaks" / L"mods" / L"completion_tracker" /
                     L"settings.json";
     ctsave::Switches sw = ctsave::ReadSwitches(ToUtf8(settings.wstring()));
+    sw.gameHasPhantomLiberty = q.gameHasPhantomLiberty;
     return ctsave::ScanSaveFolder(ToUtf8((gSavesDir / std::filesystem::u8path(folder)).wstring()), sw);
 }
 
@@ -125,9 +127,11 @@ void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* a
     RED4ext::CString internalName;
     RED4ext::CString playthroughID;
     int64_t playTimeSeconds = 0;
+    bool gameHasPhantomLiberty = false;
     RED4ext::GetParameter(aFrame, &internalName);
     RED4ext::GetParameter(aFrame, &playthroughID);
     RED4ext::GetParameter(aFrame, &playTimeSeconds);
+    RED4ext::GetParameter(aFrame, &gameHasPhantomLiberty);
     aFrame->code++;  // ParamEnd
     int32_t ticket = 0;
     try {
@@ -135,6 +139,7 @@ void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* a
         q.internalName = internalName.c_str();
         q.playthroughID = playthroughID.c_str();
         q.playTimeSeconds = playTimeSeconds;
+        q.gameHasPhantomLiberty = gameHasPhantomLiberty;
         std::lock_guard<std::mutex> lock(gMutex);
         if (!gStop) {
             if (!gWorkerStarted) {
@@ -183,7 +188,8 @@ RED4EXT_C_EXPORT void RED4EXT_CALL PostRegisterTypes() {
     Register(rtti, "CompletionTracker_PluginVersion", &PluginVersion,
              "Int32", {});
     Register(rtti, "CompletionTracker_RequestScan", &RequestScan,
-             "Int32", {{"String", "internalName"}, {"String", "playthroughID"}, {"Int64", "playTimeSeconds"}});
+             "Int32", {{"String", "internalName"}, {"String", "playthroughID"}, {"Int64", "playTimeSeconds"},
+                       {"Bool", "gameHasPhantomLiberty"}});
     Register(rtti, "CompletionTracker_TakeResult", &TakeResult,
              "String", {{"Int32", "ticket"}});
 }

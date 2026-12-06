@@ -28,6 +28,9 @@ public abstract class CTPlugin {
     ArrayPush(args, ToVariant(metadata.internalName));
     ArrayPush(args, ToVariant(metadata.playthroughID));
     ArrayPush(args, ToVariant(Cast<Int64>(metadata.playTime)));
+    // Phantom Liberty counts when this game has it, as the live journal counts it, even on a save made before it
+    // (load test 7, 6 Dec 2026: a 2.31 save read 80 of 290 on the panel and 80 of 343 in the journal).
+    ArrayPush(args, ToVariant(IsEP1()));
     let ok = false;
     let v = f.Call(args, ok);
     if !ok {

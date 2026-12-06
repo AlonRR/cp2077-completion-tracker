@@ -375,7 +375,7 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
     states.reserve(journal.entries.size() * 2);
     for (const auto& e : journal.entries) states[e.hash] = e.state;
 
-    bool dlc = meta.ep1;
+    bool dlc = meta.ep1 || sw.gameHasPhantomLiberty;
     int inCatalogue = 0, rows = 0;
     for (const auto& r : kQuestClasses) {
         ++rows;

@@ -11,6 +11,9 @@ struct Switches {
     bool countVehicleOffers = false;  // D13: off by default
     bool countModQuests = false;      // D15: off by default
     bool countPhantomLiberty = true;  // settings.lua: on by default; off takes ep1 out of overall (bridge.lua)
+    // The running game has Phantom Liberty (IsEP1(), from the plugin's caller): it is counted as the live journal counts
+    // it, even on a save made before the DLC (no EP1 tag, no ep1 entries). Off for scan.py's offline reading.
+    bool gameHasPhantomLiberty = false;
 };
 
 // The sidecar JSON for the save folder at `folder` (UTF-8 path). Never throws: a save that cannot be read gives
@@ -22,6 +25,7 @@ struct SaveQuery {
     std::string internalName;   // matched against each folder's metadata "name" (the folder name)
     std::string playthroughID;  // with the play time, when the name does not match
     long long playTimeSeconds = 0;
+    bool gameHasPhantomLiberty = false;  // not for matching: carried to Switches for the scan
 };
 
 // The name of the save folder under `savesDir` the row belongs to, or "" when none matches. Reads metadata.*.json only.

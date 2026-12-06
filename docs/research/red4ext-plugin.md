@@ -257,8 +257,8 @@ https://github.com/Jake-Shadle/xwin; lz4 https://github.com/lz4/lz4. Repo files:
   `ReadSwitches` from the CET mod's `settings.json`).
 - **Paths at run time:** the saves folder from `SHGetKnownFolderPath(FOLDERID_SavedGames)` + `CD Projekt Red\Cyberpunk 2077`;
   the game root four levels up from the DLL (`<game>/red4ext/plugins/CompletionTracker/`), for the CET settings.
-- **Build:** `scripts/build_plugin.ps1` (MSVC 14.44, `/std:c++20 /MT /O2`, SDK headers only; writes the SDK's
-  `Version.hpp` itself). `tests/test_plugin_build.py` reads the DLL's tables: the RED4ext entry points exported, only
+- **Build:** `scripts/build_plugin.ps1` (MSVC 14.44, `/std:c++20 /MT /O2`, SDK headers only, from a clean
+  clone at the pinned commit, whose `Version.hpp` is tracked). `tests/test_plugin_build.py` reads the DLL's tables: the RED4ext entry points exported, only
   system DLLs imported (a `/MD` build fails it, checked), no warning in the build log.
 - **Script side:** `Plugin.reds` and the flow in `SidecarStore.ShowFor` / `Poll` (section 6's plan, polled from a fade's
   `OnFinish` instead of a timer; a 10 s cap; a row tried once per menu open; a result shown only while its row is still
@@ -272,4 +272,13 @@ https://github.com/Jake-Shadle/xwin; lz4 https://github.com/lz4/lz4. Repo files:
 - **A failed row says why:** the panel shows "No completion figures for this save" and, under it, the reason from the
   plugin's JSON (for a miss: the name, playthrough and play time it looked for), once per row per menu open.
 - **Packaging:** `uv run python scripts/build_mod.py --plugin` adds the DLL at `red4ext/plugins/CompletionTracker/`.
-- **Not yet confirmed in game:** load tests 7 and 8 in `docs/redscript.md`.
+- **Phantom Liberty follows the running game (6 Dec 2026).** `scan.py`'s rule (`docs/scanner.md`) decides from the save:
+  its `EP1` tag or an ep1 entry. The live journal decides from the game (`collector.lua`: ep1 quests in the journal, or
+  `IsEP1()`), so a save made before the DLC, loaded in a game that has it, counts the 53 Phantom Liberty entries as not
+  done. Load test 12 showed the gap on a 2.31 save: panel 80 of 290, journal 80 of 343, every category equal. The
+  request now carries the game's `IsEP1()` (a fourth native parameter, `Bool`), and the scan counts Phantom Liberty
+  when the save or the game has it (`Switches::gameHasPhantomLiberty`; `savereader_cli --game-pl` in the tests).
+- **The Mods line** the panel shows and the journal header leaves out is by design (`Format.reds`, D15): the journal
+  shows Mods only when they are in the total; the details panel always does.
+- **Confirmed in game:** load tests 11 (item 8, no DLL) and 12 (item 7, 3d57c23) in `docs/redscript.md`. Not yet: the
+  Phantom Liberty fix in game, and a graceful close (test 12 ended the game with a hard kill, so Unload did not run).

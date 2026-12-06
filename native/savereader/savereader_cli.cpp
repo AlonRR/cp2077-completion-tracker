@@ -1,6 +1,6 @@
 // Test driver for savereader:
 //   savereader_cli <sav.dat>                                  "hash<TAB>state" per journal entry, or "ERROR<TAB>..." and exit 1
-//   savereader_cli --sidecar <folder> [--vehicles] [--mods] [--no-pl] the sidecar JSON of one save folder (scan.hpp)
+//   savereader_cli --sidecar <folder> [--vehicles] [--mods] [--no-pl] [--game-pl]   one save folder's sidecar JSON
 //   savereader_cli --find <saves dir> <internalName> <playthroughID> <playTime s>   the matching folder, or an empty line
 //   savereader_cli --switches <settings.json>                 the counting switches
 //   savereader_cli --queue    stdin commands: req <name> <playthrough> <s> | work | take <ticket>; one answer per line
@@ -23,6 +23,7 @@ int main(int argc, char** argv) {
             if (std::strcmp(argv[k], "--vehicles") == 0) sw.countVehicleOffers = true;
             if (std::strcmp(argv[k], "--mods") == 0) sw.countModQuests = true;
             if (std::strcmp(argv[k], "--no-pl") == 0) sw.countPhantomLiberty = false;
+            if (std::strcmp(argv[k], "--game-pl") == 0) sw.gameHasPhantomLiberty = true;
         }
         std::printf("%s\n", ctsave::ScanSaveFolder(argv[2], sw).c_str());
         return 0;

@@ -28,7 +28,8 @@ and mtime for mtime after a scan, and that no file under it is ever opened for w
      offers and mod quests are left out of the overall figures (D13, D15). A catalogue row outside the vanilla list is a mod's
      quest from the author's install, so it joins only when the save's journal holds it (Mods line); the others are skipped.
    Phantom Liberty counts when the metadata's `additionalContentIds` has `EP1`, or when the save holds an entry the
-   catalogue flags ep1 (a save with no metadata still decides).
+   catalogue flags ep1 (a save with no metadata still decides). The plugin adds the running game: there it also counts
+   when `IsEP1()` is true, as the live journal does (`docs/research/red4ext-plugin.md`, Built).
 3. One `<folder>.json` per save in `--out`, written by a temporary file and a rename.
 
 Exit code 0 when the scan ran (the summary line gives `N saves, K ok, M errors`); 2 when it could not start.

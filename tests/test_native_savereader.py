@@ -298,6 +298,23 @@ def test_sidecar_without_phantom_liberty_leaves_ep1_out_of_overall_like_bridge_l
     assert abs(o["pct"] - 100 * o["done"] / o["total"]) <= 0.05  # the percentage follows the reduced counts
 
 
+def test_running_game_with_phantom_liberty_counts_it_on_a_save_made_without_it(cli, tmp_path):
+    # Load test 7 (6 Dec 2026): a 2.31 save with no EP1 tag and no ep1 entries read 80 of 290 on the panel, while the
+    # journal of the running 2.5 game (DLC installed) read 80 of 343. The live count follows the game (collector.lua
+    # dlc_installed), so the plugin passes IsEP1() and the scan counts as if the save carried the EP1 tag.
+    states = random_states(3, with_ep1=False)
+    bare = dict(META, additionalContentIds=[])
+    old = make_folder(tmp_path, "ManualSave-32", states, meta=bare)
+    tagged = make_folder(tmp_path, "ManualSave-33", states, meta=dict(bare, additionalContentIds=["EP1"]))
+    assert sidecar(cli, old)["dlc_ep1"] is False
+    with_game = sidecar(cli, old, "--game-pl")
+    want = sidecar(cli, tagged)
+    assert with_game["dlc_ep1"] is True and with_game["categories"]["ep1"]["total"] > 0
+    for k in ("dlc_ep1", "overall", "categories"):
+        assert with_game[k] == want[k], k
+    assert sidecar(cli, tagged, "--game-pl")["overall"] == want["overall"]  # a save that has it is unchanged
+
+
 def test_find_save_folder_one_second_off_but_ambiguous(cli, tmp_path):
     d = saves_dir(tmp_path)
     f = d / "ManualSave-2"
