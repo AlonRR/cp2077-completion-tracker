@@ -237,10 +237,19 @@ https://github.com/Jake-Shadle/xwin; lz4 https://github.com/lz4/lz4. Repo files:
 
 - **Loader facts** (port session, bus, from its files, no launch): RED4ext 1.31.1 on game 2.50 (file version
   3.0.88.46235), addresses from `bin/x64/cyberpunk2077_addresses.json`; 33 plugins load, Codeware among them.
-- **Runtime: independent.** SDK 1.0.0's `RED4EXT_V1_RUNTIME_VERSION_LATEST` is 2.31; the loader skips a plugin whose declared
-  runtime is not the running game's, unless it declares `RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT` (RED4ext
-  `src/dll/Systems/PluginSystem.cpp`, read 5 Dec 2026). Codeware declares independent too (`src/main.cpp`). Addresses are
-  resolved by hash from the loader's address file, so no game version is pinned.
+- **SDK commit, not tag 1.0.0 (load test 7, 5 Dec 2026).** Built on tag 1.0.0 (March 2026, layouts up to game 2.31) the
+  plugin loaded and then the game crashed at start, twice: a null read at `Cyberpunk2077.exe+0x20791d4` on the main thread,
+  0.4 s after RED4ext started, before redscript compiled; without the DLL the game ran (test 8). The SDK's changelog for
+  patch 2.5 (commit 0f5eba4, 22 Oct 2026) moves `CBaseFunction` and its derived types by 0x40 and changes the
+  `CRTTISystem` vtable: exactly the `func->flags` write and the `RegisterFunction` call the plugin makes at start. The
+  build now pins SDK master at a34f0ad (13 Nov 2026), which defines 2.50 as 3.0.88.46235, the port's game build.
+  A missing address hash would have shown a message box; a moved layout gives no warning, only the crash.
+- **Runtime: pinned to 2.50.** The loader skips a plugin whose declared runtime is not the running game's, unless it
+  declares `RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT` (RED4ext `src/dll/Systems/PluginSystem.cpp`, read 5 Dec 2026; Codeware
+  declares independent). Tag 1.0.0 had no 2.50 entry, so the first build declared independent. With 2.50 headers the plugin
+  now declares 2.50: after a game patch the loader skips it and the mod falls back to sidecars (test 8 shows that path),
+  instead of running on layouts that may have moved. `tests/test_plugin_build.py` holds the SDK's 2.50 entry to the game
+  build and the plugin to that pin.
 - **Files:** `native/plugin/Main.cpp` (entry points, three natives, one worker thread, every boundary in try/catch),
   `native/plugin/scan_queue.*` (tickets, at most 4 waiting, take-once results, 256 kept; no RED4ext, tested through
   `savereader_cli --queue`), `native/savereader/scan.*` (`FindSaveFolder`: the metadata `name` equal to the row's

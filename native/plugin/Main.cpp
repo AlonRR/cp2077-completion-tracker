@@ -222,7 +222,9 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* aInfo) {
     aInfo->name = L"CompletionTracker";
     aInfo->author = L"cp2077-completion-tracker";
     aInfo->version = RED4EXT_V1_SEMVER(1, 0, 0);
-    aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_INDEPENDENT;  // address hashes resolve per game version; LATEST is 2.31 in SDK 1.0.0, so a pin would skip us on 2.5
+    // Pinned to 2.50: the SDK headers hold 2.50's layouts (scripts/build_plugin.ps1). After a game patch the loader skips
+    // the plugin and the mod falls back to sidecars, rather than running with layouts that may have moved.
+    aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50;
     aInfo->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
 }
 

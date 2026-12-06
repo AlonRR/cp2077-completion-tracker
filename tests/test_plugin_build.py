@@ -91,3 +91,19 @@ def test_build_warning_free(dll):
 
 def test_no_build_output_left_in_the_repo_root(dll):
     assert not [p.name for p in ROOT.iterdir() if p.suffix.lower() in (".exp", ".lib", ".obj")]
+
+
+# The game build the port session runs (its red4ext log, 5 Dec 2026): "Product version: 2.50", file version 3.0.88.46235.
+GAME_FILEVER = (3, 0, 88, 46235)
+
+
+def test_the_sdk_headers_know_the_game_build_and_the_plugin_targets_it():
+    # Headers older than the game describe old layouts: built on tag 1.0.0 (2.31 layouts) the plugin crashed 2.50 at start
+    # (load test 7). So the SDK must define the game's build, and the plugin must pin itself to it, not "independent".
+    import re
+    runtime = (SDK / "include" / "RED4ext" / "Api" / "v1" / "Runtime.hpp").read_text(encoding="utf-8")
+    m = re.search(r"#define RED4EXT_V1_RUNTIME_VERSION_2_50 RED4EXT_V1_FILEVER\((\d+), (\d+), (\d+), (\d+)\)", runtime)
+    assert m, "the SDK at out/third_party/red4ext-sdk has no 2.50 runtime: wrong commit"
+    assert tuple(int(x) for x in m.groups()) == GAME_FILEVER
+    main = (ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8")
+    assert "aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50;" in main

@@ -2,9 +2,9 @@
 #
 #   & ./scripts/build_plugin.ps1 [-Sdk out/third_party/red4ext-sdk] [-Out out/plugin]
 #
-# The RED4ext SDK (tag 1.0.0, a git clone kept under out/, gitignored) is used as headers only: no SDK build script runs.
-# Its Version.hpp is written here from the template's three numbers instead of by its CMake. Our sources only are
-# compiled; the DLL is never run on this host (it runs in the game, in the port session's load tests).
+# The RED4ext SDK (a git clone kept under out/, gitignored, at the commit pinned below) is used as headers only: no SDK
+# build script runs. Our sources only are compiled; the DLL is never run on this host (it runs in the game, in the port
+# session's load tests).
 # Exit 0 and the DLL path on success; 1 on a compile error; 2 when the set-up is missing.
 [CmdletBinding()]
 param(
@@ -17,14 +17,15 @@ function Fail([string]$msg, [int]$code) { Write-Host "build_plugin: $msg"; exit 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 Set-Location $root
 if (-not (Test-Path (Join-Path $Sdk 'include/RED4ext/RED4ext.hpp'))) { Fail "SDK headers not found under $Sdk" 2 }
-$tag = (git -C $Sdk describe --tags --exact-match 2>$null)
-if ($tag -ne '1.0.0') { Fail "the SDK at $Sdk is not at tag 1.0.0 (found '$tag')" 2 }
-
-# Version.hpp, as the SDK's CMake would configure it for project VERSION 1.0.0
-$ver = Join-Path $Sdk 'include/RED4ext/Version.hpp'
-$text = "#pragma once`n`n#define RED4EXT_VER_MAJOR 1`n#define RED4EXT_VER_MINOR 0`n#define RED4EXT_VER_PATCH 0`n`n" +
-        "#define RED4EXT_VERSION RED4EXT_VER_MAJOR * 10000 + RED4EXT_VER_MINOR * 100 + RED4EXT_VER_PATCH`n"
-[System.IO.File]::WriteAllText((Join-Path $root $ver), $text)
+# The pinned SDK commit: master of 13 Nov 2026, after "Add support for patch 2.5" (0f5eba4). Tag 1.0.0 (Mar 2026) has the
+# 2.31 layouts of CBaseFunction and the CRTTISystem vtable; built against it, the plugin crashed game 2.50 at start
+# (load test 7, 5 Dec 2026). Checked out with: git -C out/third_party/red4ext-sdk checkout <this sha>
+$SdkCommit = 'a34f0ad0a9e4f37cbe1fe001e4ff68c2949d0665'
+$head = (git -C $Sdk rev-parse HEAD 2>$null)
+if ($head -ne $SdkCommit) { Fail "the SDK at $Sdk is at '$head', not the pinned $SdkCommit" 2 }
+$dirty = (git -C $Sdk status --porcelain 2>$null)
+if ($dirty) { Fail "the SDK clone at $Sdk has local changes: $dirty" 2 }
+if (-not (Test-Path (Join-Path $Sdk 'include/RED4ext/Version.hpp'))) { Fail 'the SDK has no include/RED4ext/Version.hpp' 2 }
 
 $vswhere = "${env:ProgramFiles(x86)}\Microsoft Visual Studio\Installer\vswhere.exe"
 if (-not (Test-Path $vswhere)) { Fail 'vswhere.exe not found: Visual Studio is not installed' 2 }
