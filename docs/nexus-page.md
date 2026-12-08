@@ -78,6 +78,14 @@ vehicle offers in the total, Count mod quests in the total.
   thumbnails are clean; the Load Game panel and the journal line, each twice: with other quest-adding mods enabled (the
   Mods line shows) and with only this mod and its requirements; optionally a clean wide shot to crop to the 1300x372
   header. No mod-menu shots. They land in the untracked `out/nexus-shots/`.
+- **What the run showed** (port session, 6 Dec 2026): the Mods line follows the save, not the installed mods. A save
+  that holds a mod quest shows "Mods 1/2" on the Load Game panel even with every other mod removed, and the journal
+  hides Mods by default (`Format.reds`), so the with-mods and ours-only shots look the same apart from other mods' UI.
+  The 2.5-era Nomad saves with mod quests have two thumbnails of V in a low-cut top; the 2.31-era saves have only
+  place thumbnails and no Mods line.
+- **Uploaded 8 Dec 2026:** `ours-only-journal` and `with-mods-load-game-older-saves` (1920x1080, clean thumbnails). The
+  Mods-line shot waits on the owner's choice; a copy with the thumbnail column cropped off is
+  `out/nexus-shots/with-mods-load-game-no-thumbs.png` (1365x1080).
 
 - The user's account and the upload are the user's own steps; the zip is `out/completion_tracker_cet.zip` built with
   `uv run python scripts/build_mod.py --plugin` from a tagged commit.
