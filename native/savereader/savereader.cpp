@@ -84,19 +84,23 @@ Result Fail(const std::string& msg) {
 
 }  // namespace
 
+// Adds the 255-continued length bytes at src[ip...] to len; false when the input ends first.
+static bool Lz4ExtendLength(const std::uint8_t* src, std::size_t srcSize, std::size_t& ip, std::size_t& len) {
+    std::uint8_t s;
+    do {
+        if (ip >= srcSize) return false;
+        s = src[ip++];
+        len += s;
+    } while (s == 255);
+    return true;
+}
+
 long long Lz4DecompressBlock(const std::uint8_t* src, std::size_t srcSize, std::uint8_t* dst, std::size_t dstSize) {
     std::size_t ip = 0, op = 0;
     while (ip < srcSize) {
         std::uint8_t token = src[ip++];
         std::size_t lit = token >> 4;
-        if (lit == 15) {
-            std::uint8_t s;
-            do {
-                if (ip >= srcSize) return -1;
-                s = src[ip++];
-                lit += s;
-            } while (s == 255);
-        }
+        if (lit == 15 && !Lz4ExtendLength(src, srcSize, ip, lit)) return -1;
         if (lit > srcSize - ip || lit > dstSize - op) return -1;
         std::memcpy(dst + op, src + ip, lit);
         ip += lit;
@@ -107,14 +111,7 @@ long long Lz4DecompressBlock(const std::uint8_t* src, std::size_t srcSize, std::
         ip += 2;
         if (offset == 0 || offset > op) return -1;
         std::size_t len = token & 0x0F;
-        if (len == 15) {
-            std::uint8_t s;
-            do {
-                if (ip >= srcSize) return -1;
-                s = src[ip++];
-                len += s;
-            } while (s == 255);
-        }
+        if (len == 15 && !Lz4ExtendLength(src, srcSize, ip, len)) return -1;
         len += 4;
         if (len > dstSize - op) return -1;
         for (std::size_t k = 0; k < len; ++k, ++op) dst[op] = dst[op - offset];  // byte by byte: matches may overlap
