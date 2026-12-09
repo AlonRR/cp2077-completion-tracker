@@ -25,47 +25,48 @@ end
 """
 
 
+class Sim:
+    def __init__(self, lua, S):
+        self.lua_ = lua
+        self.S_ = S
+
+    def ready(self):
+        self.S_["pre"] = False
+        self.S_["hasPlayer"] = True
+
+    def run(self, s):
+        self.S_["run"](s)
+
+    def request(self, reason="test"):
+        self.lua_.eval("C")["request"](self.lua_.eval("C"), reason)
+
+    def done(self):
+        return int(self.lua_.eval("#SIM.done"))
+
+    def recs(self, i=1):
+        return self.S_["recs"](i).split("\n") if self.S_["recs"](i) else []
+
+    def result(self, i=1):
+        return self.lua_.eval(f"SIM.done[{i}]")
+
+    def calls(self):
+        return lua_list(self.S_["calls"])
+
+    def events(self):
+        return lua_list(self.S_["events"])
+
+    def log(self):
+        return lua_list(self.S_["log"])
+
+    def sc(self, **kw):
+        for k, v in kw.items():
+            self.S_["sc"][k] = v
+
+
 @pytest.fixture
 def sim(tmp_path, monkeypatch):
     lua, S = make_sim(tmp_path, monkeypatch, after_prelude=HARNESS)
-
-    class Sim:
-        def ready(self):
-            S["pre"] = False
-            S["hasPlayer"] = True
-
-        def run(self, s):
-            S["run"](s)
-
-        def request(self, reason="test"):
-            lua.eval("C")["request"](lua.eval("C"), reason)
-
-        def done(self):
-            return int(lua.eval("#SIM.done"))
-
-        def recs(self, i=1):
-            return S["recs"](i).split("\n") if S["recs"](i) else []
-
-        def result(self, i=1):
-            return lua.eval(f"SIM.done[{i}]")
-
-        def calls(self):
-            return lua_list(S["calls"])
-
-        def events(self):
-            return lua_list(S["events"])
-
-        def log(self):
-            return lua_list(S["log"])
-
-        def sc(self, **kw):
-            for k, v in kw.items():
-                S["sc"][k] = v
-
-        lua_ = lua
-        S_ = S
-
-    return Sim()
+    return Sim(lua, S)
 
 
 def test_nothing_is_read_before_a_save_is_in_play(sim):
