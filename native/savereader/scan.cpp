@@ -72,6 +72,49 @@ struct Json {
         ++i;
         return out;
     }
+    // An object key and its colon; false (and bad) when the colon is missing.
+    bool KeyColon() {
+        String();
+        Ws();
+        if (i >= s.size() || s[i] != ':') {
+            bad = true;
+            return false;
+        }
+        ++i;
+        return true;
+    }
+    // Skips an object or array whose opening bracket c is at s[i].
+    void Container(char c, int depth) {
+        char close = c == '{' ? '}' : ']';
+        ++i;
+        Ws();
+        if (i < s.size() && s[i] == close) {
+            ++i;
+            return;
+        }
+        while (!bad) {
+            Ws();
+            if (c == '{' && !KeyColon()) return;
+            Value(depth + 1);
+            Ws();
+            if (i < s.size() && s[i] == ',') {
+                ++i;
+                continue;
+            }
+            if (i < s.size() && s[i] == close) {
+                ++i;
+                return;
+            }
+            bad = true;
+        }
+    }
+    // Skips a bare token (number, true, false, null) starting at start.
+    void Bare(std::size_t start) {
+        while (i < s.size() && s[i] != ',' && s[i] != '}' && s[i] != ']' && s[i] != ' ' && s[i] != '\n' &&
+               s[i] != '\r' && s[i] != '\t')
+            ++i;
+        if (i == start) bad = true;
+    }
     // Skips one value; returns [start, end) of its text.
     std::pair<std::size_t, std::size_t> Value(int depth = 0) {
         Ws();
@@ -81,45 +124,12 @@ struct Json {
             return {start, start};
         }
         char c = s[i];
-        if (c == '"') {
+        if (c == '"')
             String();
-        } else if (c == '{' || c == '[') {
-            char close = c == '{' ? '}' : ']';
-            ++i;
-            Ws();
-            if (i < s.size() && s[i] == close) {
-                ++i;
-                return {start, i};
-            }
-            while (!bad) {
-                Ws();
-                if (c == '{') {
-                    String();
-                    Ws();
-                    if (i >= s.size() || s[i] != ':') {
-                        bad = true;
-                        break;
-                    }
-                    ++i;
-                }
-                Value(depth + 1);
-                Ws();
-                if (i < s.size() && s[i] == ',') {
-                    ++i;
-                    continue;
-                }
-                if (i < s.size() && s[i] == close) {
-                    ++i;
-                    break;
-                }
-                bad = true;
-            }
-        } else {
-            while (i < s.size() && s[i] != ',' && s[i] != '}' && s[i] != ']' && s[i] != ' ' && s[i] != '\n' &&
-                   s[i] != '\r' && s[i] != '\t')
-                ++i;
-            if (i == start) bad = true;
-        }
+        else if (c == '{' || c == '[')
+            Container(c, depth);
+        else
+            Bare(start);
         return {start, i};
     }
 };
@@ -184,8 +194,8 @@ std::string Escape(const std::string& in) {
     return out;
 }
 
-Metadata ReadMetadata(const fs::path& folder) {
-    Metadata m;
+// The metadata.*.json files directly inside folder.
+static std::vector<fs::path> MetadataFiles(const fs::path& folder) {
     std::vector<fs::path> files;
     std::error_code ec;
     for (fs::directory_iterator it(folder, ec), end; !ec && it != end; it.increment(ec)) {
@@ -193,6 +203,51 @@ Metadata ReadMetadata(const fs::path& folder) {
         if (n.size() > 14 && n.compare(0, 9, "metadata.") == 0 && n.compare(n.size() - 5, 5, ".json") == 0)
             files.push_back(it->path());
     }
+    return files;
+}
+
+// Where the "metadata" member starts inside the Data object at dataAt; false when there is none.
+static bool FindInData(const std::string& text, std::size_t dataAt, std::size_t& metaAt) {
+    bool found = false;
+    for (auto& d : Members(text, dataAt))
+        if (d.first == "metadata") {
+            metaAt = d.second.first;
+            found = true;
+        }
+    return found;
+}
+
+// Where the metadata object starts: the top level, or inside every "Data" wrapper. False (with a warning) when a
+// wrapper holds none.
+static bool LocateMetadata(const std::string& text, const std::string& name, Metadata& m, std::size_t& metaAt) {
+    for (auto& kv : Members(text, 0)) {
+        if (kv.first != "Data") continue;
+        if (FindInData(text, kv.second.first, metaAt)) continue;
+        m.warnings.push_back("metadata unreadable (" + name + "): no metadata in Data");
+        return false;
+    }
+    return true;
+}
+
+// Sets m.ep1 when the additionalContentIds array whose span is [from, to) lists "EP1".
+static void ScanContentIds(const std::string& text, std::size_t from, std::size_t to, Metadata& m) {
+    Json arr(text);
+    arr.i = from + 1;
+    while (!arr.bad && arr.i < to) {
+        arr.Ws();
+        if (arr.i < text.size() && text[arr.i] == '"') {
+            if (arr.String() == "EP1") m.ep1 = true;
+        } else {
+            arr.Value();
+        }
+        arr.Ws();
+        if (arr.i < text.size() && (text[arr.i] == ',' || text[arr.i] == ']')) ++arr.i;
+    }
+}
+
+Metadata ReadMetadata(const fs::path& folder) {
+    Metadata m;
+    std::vector<fs::path> files = MetadataFiles(folder);
     if (files.empty()) {
         m.warnings.push_back("no metadata json in the save folder");
         return m;
@@ -210,25 +265,8 @@ Metadata ReadMetadata(const fs::path& folder) {
         m.warnings.push_back("metadata unreadable (" + name + "): not JSON");
         return m;
     }
-    auto top = Members(text, 0);
     std::size_t metaAt = 0;
-    bool wrapped = false;
-    for (auto& kv : top) {
-        if (kv.first == "Data") {
-            wrapped = true;
-            auto data = Members(text, kv.second.first);
-            bool found = false;
-            for (auto& d : data)
-                if (d.first == "metadata") {
-                    metaAt = d.second.first;
-                    found = true;
-                }
-            if (!found) {
-                m.warnings.push_back("metadata unreadable (" + name + "): no metadata in Data");
-                return m;
-            }
-        }
-    }
+    if (!LocateMetadata(text, name, m, metaAt)) return m;
     Json probe(text);
     probe.i = metaAt;
     probe.Ws();
@@ -236,25 +274,12 @@ Metadata ReadMetadata(const fs::path& folder) {
         m.warnings.push_back("metadata unreadable (" + name + "): metadata is not an object");
         return m;
     }
-    (void)wrapped;
     m.present = true;
     for (auto& kv : Members(text, metaAt)) {
         std::string value = text.substr(kv.second.first, kv.second.second - kv.second.first);
         m.raw[kv.first] = value;
-        if (kv.first == "additionalContentIds" && !value.empty() && value[0] == '[') {
-            Json arr(text);
-            arr.i = kv.second.first + 1;
-            while (!arr.bad && arr.i < kv.second.second) {
-                arr.Ws();
-                if (arr.i < text.size() && text[arr.i] == '"') {
-                    if (arr.String() == "EP1") m.ep1 = true;
-                } else {
-                    arr.Value();
-                }
-                arr.Ws();
-                if (arr.i < text.size() && (text[arr.i] == ',' || text[arr.i] == ']')) ++arr.i;
-            }
-        }
+        if (kv.first == "additionalContentIds" && !value.empty() && value[0] == '[')
+            ScanContentIds(text, kv.second.first, kv.second.second, m);
     }
     return m;
 }
