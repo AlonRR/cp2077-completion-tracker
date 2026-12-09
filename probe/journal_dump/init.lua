@@ -268,12 +268,50 @@ local function walkInit(jm, starts, lines)
     return st
 end
 
+local function pushChildren(st, it, errs)
+    local jm, stack = st.jm, st.stack
+    local ok, v = pcall(getChildren, jm, it.entry, st.filter)
+    if not ok then
+        errs[#errs + 1] = "GetChildren: " .. tostring(v)
+        return
+    end
+    for j = #v, 1, -1 do
+        local c = v[j]
+        local okId, id = pcall(function() return c:GetId() end)
+        stack[#stack + 1] = { entry = c, depth = it.depth + 1,
+                              path = it.path .. "/" .. (okId and tostring(id) or "?"), left = it.left - 1 }
+    end
+end
+
+local function countRow(st, it, row)
+    bump(st.classes, row.class)
+    if row.class == QUEST_CLASS then
+        st.questClassCount = st.questClassCount + 1
+        st.questPaths[it.path] = true
+        bump(st.folders, topFolder(it.path))
+        bump(st.types, row.type)
+    end
+    if row.class:find("Objective", 1, true) then
+        if it.path:sub(1, 23) == "quests/minor_activities" then bump(st.ncpd, row.state) end
+        if it.path:sub(1, 4) == "ep1/" then bump(st.ep1obj, row.state) end
+    end
+end
+
+local function emitRow(st, it, row, errs)
+    if it.left > 0 then pushChildren(st, it, errs) end
+    row.err = table.concat(errs, " | ")
+    local cells = {}
+    for i, c in ipairs(TREE_COLUMNS) do cells[i] = cell(row[c]) end
+    st.lines[#st.lines + 1] = table.concat(cells, "\t")
+    st.rows = st.rows + 1
+    countRow(st, it, row)
+end
+
 -- true when the walk has finished
 local function walkStep(st)
     if #st.stack == 0 or st.capHit then return true end
-    local jm, stack = st.jm, st.stack
-    local it = table.remove(stack)
-    local row, errs = treeRow(jm, it.entry, it.depth, it.path)
+    local it = table.remove(st.stack)
+    local row, errs = treeRow(st.jm, it.entry, it.depth, it.path)
     local key = row.hash .. "|" .. it.path
     if not st.seen[key] then
         st.seen[key] = true
@@ -283,35 +321,7 @@ local function walkStep(st)
         elseif st.rows >= TREE_ROW_CAP then
             st.capHit = true
         else
-            if it.left > 0 then
-                local ok, v = pcall(getChildren, jm, it.entry, st.filter)
-                if ok then
-                    for j = #v, 1, -1 do
-                        local c = v[j]
-                        local okId, id = pcall(function() return c:GetId() end)
-                        stack[#stack + 1] = { entry = c, depth = it.depth + 1,
-                                              path = it.path .. "/" .. (okId and tostring(id) or "?"), left = it.left - 1 }
-                    end
-                else
-                    errs[#errs + 1] = "GetChildren: " .. tostring(v)
-                end
-            end
-            row.err = table.concat(errs, " | ")
-            local cells = {}
-            for i, c in ipairs(TREE_COLUMNS) do cells[i] = cell(row[c]) end
-            st.lines[#st.lines + 1] = table.concat(cells, "\t")
-            st.rows = st.rows + 1
-            bump(st.classes, row.class)
-            if row.class == QUEST_CLASS then
-                st.questClassCount = st.questClassCount + 1
-                st.questPaths[it.path] = true
-                bump(st.folders, topFolder(it.path))
-                bump(st.types, row.type)
-            end
-            if row.class:find("Objective", 1, true) then
-                if it.path:sub(1, 23) == "quests/minor_activities" then bump(st.ncpd, row.state) end
-                if it.path:sub(1, 4) == "ep1/" then bump(st.ep1obj, row.state) end
-            end
+            emitRow(st, it, row, errs)
         end
     end
     return #st.stack == 0 or st.capHit
