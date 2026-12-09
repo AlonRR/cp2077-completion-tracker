@@ -107,17 +107,24 @@ function M.new(opts)
         job.phase = "walk"
     end
 
+    -- the first root class under which GetEntryByString finds a usable entry for path p, or nil
+    local function findRoot(jm, p)
+        for _, cls in ipairs(M.ROOT_CLASSES) do
+            local ok, e = pcall(function() return jm:GetEntryByString(p, cls) end)
+            if ok and e ~= nil and pcall(function() return e:GetId() end) then return e end
+        end
+        return nil
+    end
+
     local function newJob()
         local jm = Game.GetJournalManager()
         local job = { jm = jm, filter = allStates(), roots = {}, seenRoot = {}, stack = {}, seen = {},
                       result = { records = {}, skipped = 0, errors = 0 } }
         for _, p in ipairs(M.ROOT_PATHS) do
-            for _, cls in ipairs(M.ROOT_CLASSES) do
-                local ok, e = pcall(function() return jm:GetEntryByString(p, cls) end)
-                if ok and e ~= nil and pcall(function() return e:GetId() end) then
-                    if not job.seenRoot[p] then job.seenRoot[p] = true job.roots[#job.roots + 1] = { entry = e, path = p } end
-                    break
-                end
+            local e = findRoot(jm, p)
+            if e ~= nil and not job.seenRoot[p] then
+                job.seenRoot[p] = true
+                job.roots[#job.roots + 1] = { entry = e, path = p }
             end
         end
         if #job.roots > 0 then
@@ -148,43 +155,61 @@ function M.new(opts)
         end
     end
 
+    local function readQuestRow(jm, it)
+        local row = { path = it.path }
+        local ok = pcall(function()
+            local h = jm:GetEntryHash(it.entry)
+            row.hash = h
+            row.state = enumName(jm:GetEntryState(it.entry))
+            row.type = enumName(it.entry:GetType())
+            local okE, ep1 = pcall(function() return jm:IsEp1Entry(it.entry) end)
+            if okE and type(ep1) == "boolean" then row.ep1 = ep1 else row.ep1 = it.path:sub(1, 4) == "ep1/" end
+        end)
+        return ok, row
+    end
+
+    local function visitQuest(job, it)
+        local result = job.result
+        local ok, row = readQuestRow(job.jm, it)
+        if not ok then
+            result.errors = result.errors + 1
+        elseif row.state == "" or row.state == "Undefined" then
+            result.skipped = result.skipped + 1
+        else
+            result.records[#result.records + 1] = row
+        end
+    end
+
+    local function pushChildren(job, it, kids)
+        local result = job.result
+        for j = #kids, 1, -1 do
+            local okId, id = pcall(function() return kids[j]:GetId() end)
+            if okId then
+                job.stack[#job.stack + 1] = { entry = kids[j], path = it.path .. "/" .. tostring(id), depth = it.depth + 1 }
+            else
+                result.errors = result.errors + 1
+            end
+        end
+    end
+
+    local function visitFolder(job, it)
+        job.seen[it.path] = true
+        local ok, kids = pcall(getChildren, job.jm, it.entry, job.filter)
+        if not ok then
+            job.result.errors = job.result.errors + 1
+        else
+            pushChildren(job, it, kids)
+        end
+    end
+
     local function visit(job, it)
-        local jm, result = job.jm, job.result
         local okC, class = pcall(className, it.entry)
         if not okC then
-            result.errors = result.errors + 1
+            job.result.errors = job.result.errors + 1
         elseif class == M.QUEST_CLASS then
-            local row = { path = it.path }
-            local ok = pcall(function()
-                local h = jm:GetEntryHash(it.entry)
-                row.hash = h
-                row.state = enumName(jm:GetEntryState(it.entry))
-                row.type = enumName(it.entry:GetType())
-                local okE, ep1 = pcall(function() return jm:IsEp1Entry(it.entry) end)
-                if okE and type(ep1) == "boolean" then row.ep1 = ep1 else row.ep1 = it.path:sub(1, 4) == "ep1/" end
-            end)
-            if not ok then
-                result.errors = result.errors + 1
-            elseif row.state == "" or row.state == "Undefined" then
-                result.skipped = result.skipped + 1
-            else
-                result.records[#result.records + 1] = row
-            end
+            visitQuest(job, it)
         elseif class:find("Folder", 1, true) and it.depth < M.MAX_DEPTH and not job.seen[it.path] then
-            job.seen[it.path] = true
-            local ok, kids = pcall(getChildren, jm, it.entry, job.filter)
-            if not ok then
-                result.errors = result.errors + 1
-            else
-                for j = #kids, 1, -1 do
-                    local okId, id = pcall(function() return kids[j]:GetId() end)
-                    if okId then
-                        job.stack[#job.stack + 1] = { entry = kids[j], path = it.path .. "/" .. tostring(id), depth = it.depth + 1 }
-                    else
-                        result.errors = result.errors + 1
-                    end
-                end
-            end
+            visitFolder(job, it)
         end
     end
 
