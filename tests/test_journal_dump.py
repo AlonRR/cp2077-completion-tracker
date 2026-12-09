@@ -235,6 +235,47 @@ def test_no_coroutine_in_the_probe():
     assert "coroutine." not in text
 
 
+class Sim:
+    def __init__(self, S, folder):
+        self.S = S
+        self.folder = folder
+
+    def set(self, **kw):
+        for k, v in kw.items():
+            if k in ("pre", "hasPlayer"):
+                self.S[k] = v
+            else:
+                self.S["sc"][k] = v
+
+    def run(self, seconds):
+        self.S["run"](seconds)
+
+    def step(self):
+        self.S["step"]()
+
+    def children_asked(self):
+        return [self.S["childOf"][i] for i in range(1, len(self.S["childOf"]) + 1)]
+
+    def by_string(self):
+        return [self.S["byString"][i] for i in range(1, len(self.S["byString"]) + 1)]
+
+    def max_children_per_frame(self):
+        return max(self.S["perFrame"][k] for k in self.S["perFrame"])
+
+    def ready(self):
+        self.set(pre=False, hasPlayer=True)
+
+    def calls(self):
+        return [self.S["calls"][i] for i in range(1, len(self.S["calls"]) + 1)]
+
+    def child_filter(self):
+        f = self.S["childFilter"]
+        return {k: f[k] for k in ("inactive", "active", "succeeded", "failed")}
+
+    def expected(self):
+        return self.S["expected"]
+
+
 @pytest.fixture
 def sim(tmp_path, monkeypatch):
     monkeypatch.chdir(tmp_path)
@@ -244,47 +285,7 @@ def sim(tmp_path, monkeypatch):
     with open(PROBE, encoding="utf-8") as f:
         lua.execute(f.read())
     lua.eval("SIM.handlers.onInit and SIM.handlers.onInit()")
-    S = lua.eval("SIM")
-
-    class Sim:
-        folder = tmp_path
-
-        def set(self, **kw):
-            for k, v in kw.items():
-                if k in ("pre", "hasPlayer"):
-                    S[k] = v
-                else:
-                    S["sc"][k] = v
-
-        def run(self, seconds):
-            S["run"](seconds)
-
-        def step(self):
-            S["step"]()
-
-        def children_asked(self):
-            return [S["childOf"][i] for i in range(1, len(S["childOf"]) + 1)]
-
-        def by_string(self):
-            return [S["byString"][i] for i in range(1, len(S["byString"]) + 1)]
-
-        def max_children_per_frame(self):
-            return max(S["perFrame"][k] for k in S["perFrame"])
-
-        def ready(self):
-            self.set(pre=False, hasPlayer=True)
-
-        def calls(self):
-            return [S["calls"][i] for i in range(1, len(S["calls"]) + 1)]
-
-        def child_filter(self):
-            f = S["childFilter"]
-            return {k: f[k] for k in ("inactive", "active", "succeeded", "failed")}
-
-        def expected(self):
-            return S["expected"]
-
-    return Sim()
+    return Sim(lua.eval("SIM"), tmp_path)
 
 
 def read_tsv(folder):
