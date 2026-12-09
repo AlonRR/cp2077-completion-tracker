@@ -84,7 +84,7 @@ vehicle offers in the total, Count mod quests in the total.
   The 2.5-era Nomad saves with mod quests have two thumbnails of V in a low-cut top; the 2.31-era saves have only
   place thumbnails and no Mods line.
 - **Uploaded 8 Dec 2026:** `ours-only-journal` and `with-mods-load-game-older-saves` (1920x1080, clean thumbnails). The
-  Mods-line shot waits on the owner's choice; a copy with the thumbnail column cropped off is
+  Mods-line shot: the owner chose the cropped copy (D30 (a), 8 Dec 2026); a copy with the thumbnail column cropped off is
   `out/nexus-shots/with-mods-load-game-no-thumbs.png` (1365x1080).
 
 - The user's account and the upload are the user's own steps; the zip is `out/completion_tracker_cet.zip` built with
