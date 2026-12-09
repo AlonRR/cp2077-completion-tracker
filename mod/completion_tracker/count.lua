@@ -82,19 +82,18 @@ function M.count(records, opts)
     for _, n in ipairs(M.CATEGORIES) do cats[n] = bucket() end
     local catOf = {} -- hash -> category, for objective mode
 
-    for _, r in ipairs(records or {}) do
+    local function countRecord(r)
         local path = (r.path or ""):gsub("^/+", "")
         local c, excluded, unknown = classify(path, r.ep1, opts)
         local dlcOff = not opts.dlc_installed and (c == "ep1" or (c == "mods" and r.ep1))
-        if not excluded and not dlcOff then
-            if unknown then unclassified[#unclassified + 1] = path end
-            catOf[r.hash] = c
-            if units[c] ~= "objective" then
-                add(cats[c], r.state)
-                if inTotal(c) then add(overall, r.state) end
-            end
-        end
+        if excluded or dlcOff then return end
+        if unknown then unclassified[#unclassified + 1] = path end
+        catOf[r.hash] = c
+        if units[c] == "objective" then return end
+        add(cats[c], r.state)
+        if inTotal(c) then add(overall, r.state) end
     end
+    for _, r in ipairs(records or {}) do countRecord(r) end
 
     for _, o in ipairs(opts.objectives or {}) do
         local c = catOf[o.parent_hash]
