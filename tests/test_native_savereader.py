@@ -424,3 +424,69 @@ def test_find_save_folder_dash_means_an_empty_field_not_the_text_dash(cli, tmp_p
 def test_wrong_argument_counts_are_a_usage_error(cli, tmp_path, args):
     r = subprocess.run([str(cli), *args], capture_output=True, text=True, cwd=tmp_path)
     assert r.returncode == 1 and r.stdout.startswith("ERROR\tusage")
+
+
+# --- the metadata JSON reader (scan.cpp Json::Value and ReadMetadata): what it accepts and rejects -------------------
+
+def meta_folder(tmp_path, raw, name="ManualSave-1"):
+    return make_folder(tmp_path, name, random_states(2, with_ep1=False), raw_meta=raw)
+
+
+def nested_arrays(levels):
+    return "[" * levels + "1" + "]" * levels
+
+
+def test_metadata_nesting_is_accepted_to_depth_64_and_rejected_beyond(cli, tmp_path):
+    # a member's value is depth 1, so an array nested 63 deep around a number puts the number at depth 64
+    ok = sidecar(cli, meta_folder(tmp_path, '{"x": %s, "additionalContentIds": ["EP1"]}' % nested_arrays(63), "A-1"))
+    assert ok["warnings"] == [] and ok["dlc_ep1"] is True
+    too_deep = sidecar(cli, meta_folder(tmp_path, '{"x": %s, "additionalContentIds": ["EP1"]}' % nested_arrays(64), "A-2"))
+    assert len(too_deep["warnings"]) == 1 and too_deep["dlc_ep1"] is False
+
+
+def test_metadata_number_right_before_a_closing_bracket(cli, tmp_path):
+    got = sidecar(cli, meta_folder(tmp_path, '{"nums": [1, 2], "additionalContentIds": ["EP1"]}'))
+    assert got["warnings"] == [] and got["dlc_ep1"] is True
+
+
+def test_metadata_with_a_missing_value_is_not_json(cli, tmp_path):
+    got = sidecar(cli, meta_folder(tmp_path, '{"level": , "additionalContentIds": ["EP1"]}'))
+    assert len(got["warnings"]) == 1 and got["dlc_ep1"] is False
+
+
+def test_metadata_after_a_byte_order_mark_is_read(cli, tmp_path):
+    got = sidecar(cli, meta_folder(tmp_path, chr(0xFEFF) + '{"additionalContentIds": ["EP1"]}'))
+    assert got["warnings"] == [] and got["dlc_ep1"] is True
+
+
+def test_the_first_metadata_file_in_name_order_is_the_one_read(cli, tmp_path):
+    folder = meta_folder(tmp_path, '{"additionalContentIds": []}')  # metadata.9.json: no EP1
+    (folder / "metadata.1.json").write_text('{"additionalContentIds": ["EP1"]}', encoding="utf-8")
+    assert sidecar(cli, folder)["dlc_ep1"] is True
+
+
+def test_a_unicode_escape_in_the_saved_name_is_one_character_for_the_name_lookup(cli, tmp_path):
+    d = tmp_path / "saves"
+    d.mkdir()
+    f = d / "Escaped-1"
+    f.mkdir()
+    raw = '{"Data": {"metadata": {"name": "ab' + chr(92) + 'u0041c", "playthroughID": "p1", "playTime": 5}}}'
+    (f / "metadata.9.json").write_text(raw, encoding="utf-8")
+    assert run_cli(cli, "--find", d, "ab?c", "-", 0) == "Escaped-1"  # a \uXXXX is kept as a single "?"
+
+
+def test_metadata_that_is_not_an_object_is_a_warning(cli, tmp_path):
+    got = sidecar(cli, meta_folder(tmp_path, '{"Data": {"metadata": 5}}'))
+    assert len(got["warnings"]) == 1 and "not an object" in got["warnings"][0] and got["dlc_ep1"] is False
+
+
+def test_a_data_wrapper_without_metadata_is_a_warning(cli, tmp_path):
+    got = sidecar(cli, meta_folder(tmp_path, '{"Data": {"other": 1}, "additionalContentIds": ["EP1"]}'))
+    assert len(got["warnings"]) == 1 and "no metadata in Data" in got["warnings"][0] and got["dlc_ep1"] is False
+
+
+def test_a_file_called_metadata_dot_dot_json_is_not_a_metadata_file(cli, tmp_path):
+    folder = make_folder(tmp_path, "ManualSave-1", random_states(2, with_ep1=False))
+    (folder / "metadata..json").write_text('{"additionalContentIds": ["EP1"]}', encoding="utf-8")
+    got = sidecar(cli, folder)
+    assert got["dlc_ep1"] is False and any("no metadata json" in w for w in got["warnings"])
