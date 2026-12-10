@@ -86,6 +86,9 @@ vehicle offers in the total, Count mod quests in the total.
 - **Uploaded 8 Dec 2026:** `ours-only-journal` and `with-mods-load-game-older-saves` (1920x1080, clean thumbnails). The
   Mods-line shot: the owner chose the cropped copy (D30 (a), 8 Dec 2026), uploaded 9 Dec as the third image; a copy with the thumbnail column cropped off is
   `out/nexus-shots/with-mods-load-game-no-thumbs.png` (1365x1080).
+- **Published 10 Dec 2026 (A31):** mod 40732 is live at https://www.nexusmods.com/cyberpunk2077/mods/40732, with
+  version 1.0.0, one file and three images. The publish dialog's "credit original authors" step was already covered
+  by the RED4ext.SDK credit on Permissions.
 
 - The user's account and the upload are the user's own steps; the zip is `out/completion_tracker_cet.zip` built with
   `uv run python scripts/build_mod.py --plugin` from a tagged commit.
