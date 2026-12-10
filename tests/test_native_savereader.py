@@ -402,3 +402,25 @@ def test_lz4_a_length_cut_off_by_the_end_of_the_block_is_an_error(cli, tmp_path)
     after = b"\x00" + b"z" * 15 + b"\x01\x00"
     code, out = run(cli, save_with_raw_chunk(b"\xf0", 19, after), tmp_path)
     assert code == 1 and "LZ4 failed" in out
+
+
+def test_find_save_folder_dash_means_an_empty_field_not_the_text_dash(cli, tmp_path):
+    d = saves_dir(tmp_path)
+    f = d / "Odd-1"
+    f.mkdir()
+    (f / "metadata.9.json").write_text(json.dumps({"Data": {"metadata": {"name": "-", "playthroughID": "-",
+                                                                          "playTime": 300.0}}}))
+    assert run_cli(cli, "--find", d, "-", "-", 300) == ""  # neither the name nor the playthrough is the text "-"
+    assert run_cli(cli, "--find", d, "-", "p1", 300) == ""
+    assert run_cli(cli, "--find", d, "Odd-1", "-", 0) == ""  # the saved name is "-", so "Odd-1" finds nothing either
+
+
+@pytest.mark.parametrize("args", [
+    ["a.dat", "b.dat"],                                   # two plain arguments
+    ["--find", "dir", "-", "p1", "200", "extra"],         # a mode with one argument too many
+    ["--switches", "settings.json", "extra"],
+    ["--queue", "extra"],
+])
+def test_wrong_argument_counts_are_a_usage_error(cli, tmp_path, args):
+    r = subprocess.run([str(cli), *args], capture_output=True, text=True, cwd=tmp_path)
+    assert r.returncode == 1 and r.stdout.startswith("ERROR\tusage")
