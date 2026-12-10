@@ -264,3 +264,9 @@ def test_mods_in_objective_mode_follow_the_same_total_rule(run):
 def test_categories_list_ends_with_mods(run):
     names = [run.mod.CATEGORIES[i] for i in range(1, 9)]
     assert names == ["main", "side", "gigs", "ncpd", "cyberpsycho", "ep1", "other", "mods"]
+
+
+def test_mod_quests_stay_out_of_the_total_when_switched_off_explicitly(run):
+    res = mods_run(run, [rec("quests/main_quest/q1"), rec(MODQ), rec(MODQ + "2", "Failed")], count_mod_quests=False)
+    assert cat(res, "mods") == (2, 2, 1)
+    assert (res.overall.done, res.overall.total, res.overall.failed) == (1, 1, 0)
