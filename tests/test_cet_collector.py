@@ -267,3 +267,76 @@ def test_the_game_clock_going_back_alone_still_collects_again(sim):
     sim.S_["gameT"] = 1000
     sim.run(10)
     assert sim.done() == 2
+
+
+def build_one(sim, *paths):
+    entries = ",".join(f'{{ path = "{p}", type = "SideQuest", state = "Active" }}' for p in paths)
+    sim.lua_.execute("SIM.build({" + entries + "})")
+
+
+def deep_quest(folders):
+    return "quests/" + "/".join(f"f{i}" for i in range(1, folders + 1)) + "/q"
+
+
+def test_folders_are_expanded_down_to_the_depth_limit_and_no_further(sim):
+    # the root "quests" is depth 0, so f11 is at depth 11 (expanded) and f12 at depth 12 (not expanded)
+    build_one(sim, deep_quest(11), deep_quest(12), "quests/side_quest/top")
+    sim.ready()
+    sim.run(10)
+    paths = [r.split("|")[0] for r in sim.recs()]
+    assert deep_quest(11) in paths
+    assert deep_quest(12) not in paths
+    assert "quests/side_quest/top" in paths
+
+
+def test_a_folder_listed_twice_is_walked_once(sim):
+    build_one(sim, "quests/a/q1", "quests/a/q2")
+    sim.lua_.execute(
+        "local jm = Game.GetJournalManager()\n"
+        "local orig = jm.GetChildren\n"
+        "jm.GetChildren = function(self, e, f)\n"
+        "    local out = orig(self, e, f)\n"
+        '    if e:GetId() == "quests" then out[#out + 1] = out[1] end\n'
+        "    return out\n"
+        "end")
+    sim.ready()
+    sim.run(10)
+    assert sorted(r.split("|")[0] for r in sim.recs()) == ["quests/a/q1", "quests/a/q2"]
+
+
+def test_records_come_in_journal_order(sim):
+    build_one(sim, "quests/a/q1", "quests/a/q2", "quests/a/q3", "quests/b/q4")
+    sim.ready()
+    sim.run(10)
+    recs = sim.result()["records"]
+    assert [recs[i]["path"] for i in range(1, 5)] == ["quests/a/q1", "quests/a/q2", "quests/a/q3", "quests/b/q4"]
+
+
+def test_a_root_whose_id_cannot_be_read_is_skipped_for_the_next_class(sim):
+    sim.lua_.execute(
+        "local jm = Game.GetJournalManager()\n"
+        "local orig = jm.GetEntryByString\n"
+        "jm.GetEntryByString = function(self, p, cls)\n"
+        '    if cls == "gameJournalPrimaryFolderEntry" then return { GetId = function() error("no id") end } end\n'
+        "    return orig(self, p, cls)\n"
+        "end")
+    sim.ready()
+    sim.run(10)
+    assert len(sim.recs()) == 9
+    assert sim.result()["errors"] == 0
+
+
+def test_ep1_flag_falls_back_to_the_path_when_the_game_gives_no_boolean(sim):
+    sim.lua_.execute("Game.GetJournalManager().IsEp1Entry = function() return nil end")
+    sim.ready()
+    sim.run(10)
+    flags = {r.split("|")[0]: r.split("|")[3] for r in sim.recs()}
+    assert flags["ep1/quests/main_quest/q301_pl"] == "true"
+    assert flags["quests/main_quest/q001_main"] == "false"
+
+
+def test_ep1_flag_follows_the_game_when_it_gives_a_boolean(sim):
+    sim.lua_.execute("Game.GetJournalManager().IsEp1Entry = function() return false end")
+    sim.ready()
+    sim.run(10)
+    assert {r.split("|")[3] for r in sim.recs()} == {"false"}
