@@ -75,3 +75,56 @@ def test_negative_signed_hash_in_tsv(tmp_path, capsys):
     load().main([str(node), str(tsv)])
     out = capsys.readouterr().out
     assert "matched by hash: 1" in out and "state agree: 1" in out
+
+
+def test_wrong_argument_count_prints_usage(tmp_path, capsys):
+    mod = load()
+    assert mod.main([]) == 0
+    assert capsys.readouterr().out.startswith("usage:")
+    assert mod.main(["a", "b", "c"]) == 0
+    assert capsys.readouterr().out.startswith("usage:")
+
+
+def test_unhashed_row_is_counted(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(1, 2)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2 + "a\t1\tp\tq\tActive\t\tA\t\nb\tzz\tp\tq\tActive\t\tB\t\n", encoding="utf-8")
+    load().main([str(node), str(tsv)])
+    out = capsys.readouterr().out
+    assert "tsv rows without a usable hash: 1" in out
+    assert "matched by hash: 1" in out
+
+
+def test_header_only_tsv_stops_before_the_match_report(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(1, 2)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2, encoding="utf-8")
+    assert load().main([str(node), str(tsv)]) == 0
+    out = capsys.readouterr().out
+    assert "entries in tsv: 0" in out
+    assert "matched by hash" not in out and "no hash column" not in out
+
+
+def test_tail_bytes_line_counts_bytes_not_entries(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(1, 2), (2, 2), (3, 2)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2, encoding="utf-8")
+    load().main([str(node), str(tsv)])
+    out = capsys.readouterr().out
+    assert "entries in node: 3" in out
+    assert "node bytes after the tracked quest: 0" in out
+
+
+def test_differing_state_is_listed_and_agreeing_is_not(tmp_path, capsys):
+    node = tmp_path / "J.bin"
+    write_node(node, [(1, 2), (2, 3)])
+    tsv = tmp_path / "d.tsv"
+    tsv.write_text(V2 + "a\t1\tp\tq\tActive\t\tA\t\nb\t2\tp\tq\tActive\t\tB\t\n", encoding="utf-8")
+    load().main([str(node), str(tsv)])
+    out = capsys.readouterr().out
+    diff_lines = [ln for ln in out.splitlines() if ln.startswith("  differ:")]
+    assert len(diff_lines) == 1
+    assert "hash 2 " in diff_lines[0] and "tsv=Active" in diff_lines[0] and "id=b" in diff_lines[0]
