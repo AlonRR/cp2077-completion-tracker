@@ -692,3 +692,64 @@ def test_no_output_until_the_walk_has_finished(sim):
     assert not list(sim.folder.iterdir()), "files written while the walk is still running"
     sim.run(20)
     assert (sim.folder / "journal_dump.done").read_text() == "ok"
+
+
+@pytest.fixture
+def sim_lua(tmp_path, monkeypatch):
+    """Like `sim`, but also returns the Lua runtime, to wrap a method of the simulated journal manager."""
+    monkeypatch.chdir(tmp_path)
+    lua = lupa.LuaRuntime(unpack_returned_tuples=True)
+    lua.execute(PRELUDE)
+    lua.execute(CET_LIBS)
+    with open(PROBE, encoding="utf-8") as f:
+        lua.execute(f.read())
+    lua.eval("SIM.handlers.onInit and SIM.handlers.onInit()")
+    return lua, Sim(lua.eval("SIM"), tmp_path)
+
+
+FIRST_CHILDREN_TWICE = """
+local jm = Game.GetJournalManager()
+local orig, first = jm.GetChildren, true
+jm.GetChildren = function(self, e, f)
+    local out = orig(self, e, f)
+    if first and #out > 0 then first = false out[#out + 1] = out[1] end
+    return out
+end
+"""
+
+
+def test_an_entry_listed_twice_gets_one_tree_row(sim_lua):
+    lua, sim = sim_lua
+    lua.execute(FIRST_CHILDREN_TWICE)
+    sim.ready()
+    sim.run(10)
+    _, rows = read_tree(sim.folder)
+    keys = [(r["hash"], r["path"]) for r in rows]
+    assert len(keys) == len(set(keys))
+    assert len(rows) == 29
+
+
+def test_a_child_whose_id_cannot_be_read_gets_a_question_mark_in_its_path(sim_lua):
+    lua, sim = sim_lua
+    lua.execute(
+        "local jm = Game.GetJournalManager()\n"
+        "local orig, done = jm.GetChildren, false\n"
+        "jm.GetChildren = function(self, e, f)\n"
+        "    local out = orig(self, e, f)\n"
+        "    if not done and #out > 0 then done = true out[1].GetId = function() error('no id') end end\n"
+        "    return out\n"
+        "end")
+    sim.ready()
+    sim.run(10)
+    _, rows = read_tree(sim.folder)
+    assert any(r["path"].endswith("/?") for r in rows)
+
+
+def test_two_errors_on_one_tree_row_are_joined_with_a_bar(sim):
+    sim.set(ep1Errors=True, noChildrenOn="sts_wat_02")
+    sim.ready()
+    sim.run(10)
+    _, rows = read_tree(sim.folder)
+    err = {r["id"]: r for r in rows}["sts_wat_02"]["err"]
+    assert "IsEp1Entry" in err and "GetChildren" in err
+    assert " | " in err
