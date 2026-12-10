@@ -8,12 +8,13 @@ reader, which stays the reference: the two must agree entry for entry.
 import os
 import random
 import shutil
+import struct
 import subprocess
 from pathlib import Path
 
 import pytest
 
-from tests.synth_save import journal_payload, make_save
+from tests.synth_save import journal_payload, make_save, name_bytes, packed_int
 from tracker.save_container import find_node
 from tracker.save_journal import parse_journal_node
 
@@ -355,3 +356,49 @@ def test_queue_unknown_ticket_and_result_cap(cli):
     assert out[-3:] == ["-", "done:300", "-"]  # 300 untaken results: the oldest were evicted at 256
 
 
+
+
+def save_with_raw_chunk(compressed, dsize, after=b""):
+    """A one-chunk container whose single 4ZLX chunk holds `compressed` as given (a hand-made, possibly invalid LZ4
+    block) and claims to unpack to dsize bytes. `after` is
+    placed between the chunk and the node table, so it is the file's next bytes after the chunk."""
+    base = 200
+    chunk = b"4ZLX" + struct.pack("<I", dsize) + compressed
+    head = b"VASC" + b"\x15\x01\x00\x00" + b"\x00" * 19 + b"FZLC" + struct.pack("<I", 1)
+    head += struct.pack("<III", base, len(chunk), dsize)
+    head += b"\x00" * (base - len(head))
+    nodes = b"EDON" + packed_int(1) + name_bytes("JournalManager") + struct.pack("<iiii", -1, -1, base, dsize)
+    return head + chunk + after + nodes + struct.pack("<I", base + len(chunk) + len(after)) + b"ENOD"
+
+
+def test_lz4_match_offset_zero_is_rejected(cli, tmp_path):
+    # one literal "a", then a match with offset 0 (illegal) of length 4: five bytes, exactly the claimed size
+    code, out = run(cli, save_with_raw_chunk(b"\x10a\x00\x00", 5), tmp_path)
+    assert code == 1 and out.startswith("ERROR\t") and "LZ4 failed" in out
+
+
+def lz4_is_accepted(cli, tmp_path, compressed, dsize):
+    """True when the container's chunk unpacks to dsize bytes. The unpacked bytes are not a journal, so the run still
+    ends in an error, but a different one than "LZ4 failed"."""
+    code, out = run(cli, save_with_raw_chunk(compressed, dsize), tmp_path)
+    assert code == 1 and out.startswith("ERROR\t")
+    return "LZ4 failed" not in out
+
+
+def test_lz4_a_match_that_ends_the_block_and_fills_the_output_is_accepted(cli, tmp_path):
+    # literal "a", offset 1, match length 4: the two offset bytes are the last two of the block, the match the last bytes
+    # of the output
+    assert lz4_is_accepted(cli, tmp_path, b"\x10a\x01\x00", 5)
+
+
+def test_lz4_length_byte_251_ends_a_literal_length(cli, tmp_path):
+    # token 0xF0 + length byte 0xFB: 15 + 251 = 266 literals, then the block ends. Only a 255 continues the length.
+    assert lz4_is_accepted(cli, tmp_path, b"\xf0\xfb" + b"x" * 266, 266)
+
+
+def test_lz4_a_length_cut_off_by_the_end_of_the_block_is_an_error(cli, tmp_path):
+    # token 0xF0 asks for a length byte but the block ends. The bytes that follow in the file would complete a
+    # valid-looking 19-byte block (15 literals, offset 1, match 4) if the decoder read past the block's end.
+    after = b"\x00" + b"z" * 15 + b"\x01\x00"
+    code, out = run(cli, save_with_raw_chunk(b"\xf0", 19, after), tmp_path)
+    assert code == 1 and "LZ4 failed" in out
