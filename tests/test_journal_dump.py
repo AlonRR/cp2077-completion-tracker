@@ -753,3 +753,23 @@ def test_two_errors_on_one_tree_row_are_joined_with_a_bar(sim):
     err = {r["id"]: r for r in rows}["sts_wat_02"]["err"]
     assert "IsEp1Entry" in err and "GetChildren" in err
     assert " | " in err
+
+
+def test_depth_limit_holds_even_if_the_chain_never_ends(sim_lua):
+    # a bounded form of test_tree_depth_limited_to_six_below_a_start: the journal stops answering after 60 child
+    # requests, so a walk that ignores the depth limit ends with too many deep rows instead of never ending
+    lua, sim = sim_lua
+    lua.execute(
+        "local jm = Game.GetJournalManager()\n"
+        "local orig, n = jm.GetChildren, 0\n"
+        "jm.GetChildren = function(self, e, f)\n"
+        "    n = n + 1\n"
+        "    if n > 60 then error('request budget spent') end\n"
+        "    return orig(self, e, f)\n"
+        "end")
+    sim.set(deepChain=True)
+    sim.ready()
+    sim.run(10)
+    _, rows = read_tree(sim.folder)
+    deep = sorted(int(r["depth"]) for r in rows if r["id"].startswith("deep"))
+    assert deep == [1, 2, 3, 4, 5, 6]
