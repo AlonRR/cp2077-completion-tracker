@@ -26,6 +26,8 @@ recorded here with its date.
 | D39 | Keyboard and pad on the journal tab's category rows | (a) added after the load test of the mouse-only build: the tester's report of what up/down does there finds the game's list-navigation input to hook (12 Dec). The six static tests of the old look were removed with the user's approval (A38, 12 Dec). |
 | D41 | Journal tab placement across screen shapes | (a) fixed places for 16:9 first; following other aspect ratios (ultrawide, 16:10) is a later round (12 Dec). |
 | D42 | Load panel text size | (a) 34 on one line per category, not D16's place-name size of 42, which does not fit "Phantom Liberty", its count and % beside the list (12 Dec). Amends D16. |
+| D43 | The live count never arriving (load tests 2 and 3; test 1 got it with the same counting code) | (a) a diagnostic build that logs each counting step, to find where it stops before fixing (12 Dec). |
+| D44 | The load-row text after three failed rounds (nothing shown, then drawn over the place name, then nothing) | (c) keep trying, no round limit (12 Dec). |
 | | Colours for D34-D36 | bound to the game's theme (`main_colors.inkstyle`, `MainColors.*`) instead of a fixed colour, as the game's own load screen binds its frames (12 Dec). |
 
 ## Consequences of the answers
