@@ -1,13 +1,17 @@
 module CompletionTracker
 
-// D7: a percentage chip at each load-save row's right, and a details panel at the screen's right for the selected save.
-// Sidecars are read once when the menu opens (SidecarStore.Reload) and served from the cache; a row with none shows a dash.
+// D35 and D36 (12 Dec 2026): each load-save row gets "Completion" and the % in its info line, after the place name, in the
+// row's own label and value looks; the details panel is a themed, framed panel (DetailsPanel.reds). Sidecars are read once
+// when the menu opens (SidecarStore.Reload) and served from the cache; a row with none shows nothing at all.
 
 @addField(LoadListItem)
-private let m_ctChip: wref<inkText>;
+private let m_ctRow: wref<inkWidget>;
+
+@addField(LoadListItem)
+private let m_ctValue: wref<inkText>;
 
 @addField(LoadGameMenuGameController)
-private let m_ctPanel: wref<inkText>;
+private let m_ctPanel: ref<CTDetailsView>;
 
 @wrapMethod(LoadGameMenuGameController)
 protected cb func OnInitialize() -> Bool {
@@ -15,20 +19,68 @@ protected cb func OnInitialize() -> Bool {
   let store = SidecarStore.Get();
   if IsDefined(store) {
     store.Reload();
-    let panel = new inkText();
-    panel.SetName(n"ctDetails");
-    panel.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
-    panel.SetFontStyle(n"Regular");
-    panel.SetFontSize(42);
-    panel.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
-    panel.SetAnchor(inkEAnchor.CenterRight);
-    panel.SetAnchorPoint(new Vector2(1.0, 0.5));
-    panel.SetMargin(new inkMargin(0.0, 0.0, 80.0, 0.0));
-    panel.Reparent(this.GetRootCompoundWidget());
+    // 460 wide, 40 from the right edge of the 3840-unit screen: its left edge stays right of the list's red rule (D36)
+    let panel = CTDetailsView.Create(460.0);
+    let root = panel.Root();
+    root.SetAnchor(inkEAnchor.CenterRight);
+    root.SetAnchorPoint(new Vector2(1.0, 0.5));
+    root.SetMargin(new inkMargin(0.0, 0.0, 40.0, 0.0));
+    root.Reparent(this.GetRootCompoundWidget());
     this.m_ctPanel = panel;
     store.SetPanel(panel, this);
   }
   return result;
+}
+
+// The row is made once per list item: a horizontal pair (label, value) put into the place name's own container, right after
+// the place name (m_type, the location, loadGameMenu.script line 1018). Its font style, size and colour are copied from the
+// level label and the level value of the same row. Load tests 4b and 5 found anchors and alignment ignored on the row's
+// root; a child of the info line's own container needs neither.
+@addMethod(LoadListItem)
+private func CTBuildRow() {
+  if IsDefined(this.m_ctRow) {
+    return;
+  }
+  let place = inkWidgetRef.Get(this.m_type);
+  let labelSrc = inkWidgetRef.Get(this.m_characterLevelLabel) as inkText;
+  let valueSrc = inkWidgetRef.Get(this.m_characterLevel) as inkText;
+  if !IsDefined(place) || !IsDefined(labelSrc) || !IsDefined(valueSrc) {
+    return;
+  }
+  let parent = place.GetParentWidget() as inkCompoundWidget;
+  if !IsDefined(parent) {
+    return;
+  }
+  let row = new inkHorizontalPanel();
+  row.SetName(n"ctCompletion");
+  row.SetFitToContent(true);
+  row.SetMargin(new inkMargin(24.0, 0.0, 0.0, 0.0));
+  let label = new inkText();
+  label.SetName(n"ctLabel");
+  label.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+  label.SetFontStyle(labelSrc.GetFontStyle());
+  label.SetFontSize(labelSrc.GetFontSize());
+  label.SetTintColor(labelSrc.GetTintColor());
+  label.SetFitToContent(true);
+  label.SetText("Completion");
+  label.Reparent(row);
+  let value = new inkText();
+  value.SetName(n"ctValue");
+  value.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
+  value.SetFontStyle(valueSrc.GetFontStyle());
+  value.SetFontSize(valueSrc.GetFontSize());
+  value.SetTintColor(valueSrc.GetTintColor());
+  value.SetFitToContent(true);
+  value.SetMargin(new inkMargin(10.0, 0.0, 0.0, 0.0));
+  value.Reparent(row);
+  let index = parent.GetChildIndex(place);
+  if index >= 0 {
+    row.Reparent(parent, index + 1);
+  } else {
+    row.Reparent(parent);
+  }
+  this.m_ctRow = row;
+  this.m_ctValue = value;
 }
 
 @wrapMethod(LoadListItem)
@@ -38,36 +90,26 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
   if !IsDefined(store) {
     return;
   }
-  if !IsDefined(this.m_ctChip) {
-    let chip = new inkText();
-    chip.SetName(n"ctChip");
-    chip.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
-    chip.SetFontStyle(n"Medium");
-    chip.SetFontSize(48);
-    chip.SetTintColor(new HDRColor(1.1761, 0.8809, 0.2, 1.0));
-    chip.SetAnchor(inkEAnchor.CenterRight);
-    chip.SetAnchorPoint(new Vector2(1.0, 0.5));
-    // the anchor was ignored (4b: top-left); HAlign moves it right, VAlign is ignored (5: under "Version 2.5"), kept there (D17 (a))
-    chip.SetHAlign(inkEHorizontalAlign.Right);
-    chip.SetVAlign(inkEVerticalAlign.Center);
-    chip.SetMargin(new inkMargin(0.0, 16.0, 24.0, 0.0));  // top 16: clear "Version 2.5" (load test 6)
-    chip.Reparent(this.GetRootCompoundWidget());
-    this.m_ctChip = chip;
+  this.CTBuildRow();
+  if !IsDefined(this.m_ctRow) {
+    return;
   }
   let found = store.Lookup(metadata);
   let has = IsDefined(found) && IsDefined(found.figures);
-  this.m_ctChip.SetText(CompletionFormat.ChipText(has, has ? found.figures.overall.pct10 : -1));
-  this.m_ctChip.SetVisible(store.ShowOnLoadScreen());
+  let text = CompletionFormat.RowValueText(has, has ? found.figures.overall.pct10 : -1);
+  this.m_ctValue.SetText(text);
+  // no figures, the setting off, or a row without a place name (the game hides it): nothing shows, not even a dash
+  this.m_ctRow.SetVisible(NotEquals(text, "") && store.ShowOnLoadScreen() && inkWidgetRef.IsVisible(this.m_type));
 }
 
 // Polling the plugin rides a short fade on the panel: each finished fade asks for the result once, then fades again while
 // the scan runs (OnFinish callbacks, as loadGameMenu.script uses them). The fade doubles as the "reading" cue.
 @addMethod(LoadGameMenuGameController)
 public func CTStartPoll() -> Bool {
-  let panel = this.m_ctPanel;
-  if !IsDefined(panel) {
+  if !IsDefined(this.m_ctPanel) {
     return false;
   }
+  let panel = this.m_ctPanel.Root();
   let def = new inkAnimDef();
   let fade = new inkAnimTransparency();
   fade.SetStartTransparency(1.0);
@@ -90,7 +132,7 @@ protected cb func OnCTPoll(proxy: ref<inkAnimProxy>) -> Bool {
       store.StopPolling();
     }
   } else if IsDefined(this.m_ctPanel) {
-    this.m_ctPanel.SetOpacity(1.0);
+    this.m_ctPanel.Root().SetOpacity(1.0);
   }
   return true;
 }

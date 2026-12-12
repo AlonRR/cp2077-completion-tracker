@@ -6,7 +6,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 REDS_DIR = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
 FILES = ["CompletionSystem.reds", "Format.reds", "SidecarStore.reds", "JournalHeader.reds", "LoadScreen.reds",
-         "Plugin.reds"]
+         "Plugin.reds", "DetailsPanel.reds"]
 STORAGE_NAME = "CompletionTracker"
 
 
@@ -108,8 +108,8 @@ def test_sidecar_field_names_match_the_scanner_writer():
 def test_no_path_outside_the_redfilesystem_storage():
     text = all_reds()
     for lit in re.findall(r'"((?:[^"\\]|\\.)*)"', strip_comments(text)):
-        if lit.startswith("base\\\\") and lit.endswith(".inkfontfamily"):
-            continue  # a game resource path for the font, not a file this mod opens
+        if lit.startswith("base\\\\") and lit.endswith((".inkfontfamily", ".inkstyle")):
+            continue  # a game resource path (font, theme), not a file this mod opens
         lit = lit.replace('\\"', "")  # escaped quotes belong to JSON text, not to a path
         assert not re.search(r"\w/\w|\|\.\.|^/\w", lit), lit
         assert not re.search(r"^[A-Za-z]:|saves|sav\.dat|AppData|cyber_engine_tweaks|bin", lit, re.I), lit
@@ -144,7 +144,7 @@ def test_hooks_call_wrapped_method_first_and_honour_the_settings():
 
 def test_formatting_is_in_pure_static_functions():
     text = strip_comments(reds("Format.reds"))
-    for fn in ["PercentText", "JournalLine", "ChipText", "DetailsText", "CategoryLabel"]:
+    for fn in ["PercentText", "JournalLine", "RowValueText", "CountText", "OfText", "BarFraction", "CategoryLabel"]:
         assert re.search(rf"public static func {fn}\(", text), fn
     assert "GameInstance" not in text and "FileSystem" not in text  # pure: no game access
     assert "NN" not in text
@@ -249,12 +249,6 @@ def test_journal_line_includes_other():
     assert not re.search(r"while i < [0-6]\b", body)
 
 
-def test_chip_aligns_right_as_well_as_anchors():
-    # Load test 4b (5 Dec 2026): the chip landed at the row's top-left, not its right (D7): the row's root does not lay
-    # out by anchor, so the chip also sets its alignment, which a flex or panel parent honours.
-    body = func_body(strip_comments(reds("LoadScreen.reds")), "SetMetadata")
-    assert "chip.SetHAlign(inkEHorizontalAlign.Right)" in body
-    assert "chip.SetVAlign(inkEVerticalAlign.Center)" in body
 
 
 # --- D13, D15: the Mods category ---------------------------------------------------------------------------------------
@@ -275,7 +269,7 @@ def test_no_loop_over_the_categories_has_a_literal_bound():
     # the category count grew from 7 to 8; every loop takes it from the names list, so the next change needs no hunt
     text = strip_comments(all_reds())
     assert not re.search(r"while i < \d+", text)
-    assert text.count("ArraySize(names)") >= 5  # Create, JournalLine, DetailsText, Parse, ToJson
+    assert text.count("ArraySize(names)") >= 5  # Create, JournalLine, the panel's ShowFigures, Parse, ToJson
 
 
 def test_mods_has_a_label():
@@ -292,9 +286,6 @@ def test_the_journal_line_skips_mods_unless_they_count():
     assert "JournalLine(this.m_committed, this.m_countModQuests)" in strip_comments(reds("CompletionSystem.reds"))
 
 
-def test_the_details_panel_shows_mods_whatever_the_switch_says():
-    body = func_body(strip_comments(reds("Format.reds")), "DetailsText")
-    assert "includeMods" not in body and "ArraySize(names)" in body
 
 
 def test_an_old_sidecar_without_mods_still_reads():
@@ -307,19 +298,8 @@ def test_the_sidecar_writer_covers_every_category():
     assert "ArraySize(names)" in body
 
 
-def test_chip_and_panel_text_sizes():
-    # D17 (a), D16 (b), 5 Dec 2026: the chip stays under "Version 2.5" at about the date's size; the panel's text is about
-    # a row's place name ("The Glen"). Sizes estimated from load test 5's screenshot (chip 30 read about half the date).
-    text = strip_comments(reds("LoadScreen.reds"))
-    assert "chip.SetFontSize(48)" in func_body(text, "SetMetadata")
-    assert "panel.SetFontSize(42)" in func_body(text, "OnInitialize")
 
 
-def test_chip_clears_the_version_label():
-    # Load test 6 (5 Dec 2026): at size 48 the chip's top covered the bottom of "Version 2.5"; a top margin moves it down
-    # (the right margin was honoured there, so the top one should be too). About 6 px at 1280 wide is 16 ink units.
-    body = func_body(strip_comments(reds("LoadScreen.reds")), "SetMetadata")
-    assert "chip.SetMargin(new inkMargin(0.0, 16.0, 24.0, 0.0))" in body
 
 
 # ---- the RED4ext plugin (D9 (b)): optional, reached through Codeware's Reflection ------------------------------------
@@ -425,3 +405,74 @@ def test_a_failed_scan_says_why():
 def test_shown_key_is_set_after_lookup_which_may_reload():
     show = func_body(strip_comments(reds("SidecarStore.reds")), "ShowFor")
     assert show.index("this.Lookup(") < show.index("this.m_shownKey = key")
+
+
+# ---- D35, D36 (12 Dec 2026): the load screen looks native ------------------------------------------------------------------
+
+UI_FILES = ["LoadScreen.reds", "DetailsPanel.reds"]
+THEME_COLOURS = {"Red", "Blue", "MildBlue", "FaintBlue"}  # names found in the game's own scripts and bundle
+
+
+def ui_text():
+    return strip_comments("\n".join(reds(f) for f in UI_FILES))
+
+
+def test_ui_colours_are_the_games_theme_not_a_fixed_colour():
+    text = ui_text()
+    assert "HDRColor(" not in text and "SetTintColor(new" not in text
+    assert 'SetStyle(r"base\\\\gameplay\\\\gui\\\\common\\\\main_colors.inkstyle")' in text
+    used = set(re.findall(r'n"MainColors\.(\w+)"', text))
+    assert used and used <= THEME_COLOURS, used
+    assert 'BindProperty(n"tintColor", colour)' in text
+
+
+def test_a_save_without_figures_shows_nothing_not_a_dash():
+    fmt = strip_comments(reds("Format.reds"))
+    assert "—" not in strip_comments(reds("LoadScreen.reds")) and "—" not in fmt
+    assert "ChipText" not in all_reds() and "m_ctChip" not in all_reds()
+    body = func_body(fmt, "RowValueText")
+    assert 'return ""' in body
+
+
+def test_load_row_is_parented_into_the_info_line_after_the_place_name():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    body = func_body(ls, "CTBuildRow")
+    assert "m_type" in body and "GetParentWidget()" in body and "GetChildIndex(" in body
+    assert re.search(r"Reparent\(\w+, \w+ \+ 1\)|Reparent\(\w+, index\)", body)
+    # label and value copy the level label's and the level value's own look
+    assert "m_characterLevelLabel" in body and "m_characterLevel)" in body
+    assert body.count("GetFontStyle()") >= 2 and body.count("GetFontSize()") >= 2 and body.count("GetTintColor()") >= 2
+    assert '"Completion"' in body
+    sm = func_body(ls, "SetMetadata")
+    assert "CTBuildRow()" in sm and "SetVisible(" in sm and "RowValueText(" in sm
+
+
+def test_details_panel_is_a_framed_native_panel_clear_of_the_scroll_rule():
+    dp = strip_comments(reds("DetailsPanel.reds"))
+    ls = strip_comments(reds("LoadScreen.reds"))
+    width = float(re.search(r"CTDetailsView\.Create\(([\d.]+)\)", ls).group(1))
+    margin = float(re.search(r"SetMargin\(new inkMargin\(0\.0, 0\.0, ([\d.]+), 0\.0\)\)", func_body(ls, "OnInitialize")).group(1))
+    # the screen is 3840 ink units wide; the list's red rule sits at about 1645 of 1920 px = 3290 units
+    assert 3840 - margin - width > 3290 + 30, (width, margin)
+    assert 'n"MainColors.Blue"' in dp and 'n"MainColors.FaintBlue"' in dp and 'n"MainColors.Red"' in dp
+    assert '"COMPLETION"' in dp and "UpperCase" in dp
+    for fn in ["ShowFigures", "ShowCategory", "ShowMessage"]:
+        assert re.search(rf"public func {fn}\(", dp), fn
+
+
+def test_panel_keeps_old_text_information():
+    fmt = strip_comments(reds("Format.reds"))
+    assert '" failed)"' in func_body(fmt, "OfText") and '" of "' in func_body(fmt, "OfText")
+    dp = strip_comments(reds("DetailsPanel.reds"))
+    assert "CountText(" in dp and "PercentText(" in dp and "BarFraction(" in dp and "failed" in dp
+    body = func_body(dp, "ShowFigures")
+    assert "ArraySize(names)" in body and "b.total > 0" in body  # every category with quests, Mods included
+
+
+def test_reading_cue_fades_the_new_panel_root():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    assert "this.m_ctPanel.Root()" in func_body(ls, "CTStartPoll")
+    assert "m_ctPanel: ref<CTDetailsView>" in ls
+    store = strip_comments(reds("SidecarStore.reds"))
+    assert "ShowMessage(" in func_body(store, "ShowFor") and "ShowFigures(" in func_body(store, "ShowFor")
+    assert "SetText(" not in func_body(store, "ShowFor")

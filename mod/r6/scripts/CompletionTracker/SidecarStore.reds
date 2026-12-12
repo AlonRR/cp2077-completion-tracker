@@ -25,7 +25,7 @@ public class SidecarStore extends ScriptableService {
   private let m_entries: array<ref<CTSidecar>>;
   private let m_loaded: Bool;
   private let m_showOnLoadScreen: Bool = true;
-  private let m_panel: wref<inkText>;
+  private let m_panel: wref<CTDetailsView>;
   private let m_requests: wref<inkISystemRequestsHandler>;
   // the plugin (Plugin.reds): one scan in flight, for the row last shown; rows tried this menu open are not asked again
   private let m_menu: wref<LoadGameMenuGameController>;
@@ -61,7 +61,7 @@ public class SidecarStore extends ScriptableService {
     this.m_requests = requests;
   }
 
-  public func SetPanel(panel: wref<inkText>, menu: wref<LoadGameMenuGameController>) {
+  public func SetPanel(panel: wref<CTDetailsView>, menu: wref<LoadGameMenuGameController>) {
     this.m_panel = panel;
     this.m_menu = menu;
     this.RefreshPanelVisibility();
@@ -70,7 +70,7 @@ public class SidecarStore extends ScriptableService {
 
   private func RefreshPanelVisibility() {
     if IsDefined(this.m_panel) {
-      this.m_panel.SetVisible(this.m_showOnLoadScreen);
+      this.m_panel.Root().SetVisible(this.m_showOnLoadScreen);
     }
   }
 
@@ -212,32 +212,32 @@ public class SidecarStore extends ScriptableService {
     let found = this.Lookup(metadata);  // may Reload, which clears the scan state: the key is recorded after it
     this.m_shownKey = key;
     if IsDefined(found) {
-      this.m_panel.SetText(CompletionFormat.DetailsText(found.figures));
+      this.m_panel.ShowFigures(found.figures);
       return;
     }
     let tried = ArrayFindFirst(this.m_tried, key);
     if tried >= 0 {
-      this.m_panel.SetText(this.m_triedWhy[tried]);
+      this.m_panel.ShowMessage(this.m_triedWhy[tried]);
       return;
     }
     if !IsDefined(metadata) || !this.m_showOnLoadScreen {
-      this.m_panel.SetText("No completion figures for this save");
+      this.m_panel.ShowMessage("No completion figures for this save");
       return;
     }
     if this.m_ticket != 0 && Equals(this.m_pendingKey, key) {
-      this.m_panel.SetText("Reading this save...");  // hover and button state both fire for one move
+      this.m_panel.ShowMessage("Reading this save...");  // hover and button state both fire for one move
       return;
     }
     let ticket = CTPlugin.Request(metadata);
     if ticket == 0 {
-      this.m_panel.SetText("No completion figures for this save");
+      this.m_panel.ShowMessage("No completion figures for this save");
       return;
     }
     this.m_ticket = ticket;
     this.m_pendingKey = key;
     this.m_pendingMeta = metadata;
     this.m_polls = 0;
-    this.m_panel.SetText("Reading this save...");
+    this.m_panel.ShowMessage("Reading this save...");
     if !this.m_polling {
       this.m_polling = IsDefined(this.m_menu) && this.m_menu.CTStartPoll();
     }
@@ -293,9 +293,7 @@ public class SidecarStore extends ScriptableService {
     this.m_pendingKey = "";
     this.m_pendingMeta = null;
     let text = "";
-    if IsDefined(entry) {
-      text = CompletionFormat.DetailsText(entry.figures);
-    } else {
+    if !IsDefined(entry) {
       text = "No completion figures for this save\n(" + error + ")";
       ArrayPush(this.m_tried, key);
       ArrayPush(this.m_triedWhy, text);
@@ -303,7 +301,11 @@ public class SidecarStore extends ScriptableService {
     if !IsDefined(this.m_panel) || !Equals(this.m_shownKey, key) {
       return;  // the selection moved on: its own ShowFor already wrote the panel
     }
-    this.m_panel.SetText(text);
+    if IsDefined(entry) {
+      this.m_panel.ShowFigures(entry.figures);
+    } else {
+      this.m_panel.ShowMessage(text);
+    }
   }
 
   // ---- writing: the save that just completed ----

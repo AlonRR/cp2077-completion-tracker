@@ -52,16 +52,37 @@ public abstract class CompletionFormat {
     return "Other";
   }
 
-  // 625 -> "62.5%", 1000 -> "100.0%", 5 -> "0.5%", -1 -> a dash.
+  // 625 -> "62.5%", 1000 -> "100.0%", 5 -> "0.5%", -1 -> nothing (never a dash: D35).
   public static func PercentText(pct10: Int32) -> String {
-    if pct10 < 0 { return "—"; }
+    if pct10 < 0 { return ""; }
     return IntToString(pct10 / 10) + "." + IntToString(pct10 % 10) + "%";
   }
 
-  // The chip at the right of a load-save row: the percentage, or a dash when the save has no figures.
-  public static func ChipText(hasFigures: Bool, pct10: Int32) -> String {
-    if !hasFigures { return "—"; }
+  // The value on a load-save row (D35): the percentage, or nothing when the save has no figures.
+  public static func RowValueText(hasFigures: Bool, pct10: Int32) -> String {
+    if !hasFigures { return ""; }
     return CompletionFormat.PercentText(pct10);
+  }
+
+  // "26/46"
+  public static func CountText(b: ref<CTBucket>) -> String {
+    return IntToString(b.done) + "/" + IntToString(b.total);
+  }
+
+  // "82 of 351" and, when some are failed, "82 of 351 (3 failed)".
+  public static func OfText(b: ref<CTBucket>) -> String {
+    let text = IntToString(b.done) + " of " + IntToString(b.total);
+    if b.failed > 0 {
+      text += " (" + IntToString(b.failed) + " failed)";
+    }
+    return text;
+  }
+
+  // The bar's fill as 0.0 to 1.0 of its track.
+  public static func BarFraction(pct10: Int32) -> Float {
+    if pct10 <= 0 { return 0.0; }
+    if pct10 >= 1000 { return 1.0; }
+    return Cast<Float>(pct10) / 1000.0;
   }
 
   // "Completion 52.7%  ·  Main 14/27 · Side 30/50 · Gigs 20/40"; categories with nothing to count are left out.
@@ -78,29 +99,6 @@ public abstract class CompletionFormat {
         text += Equals(shown, 0) ? "  ·  " : " · ";
         text += CompletionFormat.CategoryLabel(names[i]) + " " + IntToString(b.done) + "/" + IntToString(b.total);
         shown += 1;
-      }
-      i += 1;
-    }
-    return text;
-  }
-
-  // The details panel: overall, then one line per category with its figures, and the failed part when there is one.
-  public static func DetailsText(figures: ref<CTFigures>) -> String {
-    let text = "Completion " + CompletionFormat.PercentText(figures.overall.pct10);
-    text += "\n" + IntToString(figures.overall.done) + " of " + IntToString(figures.overall.total);
-    if figures.overall.failed > 0 {
-      text += " (" + IntToString(figures.overall.failed) + " failed)";
-    }
-    let names = CompletionFormat.CategoryNames();
-    let i = 0;
-    while i < ArraySize(names) {
-      let b = figures.cats[i];
-      if b.total > 0 {
-        text += "\n" + CompletionFormat.CategoryLabel(names[i]) + "  " + IntToString(b.done) + "/" + IntToString(b.total);
-        text += "  " + CompletionFormat.PercentText(b.pct10);
-        if b.failed > 0 {
-          text += "  (" + IntToString(b.failed) + " failed)";
-        }
       }
       i += 1;
     }
