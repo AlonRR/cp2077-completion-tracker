@@ -73,6 +73,13 @@ def test_not_in_play_says_why_and_a_heartbeat_shows_the_inputs(sim):
     assert sum("alive" in l for l in sim.file()) >= 2  # one per HEARTBEAT seconds
     sim.S_["pre"] = False
     sim.S_["hasPlayer"] = True
+    sim.S_["gameT"] = 1234
+    sim.run(11)  # a frozen or slow game clock is the first thing a heartbeat must show
+    assert has(sim.file(), "alive", "gameT=")
+    sim.S_["pre"] = True
+    sim.S_["hasPlayer"] = False
+    sim.S_["pre"] = False
+    sim.S_["hasPlayer"] = True
     sim.run(1)
     assert has(sim.file(), "waiting", "pre=false", "player=true")
     sim.run(10)

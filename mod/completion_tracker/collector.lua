@@ -93,6 +93,7 @@ function M.new(opts)
             self.t0 = now
             return false
         end
+        self.now = now
         if self.t0 == nil then self.t0 = now end
         why(false, true, now)
         return now - self.t0 >= M.PLAY_GAME_SECONDS
@@ -103,7 +104,7 @@ function M.new(opts)
         local n = 0
         for _ in pairs(self.pending) do n = n + 1 end
         return "wasInPlay=" .. tostring(self.wasInPlay) .. " job=" .. tostring(self.job ~= nil) .. " pending=" .. n ..
-            " t0=" .. tostring(self.t0)
+            " t0=" .. tostring(self.t0) .. " gameT=" .. tostring(self.now)
     end
 
     function self:busy() return self.job ~= nil end
