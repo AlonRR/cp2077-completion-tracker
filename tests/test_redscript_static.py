@@ -609,7 +609,7 @@ def test_the_mod_never_changes_which_quest_is_tracked():
     text = strip_comments(all_reds())
     for name in ("RequestChangeTrackedObjective", "TrackEntry", "TrackQuest", "UntrackEntry", "SetTrackedEntry", "m_trackedQuest"):
         assert name not in text, name
-    names = set(re.findall(r"n\"(\w*[Tt]rack\w*)\"", text)) - {"CompletionTracker_RequestScan", "CompletionTracker_TakeResult"}
+    names = {n for n in re.findall(r"n\"(\w*[Tt]rack\w*)\"", text) if not n.startswith("CompletionTracker_")}  # the plugin's own functions
     assert names == {"track"}, names
 
 
