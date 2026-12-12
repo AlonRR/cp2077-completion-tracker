@@ -430,10 +430,21 @@ def test_load_row_is_parented_into_the_info_line_after_the_place_name():
     assert "m_characterLevelLabel" in body and "m_characterLevel)" in body
     assert body.count("GetFontStyle()") >= 2 and body.count("GetFontSize()") >= 2 and body.count("GetTintColor()") >= 2
     assert '"Completion"' in body
-    sm = func_body(ls, "SetMetadata")
-    assert "CTBuildRow()" in sm and "SetVisible(" in sm and "RowValueText(" in sm
+    upd = func_body(ls, "CTUpdateRow")
+    assert "CTBuildRow()" in upd and "SetVisible(" in upd and "RowValueText(" in upd
+    assert "this.CTUpdateRow()" in func_body(ls, "SetMetadata")
 
 
+def test_a_row_follows_figures_that_arrive_after_it_was_filled():
+    # Load test 1: rows whose figures only the plugin's scan (or a later hover) produced never showed their text, because
+    # SetMetadata ran once, before. The store hands each row back to be updated.
+    ls = strip_comments(reds("LoadScreen.reds"))
+    store = strip_comments(reds("SidecarStore.reds"))
+    assert "store.ShowFor(this.m_metadata, this)" in ls and "store.ShowFor(item.CTMetadata(), item)" in ls
+    assert "row.CTUpdateRow()" in func_body(store, "ShowFor")
+    fin = func_body(store, "FinishScan")
+    assert "m_pendingRow" in fin and "row.CTUpdateRow()" in fin
+    assert "this.m_pendingRow = row" in func_body(store, "ShowFor")
 
 
 def test_details_panel_is_a_framed_native_panel_clear_of_the_scroll_rule():

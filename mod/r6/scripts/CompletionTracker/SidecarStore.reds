@@ -32,6 +32,7 @@ public class SidecarStore extends ScriptableService {
   private let m_ticket: Int32;
   private let m_pendingKey: String;
   private let m_pendingMeta: ref<SaveMetadataInfo>;
+  private let m_pendingRow: wref<LoadListItem>;  // the row whose scan is in flight: its "Completion" text follows the result
   private let m_shownKey: String;
   private let m_polls: Int32;
   private let m_polling: Bool;  // one fade chain at most (LoadScreen.reds CTStartPoll / OnCTPoll)
@@ -65,7 +66,7 @@ public class SidecarStore extends ScriptableService {
     this.m_panel = panel;
     this.m_menu = menu;
     this.RefreshPanelVisibility();
-    this.ShowFor(null);
+    this.ShowFor(null, null);
   }
 
   private func RefreshPanelVisibility() {
@@ -84,6 +85,7 @@ public class SidecarStore extends ScriptableService {
     this.m_ticket = 0;
     this.m_pendingKey = "";
     this.m_pendingMeta = null;
+    this.m_pendingRow = null;
     this.m_shownKey = "";
     this.m_polls = 0;
     this.m_loaded = true;
@@ -204,7 +206,7 @@ public class SidecarStore extends ScriptableService {
   }
 
   // A sidecar first; only on a miss, and only with the plugin installed, the save itself is read (D-C).
-  public func ShowFor(metadata: ref<SaveMetadataInfo>) {
+  public func ShowFor(metadata: ref<SaveMetadataInfo>, row: wref<LoadListItem>) {
     if !IsDefined(this.m_panel) {
       return;
     }
@@ -213,6 +215,9 @@ public class SidecarStore extends ScriptableService {
     this.m_shownKey = key;
     if IsDefined(found) {
       this.m_panel.ShowFigures(found.figures);
+      if IsDefined(row) {
+        row.CTUpdateRow();
+      }
       return;
     }
     let tried = ArrayFindFirst(this.m_tried, key);
@@ -236,6 +241,7 @@ public class SidecarStore extends ScriptableService {
     this.m_ticket = ticket;
     this.m_pendingKey = key;
     this.m_pendingMeta = metadata;
+    this.m_pendingRow = row;
     this.m_polls = 0;
     this.m_panel.ShowMessage("Reading this save...");
     if !this.m_polling {
@@ -289,9 +295,14 @@ public class SidecarStore extends ScriptableService {
   // A failed row is remembered with its reason until the next Reload, and the panel shows the reason under the usual line.
   private func FinishScan(entry: ref<CTSidecar>, error: String) {
     let key = this.m_pendingKey;
+    let row = this.m_pendingRow;
     this.m_ticket = 0;
     this.m_pendingKey = "";
     this.m_pendingMeta = null;
+    this.m_pendingRow = null;
+    if IsDefined(entry) && IsDefined(row) {
+      row.CTUpdateRow();
+    }
     let text = "";
     if !IsDefined(entry) {
       text = "No completion figures for this save\n(" + error + ")";

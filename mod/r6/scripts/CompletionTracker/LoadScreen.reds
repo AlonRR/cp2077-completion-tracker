@@ -84,9 +84,10 @@ private func CTBuildRow() {
   this.m_ctValue = value;
 }
 
-@wrapMethod(LoadListItem)
-public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt isEp1Enabled: Bool) {
-  wrappedMethod(metadata, isVisible, isEp1Enabled);
+// Set from the row's own metadata. Called when the row is filled, and again when a figure arrives later (a hover that finds a
+// sidecar, or the plugin's scan finishing): load test 1 had rows whose figures only the panel showed.
+@addMethod(LoadListItem)
+public func CTUpdateRow() {
   let store = SidecarStore.Get();
   if !IsDefined(store) {
     return;
@@ -95,12 +96,18 @@ public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt is
   if !IsDefined(this.m_ctRow) {
     return;
   }
-  let found = store.Lookup(metadata);
+  let found = store.Lookup(this.m_metadata);
   let has = IsDefined(found) && IsDefined(found.figures);
   let text = CompletionFormat.RowValueText(has, has ? found.figures.overall.pct10 : -1);
   this.m_ctValue.SetText(text);
   // no figures, the setting off, or a row without a place name (the game hides it): nothing shows, not even a dash
   this.m_ctRow.SetVisible(NotEquals(text, "") && store.ShowOnLoadScreen() && inkWidgetRef.IsVisible(this.m_type));
+}
+
+@wrapMethod(LoadListItem)
+public func SetMetadata(metadata: ref<SaveMetadataInfo>, isVisible: Bool, opt isEp1Enabled: Bool) {
+  wrappedMethod(metadata, isVisible, isEp1Enabled);
+  this.CTUpdateRow();
 }
 
 // Polling the plugin rides a short fade on the panel: each finished fade asks for the result once, then fades again while
@@ -144,7 +151,7 @@ protected cb func OnHoverOver(evt: ref<inkPointerEvent>) -> Bool {
   let result = wrappedMethod(evt);
   let store = SidecarStore.Get();
   if IsDefined(store) {
-    store.ShowFor(this.m_metadata);
+    store.ShowFor(this.m_metadata, this);
   }
   return result;
 }
@@ -163,7 +170,7 @@ protected cb func OnButtonStateChanged(controller: wref<inkButtonController>, ol
   if IsDefined(item) && Equals(newState, inkEButtonState.Hover) {
     let store = SidecarStore.Get();
     if IsDefined(store) {
-      store.ShowFor(item.CTMetadata());
+      store.ShowFor(item.CTMetadata(), item);
     }
   }
   return result;
