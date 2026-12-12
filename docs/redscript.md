@@ -159,3 +159,11 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
    menu nor crashes; a missed row's panel says why on the panel's second line (the name, playthrough and play time it
    looked for); closing the game's window after a scan (a graceful close, not a kill) exits cleanly.
 8. With the DLL removed: no redscript error, rows without a sidecar show nothing and the panel says "No completion figures for this save".
+
+## Diagnostic log (D43, D44)
+
+One switch: `Diag.ENABLED` in `mod/completion_tracker/diag.lua` (false makes every call a no-op; the redscript ring then stays
+undrained and bounded, and is not mirrored to the game's log). Lua lines go to CET's console and log and are appended to
+`ct_diag.log` in the mod's own folder, one open-write-close per line. The redscript side (`SidecarStore.Diag`) keeps a bounded
+ring that Lua switches on and drains every frame into the same file as `[rs]` lines, and mirrors to the game log with `FTLog`
+while on. Lines start `[CT] hh:mm:ss f<frame>`.
