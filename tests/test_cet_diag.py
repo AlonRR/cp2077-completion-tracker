@@ -10,6 +10,8 @@ from cet_sim import MOD, lua_list, make_sim
 @pytest.fixture
 def sim(tmp_path, monkeypatch):
     lua, S = make_sim(tmp_path, monkeypatch)
+    # the shipped switch is off (test_the_shipped_switch_is_off); these tests run with it on
+    lua.execute('require("diag").ENABLED = true')
 
     class Sim:
         folder = tmp_path
@@ -181,3 +183,10 @@ def test_a_request_during_the_menu_does_not_block_the_later_automatic_count(sim)
     sim.run(10)
     assert has(sim.file(), "in play")
     assert len(commits(sim)) == 2   # the journal's count, then the session's
+
+
+def test_the_shipped_switch_is_off():
+    # the diagnostic log was for load tests 4 and 5 (D43); a release writes no ct_diag.log
+    with open(os.path.join(MOD, "diag.lua"), encoding="utf-8") as f:
+        lines = f.read().splitlines()
+    assert "M.ENABLED = false" in [line.split("--")[0].strip() for line in lines]

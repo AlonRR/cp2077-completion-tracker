@@ -4,7 +4,7 @@
 -- own folder, opened, written and closed per line so nothing waits for an exit flush. No other log file is written.
 local M = {}
 
-M.ENABLED = true
+M.ENABLED = false
 M.FILE = "ct_diag.log"      -- relative: CET's io.open resolves it inside the mod folder
 M.POLL_FIRST = 5            -- TakeRefreshRequest results logged: the first this many, then one per POLL_EVERY seconds
 M.POLL_EVERY = 30
