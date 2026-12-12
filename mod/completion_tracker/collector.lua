@@ -80,12 +80,14 @@ function M.new(opts)
     end
 
     function self:inPlay()
+        self.loaded = false
         local okPre, pre = pcall(function() return Game.GetSystemRequestsHandler():IsPreGame() end)
         if not okPre or pre ~= false then why(okPre and pre or "error", false) self.t0 = nil return false end
         local okP, player = pcall(function() return Game.GetPlayer() end)
         -- a load from the pause menu never passes through pre-game: a missing player (the loading screen) or a game
         -- clock that went backwards (an earlier save) also starts a new session (load test 9, 5 Dec 2026)
         if not okP or player == nil then why(false, false) self.t0 = nil return false end
+        self.loaded = true   -- out of pre-game with a player: the journal exists, whatever the game clock does
         local okT, now = pcall(function() return Game.GetTimeSystem():GetGameTimeStamp() end)
         if not okT or type(now) ~= "number" then why(false, true, "unreadable") return false end
         if self.t0 ~= nil and now < self.t0 then
@@ -283,23 +285,37 @@ function M.new(opts)
 
     -- once per frame
     function self:update()
-        if not self:inPlay() then
+        local play = self:inPlay()
+        if not play then
             if self.wasInPlay then
                 self.wasInPlay = false
                 self.diag:log("left play: the walk and the pending requests are dropped")
                 self.job, self.reasons, self.pending = nil, nil, {}   -- the journal on screen is gone; drop the walk
+                return
             end
-            return
-        end
-        if not self.wasInPlay then
-            self.wasInPlay = true
-            self.pending.session = true
-            self.diag:log("in play (gameT " .. tostring(self.t0) .. " + " .. M.PLAY_GAME_SECONDS .. " s): count requested (session)")
+            -- Load test 4: menus pause the game clock, so a player who goes straight into the journal never reaches the 30
+            -- game seconds, and nothing was ever counted. The journal being open proves the journal is loaded: that request
+            -- counts as soon as a player exists. The 30 s gate stays for the automatic counts (session, save, settings), which
+            -- can fire while the journal is still filling.
+            if not self.loaded then return end
+            if self.job == nil then   -- a journal walk already running carries on; otherwise start one for the request
+                if not self.pending.journal then return end
+                self.pending.journal = nil
+                self.reasons = { journal = true }
+            end
+        else
+            if not self.wasInPlay then
+                self.wasInPlay = true
+                self.pending.session = true
+                self.diag:log("in play (gameT " .. tostring(self.t0) .. " + " .. M.PLAY_GAME_SECONDS .. " s): count requested (session)")
+            end
         end
         local fresh = self.job == nil
         if fresh then
-            if next(self.pending) == nil then return end
-            self.reasons, self.pending = self.pending, {}
+            if self.reasons == nil then
+                if next(self.pending) == nil then return end
+                self.reasons, self.pending = self.pending, {}
+            end
             self.steps = 0
             local rs = {}
             for k in pairs(self.reasons) do rs[#rs + 1] = k end

@@ -200,7 +200,7 @@ function SIM.step()
     local dt = 0.05
     SIM.frame = SIM.frame + 1
     SIM.now = SIM.now + dt
-    if not SIM.pre then SIM.gameT = SIM.gameT + dt * 8 end
+    if not SIM.pre and not SIM.frozen then SIM.gameT = SIM.gameT + dt * 8 end
     if SIM.handlers.onUpdate then SIM.handlers.onUpdate(dt) end
 end
 function SIM.run(seconds) for _ = 1, math.floor(seconds / 0.05 + 0.5) do SIM.step() end end

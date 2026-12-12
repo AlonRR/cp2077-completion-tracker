@@ -69,11 +69,13 @@ registerForEvent("onUpdate", function(dt)
         sinceBeat = 0
         diag:log("alive " .. collector:describe())
     end
-    if not collector.wasInPlay then return end
-    if not uiTried then
+    if collector.wasInPlay and not uiTried then
         uiTried = true
         registerUI()   -- Native Settings UI may have loaded after this mod's onInit
     end
+    -- the journal's request is taken as soon as a player exists, not only once the game clock has run 30 s (load test 4:
+    -- menus pause it); before that the flag stays set on the redscript side
+    if not (collector.wasInPlay or collector.loaded) then return end
     sincePoll = sincePoll + (dt or 0)
     if sincePoll >= POLL_SECONDS then
         sincePoll = 0

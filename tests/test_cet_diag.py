@@ -138,3 +138,46 @@ def test_one_switch_turns_everything_off(sim):
     sim.run(10)
     assert sim.log() == [] and sim.file() == []
     assert not any("SetDiagEnabled(true)" in c for c in lua_list(sim.S_["storeCalls"]))
+
+
+# ---- load test 4: menus pause the game clock, so 30 game seconds never pass while the journal is open ----
+
+def commits(sim):
+    return [c for c in lua_list(sim.S_["sysCalls"]) if c == "Commit()"]
+
+
+def test_a_journal_request_counts_without_the_game_clock_moving(sim):
+    sim.load()
+    sim.ready()
+    sim.S_["frozen"] = True   # the player is in a menu from the first seconds: the game clock does not move
+    sim.run(5)
+    assert commits(sim) == []  # the automatic first count still waits for its 30 game seconds
+    sim.S_["refresh"] = True   # the journal opened
+    sim.run(3)
+    assert len(commits(sim)) == 1
+    assert has(sim.file(), "count requested (journal)")
+    assert not has(sim.file(), "in play")  # it did not pretend the save was in play
+
+
+def test_a_journal_request_before_a_player_exists_is_kept_not_lost(sim):
+    sim.load()
+    sim.S_["refresh"] = True
+    sim.run(3)
+    assert commits(sim) == []
+    assert sim.S_["refresh"] is True   # nobody took the flag: the redscript side still holds it
+    sim.ready()
+    sim.S_["frozen"] = True
+    sim.run(3)
+    assert len(commits(sim)) == 1
+
+
+def test_a_request_during_the_menu_does_not_block_the_later_automatic_count(sim):
+    sim.load()
+    sim.ready()
+    sim.S_["frozen"] = True
+    sim.S_["refresh"] = True
+    sim.run(3)
+    sim.S_["frozen"] = False
+    sim.run(10)
+    assert has(sim.file(), "in play")
+    assert len(commits(sim)) == 2   # the journal's count, then the session's
