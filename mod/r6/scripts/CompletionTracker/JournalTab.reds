@@ -289,13 +289,14 @@ public func CTRefresh() {
   if !IsDefined(system) {
     return;
   }
-  let show = system.ShowInJournal() && system.HasCommitted();
+  let show = system.ShowInJournal();
   this.m_ctTabWidget.SetVisible(show);
   if !show {
     return;
   }
+  // before the Lua side has counted there are no figures: the tab stays, with no text, and the pane says so
   let f = system.Committed();
-  this.m_ctTabCtrl.CTSetText(CompletionFormat.PercentText(f.overall.pct10));
+  this.m_ctTabCtrl.CTSetText(system.HasCommitted() ? CompletionFormat.PercentText(f.overall.pct10) : "");
   if IsDefined(this.m_ctList) {
     this.m_ctList.Show(f);
   }

@@ -502,6 +502,16 @@ def test_the_tab_is_the_games_own_filter_button_in_the_filter_row():
     assert "SetInteractive(false)" not in spawned  # it is a tab now, not inert
 
 
+def test_the_tab_shows_whether_or_not_the_lua_side_has_counted_yet():
+    # Load test 2: the filter row had no completion tab at all (A/D cycled the game's four, which skips an invisible filter).
+    # The tab was hidden until the Lua side committed figures; a tab that depends on a count arriving in time is no tab the
+    # user can rely on. It shows whenever the setting is on; the figures (or the "no figures yet" pane) fill in later.
+    body = func_body(jt(), "CTRefresh")
+    vis = re.search(r"let show = ([^;]*);", body)
+    assert vis and "ShowInJournal()" in vis.group(1) and "HasCommitted" not in vis.group(1)
+    assert body.index("SetVisible(show)") < body.index("HasCommitted")  # visibility is settled before the figures matter
+
+
 def test_the_tab_counter_text_goes_through_the_controllers_own_counter_widget():
     text = jt()
     assert re.search(r"@addMethod\(QuestListFilterButtonController\)\s+public func CTSetText\(text: String\)", text)
