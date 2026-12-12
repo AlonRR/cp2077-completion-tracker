@@ -518,9 +518,22 @@ def test_tab_selection_is_noticed_after_the_games_own_filter_code():
 
 def test_our_category_rows_replace_the_quest_list_and_pane_only_while_the_tab_is_on():
     body = func_body(jt(), "CTShow")
-    assert "inkWidgetRef.SetVisible(this.m_virtualList, !on)" in body
-    assert "inkWidgetRef.SetVisible(this.m_detailsPanel, !on)" in body
-    assert "SetVisible(on)" in body
+    # the game's widgets are hidden on entering and put back to what they were on leaving, and only if we hid them:
+    # a click on another filter must not force them visible
+    assert "inkWidgetRef.SetVisible(this.m_virtualList, false)" in body and "inkWidgetRef.SetVisible(this.m_detailsPanel, false)" in body
+    assert "inkWidgetRef.SetVisible(this.m_virtualList, this.m_ctListWas)" in body
+    assert "inkWidgetRef.SetVisible(this.m_detailsPanel, this.m_ctPaneWas)" in body
+    assert "else if this.m_ctShown" in body and "SetVisible(on)" in body
+
+
+def test_the_track_key_does_nothing_under_the_tab():
+    # questLog.script 358-366: 'track' toggles the tracking of the selected quest unless the event is handled; under our
+    # tab that quest is not on screen
+    text = jt()
+    body = func_body(text, "OnReleaseInput")
+    assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnReleaseInput\(e: ref<inkPointerEvent>\) -> Bool", text)
+    assert body.index("e.Handle()") < body.index("wrappedMethod(e)")
+    assert "this.m_ctOn" in body and 'e.IsAction(n"track")' in body
 
 
 def test_category_rows_respond_to_mouse_and_say_what_keyboard_does_not_reach():

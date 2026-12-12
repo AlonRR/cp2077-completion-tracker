@@ -21,6 +21,15 @@ private let m_ctView: ref<CTDetailsView>;
 @addField(questLogGameController)
 private let m_ctOn: Bool;
 
+@addField(questLogGameController)
+private let m_ctShown: Bool;
+
+@addField(questLogGameController)
+private let m_ctListWas: Bool;
+
+@addField(questLogGameController)
+private let m_ctPaneWas: Bool;
+
 // The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
 @addMethod(QuestListFilterButtonController)
 public func CTSetText(text: String) {
@@ -109,6 +118,16 @@ protected cb func OnQuestlListItemDelayedHover(evt: ref<QuestlListItemDelayedHov
   return result;
 }
 
+// 'track' toggles the tracking of the selected quest (questLog.script 358-366) unless the event is already handled; under our
+// tab that quest is not on screen, so the key is taken first.
+@wrapMethod(questLogGameController)
+protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
+  if this.m_ctOn && e.IsAction(n"track") {
+    e.Handle();
+  }
+  return wrappedMethod(e);
+}
+
 @addMethod(questLogGameController)
 private func CTSync() {
   let on = IsDefined(this.m_ctTabCtrl) && this.m_activeFilter == this.m_ctTabCtrl;
@@ -169,9 +188,19 @@ private func CTShow(on: Bool) {
     if !IsDefined(this.m_ctList) || !IsDefined(this.m_ctView) {
       return;  // the layout was not as expected: leave the game's own list showing
     }
+    if !this.m_ctShown {
+      // what the game's widgets were when we took over, so leaving puts back exactly that
+      this.m_ctListWas = inkWidgetRef.IsVisible(this.m_virtualList);
+      this.m_ctPaneWas = inkWidgetRef.IsVisible(this.m_detailsPanel);
+      this.m_ctShown = true;
+    }
+    inkWidgetRef.SetVisible(this.m_virtualList, false);
+    inkWidgetRef.SetVisible(this.m_detailsPanel, false);
+  } else if this.m_ctShown {
+    this.m_ctShown = false;
+    inkWidgetRef.SetVisible(this.m_virtualList, this.m_ctListWas);
+    inkWidgetRef.SetVisible(this.m_detailsPanel, this.m_ctPaneWas);
   }
-  inkWidgetRef.SetVisible(this.m_virtualList, !on);
-  inkWidgetRef.SetVisible(this.m_detailsPanel, !on);
   if IsDefined(this.m_ctList) {
     this.m_ctList.Root().SetVisible(on);
   }
@@ -206,7 +235,7 @@ private func CTShowPane() {
 }
 
 // Mouse: hover shows that category in the pane, a click keeps it selected. Keyboard and pad reach the tab (A/D) but not the
-// rows: the game's list takes those inputs and it is hidden while our tab is on.
+// rows: no up/down navigation action name appears in the reference scripts to hook, so none is faked.
 @addMethod(questLogGameController)
 protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
   if IsDefined(this.m_ctList) {
