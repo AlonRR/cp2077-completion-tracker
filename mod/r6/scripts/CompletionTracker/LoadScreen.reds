@@ -19,12 +19,13 @@ protected cb func OnInitialize() -> Bool {
   let store = SidecarStore.Get();
   if IsDefined(store) {
     store.Reload();
-    // 460 wide, 40 from the right edge of the 3840-unit screen: its left edge stays right of the list's red rule (D36)
-    let panel = CTDetailsView.Create(460.0);
+    // 490 wide, 20 from the right edge of the 3840-unit screen: its left edge (3330) stays right of the list's red rule (about
+    // 3290). Row text size 34 (the place name is about 42, D16: the width left of the screen edge limits it), overall % 64.
+    let panel = CTDetailsView.Create(490.0, 34, 64);
     let root = panel.Root();
     root.SetAnchor(inkEAnchor.CenterRight);
     root.SetAnchorPoint(new Vector2(1.0, 0.5));
-    root.SetMargin(new inkMargin(0.0, 0.0, 40.0, 0.0));
+    root.SetMargin(new inkMargin(0.0, 0.0, 20.0, 0.0));
     root.Reparent(this.GetRootCompoundWidget());
     this.m_ctPanel = panel;
     store.SetPanel(panel, this);

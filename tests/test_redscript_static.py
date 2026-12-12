@@ -397,7 +397,7 @@ def test_shown_key_is_set_after_lookup_which_may_reload():
 # ---- D35, D36 (12 Dec 2026): the load screen looks native ------------------------------------------------------------------
 
 UI_FILES = ["LoadScreen.reds", "DetailsPanel.reds", "CategoryList.reds", "JournalTab.reds"]
-THEME_COLOURS = {"Red", "Blue", "MildBlue", "FaintBlue"}  # names found in the game's own scripts and bundle
+THEME_COLOURS = {"Red", "Blue", "MildBlue", "FaintBlue", "Fullscreen_PrimaryBackgroundDarkest"}  # names in the game's own scripts (loadGameMenu.script, Codeware)
 
 
 def ui_text():
@@ -434,10 +434,12 @@ def test_load_row_is_parented_into_the_info_line_after_the_place_name():
     assert "CTBuildRow()" in sm and "SetVisible(" in sm and "RowValueText(" in sm
 
 
+
+
 def test_details_panel_is_a_framed_native_panel_clear_of_the_scroll_rule():
     dp = strip_comments(reds("DetailsPanel.reds"))
     ls = strip_comments(reds("LoadScreen.reds"))
-    width = float(re.search(r"CTDetailsView\.Create\(([\d.]+)\)", ls).group(1))
+    width = float(re.search(r"CTDetailsView\.Create\(([\d.]+),", ls).group(1))
     margin = float(re.search(r"SetMargin\(new inkMargin\(0\.0, 0\.0, ([\d.]+), 0\.0\)\)", func_body(ls, "OnInitialize")).group(1))
     # the screen is 3840 ink units wide; the list's red rule sits at about 1645 of 1920 px = 3290 units
     assert 3840 - margin - width > 3290 + 30, (width, margin)
@@ -518,12 +520,46 @@ def test_tab_selection_is_noticed_after_the_games_own_filter_code():
 
 def test_our_category_rows_replace_the_quest_list_and_pane_only_while_the_tab_is_on():
     body = func_body(jt(), "CTShow")
-    # the game's widgets are hidden on entering and put back to what they were on leaving, and only if we hid them:
-    # a click on another filter must not force them visible
-    assert "inkWidgetRef.SetVisible(this.m_virtualList, false)" in body and "inkWidgetRef.SetVisible(this.m_detailsPanel, false)" in body
-    assert "inkWidgetRef.SetVisible(this.m_virtualList, this.m_ctListWas)" in body
+    # Load test 1, fault 5: hiding the virtual list with SetVisible(false) left it empty for good (its items are not
+    # spawned again), so the list is only made transparent and put back; the pane's SetVisible round trip worked.
+    assert "SetVisible(this.m_virtualList" not in jt()
+    assert "SetOpacity(0.0)" in body and "SetOpacity(1.0)" in body
+    assert "inkWidgetRef.SetVisible(this.m_detailsPanel, false)" in body
     assert "inkWidgetRef.SetVisible(this.m_detailsPanel, this.m_ctPaneWas)" in body
     assert "else if this.m_ctShown" in body and "SetVisible(on)" in body
+
+
+def test_leaving_the_tab_puts_back_the_hint_and_the_focus():
+    # Load test 1 (C): the "Untrack" hint stayed while the tab was on, and the focus frame stayed drawn on our tab
+    body = func_body(jt(), "CTShow")
+    assert "this.m_buttonHintsController.RemoveButtonHint(n\"track\")" in body
+    assert "this.UpdateTrackingInputHint()" in body
+    assert "this.SetCursorOverWidget(" in body
+
+
+def test_our_widgets_hang_on_the_screen_root_at_fixed_places():
+    # Load test 1 (B): rows parented beside the game's list never showed, and a pane that copied the game's placement sat
+    # small at the top right. Both now sit on the controller's root, at the places measured on a 1280x720 shot (x 3).
+    body = func_body(jt(), "CTBuild")
+    assert body.count("Reparent(root)") == 2 and "this.GetRootCompoundWidget()" in body
+    assert "CopyPlacement" not in all_reds() and "GetDesiredSize" not in all_reds()
+    assert "CTDetailsView.Create(1605.0, 42, 96)" in body
+    assert "new inkMargin(351.0, 420.0, 0.0, 0.0)" in body and "new inkMargin(1965.0, 300.0, 0.0, 0.0)" in body
+
+
+
+
+def test_panel_columns_follow_the_row_text_size_and_labels_shrink_to_fit():
+    # Load test 1 (D): "Cyberpsychos" and "Phantom Liberty" ran into the count column
+    dp = strip_comments(reds("DetailsPanel.reds"))
+    assert re.search(r"public static func Create\(width: Float, rowSize: Int32, bigSize: Int32\)", dp)
+    row = func_body(dp, "SetRow")
+    assert "labelW = inner - pctW - countW" in row and "this.m_row * 3.6" in row and "this.m_row * 3.0" in row
+    init = func_body(dp, "Init")
+    assert "label.SetOverflowPolicy(textOverflowPolicy.AdjustToSize)" in init
+    ls = strip_comments(reds("LoadScreen.reds"))
+    assert "CTDetailsView.Create(490.0, 34, 64)" in ls  # the widest the rule allows; the place name is 42 (D16)
+    assert re.search(r"CTStyle\.Label\(root, n\"label\", rowSize", dp)
 
 
 def test_the_track_key_does_nothing_under_the_tab():

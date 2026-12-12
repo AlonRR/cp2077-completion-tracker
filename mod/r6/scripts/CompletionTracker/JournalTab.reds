@@ -25,9 +25,6 @@ private let m_ctOn: Bool;
 private let m_ctShown: Bool;
 
 @addField(questLogGameController)
-private let m_ctListWas: Bool;
-
-@addField(questLogGameController)
 private let m_ctPaneWas: Bool;
 
 // The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
@@ -120,6 +117,8 @@ protected cb func OnQuestlListItemDelayedHover(evt: ref<QuestlListItemDelayedHov
 
 // 'track' toggles the tracking of the selected quest (questLog.script 358-366) unless the event is already handled; under our
 // tab that quest is not on screen, so the key is taken first.
+// 'track' toggles the tracking of the selected quest (questLog.script 358-366) unless the event is already handled; under our
+// tab that quest is not on screen, so the key is taken first.
 @wrapMethod(questLogGameController)
 protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
   if this.m_ctOn && e.IsAction(n"track") {
@@ -144,29 +143,24 @@ private func CTKeepPane() {
 
 // ---- our rows and pane, in the places of the game's list and pane ----
 
+// Our rows and pane hang on the screen's root, at the places the game's own list and pane occupy on the 3840 x 2160 canvas
+// (measured on a 1280 x 720 screenshot of the journal, times three): rows 351 from the left, 420 down, 1420 wide; pane 1965 from the
+// left, 300 down, 1605 wide. Load test 1: rows parented beside the game's list never showed, and a pane that copied the game
+// widget's anchor sat small at the top right.
 @addMethod(questLogGameController)
 private func CTBuild() {
   if IsDefined(this.m_ctList) && IsDefined(this.m_ctView) {
     return;
   }
-  let listW = inkWidgetRef.Get(this.m_virtualList);
-  let paneW = inkWidgetRef.Get(this.m_detailsPanel);
-  if !IsDefined(listW) || !IsDefined(paneW) {
+  let root = this.GetRootCompoundWidget();
+  if !IsDefined(root) {
     return;
   }
-  let listParent = listW.GetParentWidget() as inkCompoundWidget;
-  let paneParent = paneW.GetParentWidget() as inkCompoundWidget;
-  if !IsDefined(listParent) || !IsDefined(paneParent) {
-    return;
-  }
-  let listSize = listW.GetDesiredSize();
-  let listWidth = listSize.X;
-  if listWidth < 600.0 {
-    listWidth = 1000.0;
-  }
-  let list = CTCategoryList.Create(listWidth);
-  CTStyle.CopyPlacement(listW, list.Root());
-  list.Root().Reparent(listParent, listParent.GetChildIndex(listW) + 1);
+  let list = CTCategoryList.Create(1420.0);
+  let listRoot = list.Root();
+  listRoot.SetAnchor(inkEAnchor.TopLeft);
+  listRoot.SetMargin(new inkMargin(351.0, 420.0, 0.0, 0.0));
+  listRoot.Reparent(root);
   let hits = list.Hits();
   let i = 0;
   while i < ArraySize(hits) {
@@ -175,32 +169,37 @@ private func CTBuild() {
     hits[i].RegisterToCallback(n"OnRelease", this, n"OnCTRowRelease");
     i += 1;
   }
-  let view = CTDetailsView.Create(640.0);
-  CTStyle.CopyPlacement(paneW, view.Root());
-  view.Root().Reparent(paneParent, paneParent.GetChildIndex(paneW) + 1);
+  let view = CTDetailsView.Create(1605.0, 42, 96);
+  let viewRoot = view.Root();
+  viewRoot.SetAnchor(inkEAnchor.TopLeft);
+  viewRoot.SetMargin(new inkMargin(1965.0, 300.0, 0.0, 0.0));
+  viewRoot.Reparent(root);
   this.m_ctList = list;
   this.m_ctView = view;
 }
 
 @addMethod(questLogGameController)
 private func CTShow(on: Bool) {
+  let game = inkWidgetRef.Get(this.m_virtualList);
   if on {
     this.CTBuild();
     if !IsDefined(this.m_ctList) || !IsDefined(this.m_ctView) {
       return;  // the layout was not as expected: leave the game's own list showing
     }
     if !this.m_ctShown {
-      // what the game's widgets were when we took over, so leaving puts back exactly that
-      this.m_ctListWas = inkWidgetRef.IsVisible(this.m_virtualList);
       this.m_ctPaneWas = inkWidgetRef.IsVisible(this.m_detailsPanel);
       this.m_ctShown = true;
     }
-    inkWidgetRef.SetVisible(this.m_virtualList, false);
+    // transparent, never SetVisible(false): a hidden virtual list lost its items for good (load test 1, fault 5)
+    game.SetOpacity(0.0);
     inkWidgetRef.SetVisible(this.m_detailsPanel, false);
+    this.m_buttonHintsController.RemoveButtonHint(n"track");  // it would track a quest that is not on screen
   } else if this.m_ctShown {
     this.m_ctShown = false;
-    inkWidgetRef.SetVisible(this.m_virtualList, this.m_ctListWas);
+    game.SetOpacity(1.0);
     inkWidgetRef.SetVisible(this.m_detailsPanel, this.m_ctPaneWas);
+    this.UpdateTrackingInputHint();
+    this.SetCursorOverWidget(game);  // the focus frame would stay on our tab
   }
   if IsDefined(this.m_ctList) {
     this.m_ctList.Root().SetVisible(on);

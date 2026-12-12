@@ -17,15 +17,6 @@ public abstract class CTStyle {
     w.SetSize(new Vector2(width, height));
   }
 
-  // Give a widget the margin, anchor and alignment of another, so it sits where that one sits.
-  public static func CopyPlacement(from: ref<inkWidget>, to: ref<inkWidget>) {
-    to.SetAnchor(from.GetAnchor());
-    to.SetAnchorPoint(from.GetAnchorPoint());
-    to.SetHAlign(from.GetHAlign());
-    to.SetVAlign(from.GetVAlign());
-    to.SetMargin(from.GetMargin());
-  }
-
   public static func Rect(parent: ref<inkCompoundWidget>, name: CName, colour: CName, opacity: Float) -> ref<inkRectangle> {
     let r = new inkRectangle();
     r.SetName(name);
@@ -69,10 +60,13 @@ public class CTDetailsView {
   private let m_barBgs: array<wref<inkRectangle>>;
   private let m_bars: array<wref<inkRectangle>>;
   private let m_width: Float;
+  private let m_row: Float;  // the row text size; every other size and offset follows from it and the big % size
+  private let m_big: Float;
 
-  public static func Create(width: Float) -> ref<CTDetailsView> {
+  // width in ink units (the screen is 3840 wide), rowSize the font size of a category row, bigSize that of the overall %.
+  public static func Create(width: Float, rowSize: Int32, bigSize: Int32) -> ref<CTDetailsView> {
     let view = new CTDetailsView();
-    view.Init(width);
+    view.Init(width, rowSize, bigSize);
     return view;
   }
 
@@ -80,8 +74,10 @@ public class CTDetailsView {
     return this.m_root;
   }
 
-  private func Init(width: Float) {
+  private func Init(width: Float, rowSize: Int32, bigSize: Int32) {
     this.m_width = width;
+    this.m_row = Cast<Float>(rowSize);
+    this.m_big = Cast<Float>(bigSize);
     let root = new inkCanvas();
     root.SetName(n"ctDetails");
     this.m_root = root;
@@ -90,21 +86,23 @@ public class CTDetailsView {
     this.m_bottom = CTStyle.Rect(root, n"edgeBottom", n"MainColors.Blue", 1.0);
     this.m_left = CTStyle.Rect(root, n"edgeLeft", n"MainColors.Blue", 1.0);
     this.m_right = CTStyle.Rect(root, n"edgeRight", n"MainColors.Blue", 1.0);
-    this.m_title = CTStyle.Label(root, n"title", 30, n"MainColors.Red", textHorizontalAlignment.Left);
+    this.m_title = CTStyle.Label(root, n"title", Cast<Int32>(this.m_row * 0.9), n"MainColors.Red", textHorizontalAlignment.Left);
     this.m_title.SetLetterCase(textLetterCase.UpperCase);
-    this.m_pct = CTStyle.Label(root, n"pct", 64, n"MainColors.Blue", textHorizontalAlignment.Left);
-    this.m_of = CTStyle.Label(root, n"of", 22, n"MainColors.MildBlue", textHorizontalAlignment.Right);
-    this.m_message = CTStyle.Label(root, n"message", 26, n"MainColors.Blue", textHorizontalAlignment.Left);
+    this.m_pct = CTStyle.Label(root, n"pct", bigSize, n"MainColors.Blue", textHorizontalAlignment.Left);
+    this.m_of = CTStyle.Label(root, n"of", Cast<Int32>(this.m_row * 0.65), n"MainColors.MildBlue", textHorizontalAlignment.Right);
+    this.m_message = CTStyle.Label(root, n"message", rowSize, n"MainColors.Blue", textHorizontalAlignment.Left);
     this.m_message.SetOverflowPolicy(textOverflowPolicy.AdjustToSize);
     let names = CompletionFormat.CategoryNames();
     let i = 0;
     while i < ArraySize(names) {
       ArrayPush(this.m_barBgs, CTStyle.Rect(root, n"barBg", n"MainColors.MildBlue", 0.35));
       ArrayPush(this.m_bars, CTStyle.Rect(root, n"bar", n"MainColors.Blue", 1.0));
-      ArrayPush(this.m_labels, CTStyle.Label(root, n"label", 28, n"MainColors.Blue", textHorizontalAlignment.Left));
-      ArrayPush(this.m_counts, CTStyle.Label(root, n"count", 28, n"MainColors.MildBlue", textHorizontalAlignment.Right));
-      ArrayPush(this.m_pcts, CTStyle.Label(root, n"rowPct", 28, n"MainColors.Blue", textHorizontalAlignment.Right));
-      ArrayPush(this.m_fails, CTStyle.Label(root, n"failed", 18, n"MainColors.Red", textHorizontalAlignment.Right));
+      let label = CTStyle.Label(root, n"label", rowSize, n"MainColors.Blue", textHorizontalAlignment.Left);
+      label.SetOverflowPolicy(textOverflowPolicy.AdjustToSize);  // a long name shrinks instead of running into the count
+      ArrayPush(this.m_labels, label);
+      ArrayPush(this.m_counts, CTStyle.Label(root, n"count", rowSize, n"MainColors.MildBlue", textHorizontalAlignment.Right));
+      ArrayPush(this.m_pcts, CTStyle.Label(root, n"rowPct", rowSize, n"MainColors.Blue", textHorizontalAlignment.Right));
+      ArrayPush(this.m_fails, CTStyle.Label(root, n"failed", Cast<Int32>(this.m_row * 0.55), n"MainColors.Red", textHorizontalAlignment.Right));
       i += 1;
     }
     this.ShowMessage("");
@@ -116,26 +114,27 @@ public class CTDetailsView {
   public func ShowFigures(f: ref<CTFigures>) {
     this.SetHeader("COMPLETION", f.overall);
     this.m_message.SetVisible(false);
+    let top = this.RowsTop();
     let names = CompletionFormat.CategoryNames();
     let shown = 0;
     let i = 0;
     while i < ArraySize(names) {
       let b = f.cats[i];
       if b.total > 0 {
-        let y = 170.0 + Cast<Float>(shown) * 66.0;
-        this.SetRow(shown, y, true);
+        let y = top + Cast<Float>(shown) * this.m_row * 2.2;
+        this.SetRow(shown, y);
         this.m_labels[shown].SetText(CompletionFormat.CategoryLabel(names[i]));
         this.m_counts[shown].SetText(CompletionFormat.CountText(b));
         this.m_pcts[shown].SetText(CompletionFormat.PercentText(b.pct10));
         this.m_fails[shown].SetText(b.failed > 0 ? IntToString(b.failed) + " failed" : "");
         this.m_fails[shown].SetVisible(b.failed > 0);
-        this.SetBar(shown, y + 40.0, b.pct10);
+        this.SetBar(shown, y + this.m_row * 1.25, b.pct10);
         shown += 1;
       }
       i += 1;
     }
     this.HideRowsFrom(shown);
-    this.SetHeight(170.0 + Cast<Float>(shown) * 66.0 + 20.0);
+    this.SetHeight(top + Cast<Float>(shown) * this.m_row * 2.2 + 16.0);
   }
 
   // One category (D37): its name, %, x of y with failed, and one bar.
@@ -149,55 +148,76 @@ public class CTDetailsView {
     this.SetHeader(CompletionFormat.CategoryLabel(names[index]), b);
     this.m_message.SetVisible(false);
     this.HideRowsFrom(0);
-    this.SetBar(0, 180.0, b.pct10);
-    this.SetHeight(210.0);
+    this.SetBar(0, this.RowsTop(), b.pct10);
+    this.SetHeight(this.RowsTop() + 40.0);
   }
 
   // "Reading this save..." and the reasons a save has no figures.
   public func ShowMessage(text: String) {
+    let pad = this.Pad();
     this.m_title.SetText("COMPLETION");
     this.m_title.SetVisible(true);
     this.m_pct.SetVisible(false);
     this.m_of.SetVisible(false);
     this.HideRowsFrom(0);
-    CTStyle.Place(this.m_title, 24.0, 20.0, this.m_width - 48.0, 40.0);
+    CTStyle.Place(this.m_title, pad, 14.0, this.m_width - 2.0 * pad, this.m_row * 1.3);
     this.m_message.SetText(text);
     this.m_message.SetVisible(true);
-    CTStyle.Place(this.m_message, 24.0, 70.0, this.m_width - 48.0, 110.0);
-    this.SetHeight(200.0);
+    CTStyle.Place(this.m_message, pad, 14.0 + this.m_row * 1.9, this.m_width - 2.0 * pad, this.m_row * 3.2);
+    this.SetHeight(14.0 + this.m_row * 1.9 + this.m_row * 3.2 + 16.0);
   }
 
   // ---- layout ----
 
-  private func SetHeader(title: String, b: ref<CTBucket>) {
-    this.m_title.SetText(title);
-    this.m_title.SetVisible(true);
-    CTStyle.Place(this.m_title, 24.0, 20.0, this.m_width - 48.0, 40.0);
-    this.m_pct.SetText(CompletionFormat.PercentText(b.pct10));
-    this.m_pct.SetVisible(true);
-    CTStyle.Place(this.m_pct, 24.0, 62.0, this.m_width - 48.0 - 230.0, 90.0);
-    this.m_of.SetText(CompletionFormat.OfText(b));
-    this.m_of.SetVisible(true);
-    CTStyle.Place(this.m_of, this.m_width - 24.0 - 230.0, 100.0, 230.0, 30.0);
+  private func Pad() -> Float {
+    return this.m_row * 0.5;
   }
 
-  private func SetRow(slot: Int32, y: Float, text: Bool) {
-    let w = this.m_width;
-    this.m_labels[slot].SetVisible(text);
-    this.m_counts[slot].SetVisible(text);
-    this.m_pcts[slot].SetVisible(text);
-    CTStyle.Place(this.m_labels[slot], 24.0, y, 150.0, 34.0);
-    CTStyle.Place(this.m_counts[slot], 174.0, y, 110.0, 34.0);
-    CTStyle.Place(this.m_pcts[slot], 290.0, y, w - 24.0 - 290.0, 34.0);
-    CTStyle.Place(this.m_fails[slot], 24.0, y + 46.0, w - 48.0, 20.0);
+  // where the rows (or the one bar of a category) start: below the title and the large %
+  private func RowsTop() -> Float {
+    return 14.0 + this.m_row * 0.9 * 1.5 + this.m_big * 1.35 + 14.0;
+  }
+
+  private func SetHeader(title: String, b: ref<CTBucket>) {
+    let pad = this.Pad();
+    let inner = this.m_width - 2.0 * pad;
+    let titleH = this.m_row * 0.9 * 1.5;
+    this.m_title.SetText(title);
+    this.m_title.SetVisible(true);
+    CTStyle.Place(this.m_title, pad, 14.0, inner, titleH);
+    // about 3.4 em for "100.0%"; "x of y" takes the rest of the line, right aligned
+    let pctW = this.m_big * 3.4;
+    this.m_pct.SetText(CompletionFormat.PercentText(b.pct10));
+    this.m_pct.SetVisible(true);
+    CTStyle.Place(this.m_pct, pad, 14.0 + titleH, pctW, this.m_big * 1.35);
+    this.m_of.SetText(CompletionFormat.OfText(b));
+    this.m_of.SetVisible(true);
+    CTStyle.Place(this.m_of, pad + pctW, 14.0 + titleH + this.m_big * 0.5, inner - pctW, this.m_row * 1.0);
+  }
+
+  // label | done/total | % columns; the widths follow the row text size, the label takes what is left
+  private func SetRow(slot: Int32, y: Float) {
+    let pad = this.Pad();
+    let inner = this.m_width - 2.0 * pad;
+    let pctW = this.m_row * 3.6;
+    let countW = this.m_row * 3.0;
+    let labelW = inner - pctW - countW;
+    this.m_labels[slot].SetVisible(true);
+    this.m_counts[slot].SetVisible(true);
+    this.m_pcts[slot].SetVisible(true);
+    CTStyle.Place(this.m_labels[slot], pad, y, labelW, this.m_row * 1.3);
+    CTStyle.Place(this.m_counts[slot], pad + labelW, y, countW, this.m_row * 1.3);
+    CTStyle.Place(this.m_pcts[slot], pad + labelW + countW, y, pctW, this.m_row * 1.3);
+    CTStyle.Place(this.m_fails[slot], pad, y + this.m_row * 1.4, inner, this.m_row * 0.7);
   }
 
   private func SetBar(slot: Int32, y: Float, pct10: Int32) {
-    let track = this.m_width - 48.0;
+    let pad = this.Pad();
+    let track = this.m_width - 2.0 * pad;
     this.m_barBgs[slot].SetVisible(true);
     this.m_bars[slot].SetVisible(true);
-    CTStyle.Place(this.m_barBgs[slot], 24.0, y, track, 4.0);
-    CTStyle.Place(this.m_bars[slot], 24.0, y, track * CompletionFormat.BarFraction(pct10), 4.0);
+    CTStyle.Place(this.m_barBgs[slot], pad, y, track, 4.0);
+    CTStyle.Place(this.m_bars[slot], pad, y, track * CompletionFormat.BarFraction(pct10), 4.0);
   }
 
   private func HideRowsFrom(first: Int32) {

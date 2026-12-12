@@ -41,16 +41,19 @@ public class CTCategoryList {
     let names = CompletionFormat.CategoryNames();
     let i = 0;
     while i < ArraySize(names) {
-      let y = Cast<Float>(i) * 84.0;
+      // 160 high every 171 units, like the quest rows beside it (about 57 px apart on a 1280x720 screen)
+      let y = Cast<Float>(i) * 171.0;
+      let back = CTStyle.Rect(root, n"ctRowBg", n"MainColors.Fullscreen_PrimaryBackgroundDarkest", 0.6);
+      CTStyle.Place(back, 0.0, y, width, 160.0);
       let hit = CTStyle.Rect(root, n"ctRow", n"MainColors.FaintBlue", 0.01);
-      CTStyle.Place(hit, 0.0, y, width, 76.0);
+      CTStyle.Place(hit, 0.0, y, width, 160.0);
       hit.SetInteractive(true);
       let mark = CTStyle.Rect(root, n"ctMark", n"MainColors.Red", 1.0);
-      CTStyle.Place(mark, 0.0, y, 4.0, 76.0);
-      let label = CTStyle.Label(root, n"ctLabel", 36, n"MainColors.Blue", textHorizontalAlignment.Left);
-      CTStyle.Place(label, 36.0, y + 18.0, width * 0.55, 44.0);
-      let count = CTStyle.Label(root, n"ctCount", 36, n"MainColors.MildBlue", textHorizontalAlignment.Right);
-      CTStyle.Place(count, width - 36.0 - 260.0, y + 18.0, 260.0, 44.0);
+      CTStyle.Place(mark, 0.0, y, 6.0, 160.0);
+      let label = CTStyle.Label(root, n"ctLabel", 44, n"MainColors.Blue", textHorizontalAlignment.Left);
+      CTStyle.Place(label, 48.0, y + 48.0, width * 0.55, 64.0);
+      let count = CTStyle.Label(root, n"ctCount", 44, n"MainColors.MildBlue", textHorizontalAlignment.Right);
+      CTStyle.Place(count, width - 48.0 - 300.0, y + 48.0, 300.0, 64.0);
       ArrayPush(this.m_hits, hit);
       ArrayPush(this.m_marks, mark);
       ArrayPush(this.m_labels, label);
@@ -110,7 +113,7 @@ public class CTCategoryList {
       this.m_cats[shown] = -1;
       shown += 1;
     }
-    this.m_root.SetSize(new Vector2(this.m_width, 84.0 * Cast<Float>(ArraySize(this.m_cats))));
+    this.m_root.SetSize(new Vector2(this.m_width, 171.0 * Cast<Float>(ArraySize(this.m_cats))));
     this.Paint();
   }
 
