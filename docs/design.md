@@ -23,6 +23,7 @@ recorded here with its date.
 | D35 | How each load-save row shows its % | (a) "Completion" and the % in the row's info line after the place name, in the row's own label and value colours; a save without figures shows nothing (12 Dec). Amends D7's chip and D17. |
 | D36 | The load-save details panel | (a) a panel framed like the save group header (thin blue frame, faint blue fill), a red COMPLETION title, the % large with "x of y", then aligned label, done/total and % columns with a thin bar per category, clear of the list's scroll rule (12 Dec). Amends D7's panel and D16. |
 | D37 | What the journal list shows while the completion tab is selected | (b) one row per category (Main 27/41, Side 39/110, ...), in the load-screen panel's categories and order; the selected row's figures show in the details pane, the overall breakdown when none is selected; any other tab restores the quest list (12 Dec). |
+| D39 | Keyboard and pad on the journal tab's category rows | (a) added after the load test of the mouse-only build: the tester's report of what up/down does there finds the game's list-navigation input to hook (12 Dec). The six static tests of the old look were removed with the user's approval (A38, 12 Dec). |
 | | Colours for D34-D36 | bound to the game's theme (`main_colors.inkstyle`, `MainColors.*`) instead of a fixed colour, as the game's own load screen binds its frames (12 Dec). |
 
 ## Consequences of the answers
