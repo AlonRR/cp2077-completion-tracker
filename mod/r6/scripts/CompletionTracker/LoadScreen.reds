@@ -1,14 +1,8 @@
 module CompletionTracker
 
-// D35 and D36 (12 Dec 2026): each load-save row gets "Completion" and the % in its info line, after the place name, in the
-// row's own label and value looks; the details panel is a themed, framed panel (DetailsPanel.reds). Sidecars are read once
+// D35 and D36 (12 Dec 2026): each load-save row gets "Completion" and the % after the place name, in the place name's own
+// text; the details panel is a themed, framed panel (DetailsPanel.reds). Sidecars are read once
 // when the menu opens (SidecarStore.Reload) and served from the cache; a row with none shows nothing at all.
-
-@addField(LoadListItem)
-private let m_ctRow: wref<inkWidget>;
-
-@addField(LoadListItem)
-private let m_ctValue: wref<inkText>;
 
 @addField(LoadGameMenuGameController)
 private let m_ctPanel: ref<CTDetailsView>;
@@ -33,75 +27,24 @@ protected cb func OnInitialize() -> Bool {
   return result;
 }
 
-// The row is made once per list item: a horizontal pair (label, value) put into the place name's own container, right after
-// the place name (m_type, the location, loadGameMenu.script line 1018). Its font style, size and colour are copied from the
-// level label and the level value of the same row. Load tests 4b and 5 found anchors and alignment ignored on the row's
-// root; a child of the info line's own container needs neither.
-@addMethod(LoadListItem)
-private func CTBuildRow() {
-  if IsDefined(this.m_ctRow) {
-    return;
-  }
-  let place = inkWidgetRef.Get(this.m_type);
-  let labelSrc = inkWidgetRef.Get(this.m_characterLevelLabel) as inkText;
-  let valueSrc = inkWidgetRef.Get(this.m_characterLevel) as inkText;
-  if !IsDefined(place) || !IsDefined(labelSrc) || !IsDefined(valueSrc) {
-    return;
-  }
-  let parent = place.GetParentWidget() as inkCompoundWidget;
-  if !IsDefined(parent) {
-    return;
-  }
-  let row = new inkHorizontalPanel();
-  row.SetName(n"ctCompletion");
-  row.SetFitToContent(true);
-  row.SetMargin(new inkMargin(24.0, 0.0, 0.0, 0.0));
-  let label = new inkText();
-  label.SetName(n"ctLabel");
-  label.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
-  label.SetFontStyle(labelSrc.GetFontStyle());
-  label.SetFontSize(labelSrc.GetFontSize());
-  label.SetTintColor(labelSrc.GetTintColor());
-  label.SetFitToContent(true);
-  label.SetText("Completion");
-  label.Reparent(row);
-  let value = new inkText();
-  value.SetName(n"ctValue");
-  value.SetFontFamily("base\\gameplay\\gui\\fonts\\raj\\raj.inkfontfamily");
-  value.SetFontStyle(valueSrc.GetFontStyle());
-  value.SetFontSize(valueSrc.GetFontSize());
-  value.SetTintColor(valueSrc.GetTintColor());
-  value.SetFitToContent(true);
-  value.SetMargin(new inkMargin(10.0, 0.0, 0.0, 0.0));
-  value.Reparent(row);
-  let index = parent.GetChildIndex(place);
-  if index >= 0 {
-    row.Reparent(parent, index + 1);
-  } else {
-    row.Reparent(parent);
-  }
-  this.m_ctRow = row;
-  this.m_ctValue = value;
-}
-
-// Set from the row's own metadata. Called when the row is filled, and again when a figure arrives later (a hover that finds a
-// sidecar, or the plugin's scan finishing): load test 1 had rows whose figures only the panel showed.
+// Set from the row's own metadata, into the place name's own text (m_type, loadGameMenu.script line 1018: the game sets it
+// from metadata.locationName, a display string, each time the row is filled). Load test 2: a widget added beside it drew
+// over it, since its parent is no flow, so "Completion 6.4%" is appended to that text instead. Called when the row is filled,
+// and again when a figure arrives later (a hover that finds a sidecar, or the plugin's scan finishing).
 @addMethod(LoadListItem)
 public func CTUpdateRow() {
   let store = SidecarStore.Get();
-  if !IsDefined(store) {
-    return;
-  }
-  this.CTBuildRow();
-  if !IsDefined(this.m_ctRow) {
-    return;
+  if !IsDefined(store) || !IsDefined(this.m_metadata) || !inkWidgetRef.IsVisible(this.m_type) {
+    return;  // no place name shown (the game hides it): nothing of ours either
   }
   let found = store.Lookup(this.m_metadata);
   let has = IsDefined(found) && IsDefined(found.figures);
   let text = CompletionFormat.RowValueText(has, has ? found.figures.overall.pct10 : -1);
-  this.m_ctValue.SetText(text);
-  // no figures, the setting off, or a row without a place name (the game hides it): nothing shows, not even a dash
-  this.m_ctRow.SetVisible(NotEquals(text, "") && store.ShowOnLoadScreen() && inkWidgetRef.IsVisible(this.m_type));
+  if !store.ShowOnLoadScreen() {
+    text = "";
+  }
+  // no figures or the setting off: the place name alone, not even a dash
+  inkTextRef.SetText(this.m_type, CompletionFormat.PlaceWithCompletion(this.m_metadata.locationName, text));
 }
 
 @wrapMethod(LoadListItem)

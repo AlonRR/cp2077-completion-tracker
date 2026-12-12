@@ -421,18 +421,18 @@ def test_a_save_without_figures_shows_nothing_not_a_dash():
     assert 'return ""' in body
 
 
-def test_load_row_is_parented_into_the_info_line_after_the_place_name():
+def test_load_row_text_is_written_into_the_place_name_widget_itself():
+    # Load test 2: a widget added beside the place name drew over it (its parent is no flow). The place text is the game's own
+    # widget (loadGameMenu.script 1018 sets it from metadata.locationName, a display string), so ours is appended to it.
     ls = strip_comments(reds("LoadScreen.reds"))
-    body = func_body(ls, "CTBuildRow")
-    assert "m_type" in body and "GetParentWidget()" in body and "GetChildIndex(" in body
-    assert re.search(r"Reparent\(\w+, \w+ \+ 1\)|Reparent\(\w+, index\)", body)
-    # label and value copy the level label's and the level value's own look
-    assert "m_characterLevelLabel" in body and "m_characterLevel)" in body
-    assert body.count("GetFontStyle()") >= 2 and body.count("GetFontSize()") >= 2 and body.count("GetTintColor()") >= 2
-    assert '"Completion"' in body
+    assert "CTBuildRow" not in ls and "m_ctRow" not in ls and "Reparent(" in ls  # the panel still reparents
     upd = func_body(ls, "CTUpdateRow")
-    assert "CTBuildRow()" in upd and "SetVisible(" in upd and "RowValueText(" in upd
+    assert "inkTextRef.SetText(this.m_type" in upd and "locationName" in upd
+    assert "RowValueText(" in upd and "PlaceWithCompletion(" in upd and "IsVisible(this.m_type)" in upd
     assert "this.CTUpdateRow()" in func_body(ls, "SetMetadata")
+    fmt = strip_comments(reds("Format.reds"))
+    body = func_body(fmt, "PlaceWithCompletion")
+    assert 'Completion ' in body and "return place" in body  # no figures: the place name alone
 
 
 def test_a_row_follows_figures_that_arrive_after_it_was_filled():

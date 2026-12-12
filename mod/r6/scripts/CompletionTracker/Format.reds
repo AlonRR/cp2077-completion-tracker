@@ -52,6 +52,12 @@ public abstract class CompletionFormat {
     return "Other";
   }
 
+  // The load row's place line: "Japantown" -> "Japantown   Completion 6.4%"; without figures (value "") the place name alone.
+  public static func PlaceWithCompletion(place: String, value: String) -> String {
+    if Equals(value, "") { return place; }
+    return place + "   Completion " + value;
+  }
+
   // 625 -> "62.5%", 1000 -> "100.0%", 5 -> "0.5%", -1 -> nothing (never a dash: D35).
   public static func PercentText(pct10: Int32) -> String {
     if pct10 < 0 { return ""; }
