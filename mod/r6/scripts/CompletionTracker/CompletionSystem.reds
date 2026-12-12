@@ -25,6 +25,14 @@ public class CompletionSystem extends ScriptableSystem {
 
   // ---- called from Lua (docs/bridge.md) ----
 
+  // D43: a line for the diagnostic ring (SidecarStore.Diag), which Lua drains into ct_diag.log
+  public func Say(text: String) {
+    let store = SidecarStore.Get();
+    if IsDefined(store) {
+      store.Diag(text);
+    }
+  }
+
   public func SetSettings(showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool) {
     this.m_showInJournal = showInJournal;
     this.m_showOnLoadScreen = showOnLoadScreen;
@@ -38,6 +46,7 @@ public class CompletionSystem extends ScriptableSystem {
 
   public func SetCurrent(overallDone: Int32, overallTotal: Int32, overallFailed: Int32, pctTimes10: Int32) {
     this.m_pending.overall = CompletionSystem.Bucket(overallDone, overallTotal, overallFailed, pctTimes10);
+    this.Say("SetCurrent received " + IntToString(overallDone) + "/" + IntToString(overallTotal) + " failed " + IntToString(overallFailed));
   }
 
   public func SetCategory(name: String, done: Int32, total: Int32, failed: Int32, pctTimes10: Int32) {
@@ -56,6 +65,7 @@ public class CompletionSystem extends ScriptableSystem {
     this.m_committed = this.m_pending;
     this.m_pending = CTFigures.Create();
     this.m_hasCommitted = true;
+    this.Say("Commit received: overall pct10 " + IntToString(this.m_committed.overall.pct10) + ", journal attached " + ToString(IsDefined(this.m_journal)));
     this.UpdateJournal();
   }
 
@@ -72,6 +82,9 @@ public class CompletionSystem extends ScriptableSystem {
   public func TakeRefreshRequest() -> Bool {
     let was = this.m_refreshRequested;
     this.m_refreshRequested = false;
+    if was {
+      this.Say("TakeRefreshRequest returned true");
+    }
     return was;
   }
 
@@ -79,6 +92,7 @@ public class CompletionSystem extends ScriptableSystem {
 
   public func RequestRefresh() {
     this.m_refreshRequested = true;
+    this.Say("RequestRefresh called");
   }
 
   public func ShowInJournal() -> Bool {
@@ -96,6 +110,7 @@ public class CompletionSystem extends ScriptableSystem {
   // The open journal screen registers itself, and is told to redraw its tab whenever the figures change.
   public func AttachJournal(journal: wref<questLogGameController>) {
     this.m_journal = journal;
+    this.Say("journal attached, committed " + ToString(this.m_hasCommitted));
     this.UpdateJournal();
   }
 

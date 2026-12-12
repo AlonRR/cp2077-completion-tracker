@@ -36,6 +36,10 @@ public class SidecarStore extends ScriptableService {
   private let m_shownKey: String;
   private let m_polls: Int32;
   private let m_polling: Bool;  // one fade chain at most (LoadScreen.reds CTStartPoll / OnCTPoll)
+  // D43 diagnostic ring: every step of this side's end of the count, bounded, drained by diag.lua (TakeDiag) into ct_diag.log
+  private let m_diag: array<String>;
+  private let m_diagOn: Bool;
+  private let m_diagSeq: Int32;
   private let m_tried: array<String>;
   private let m_triedWhy: array<String>;  // parallel to m_tried: what the panel says for that row
 
@@ -45,6 +49,34 @@ public class SidecarStore extends ScriptableService {
 
   public static func Get() -> ref<SidecarStore> {
     return GameInstance.GetScriptableServiceContainer().GetService(n"CompletionTracker.SidecarStore") as SidecarStore;
+  }
+
+  // Lua switches this on (diag.lua, Diag.ENABLED); until then lines are kept, but not mirrored to the game's log.
+  public func SetDiagEnabled(on: Bool) {
+    this.m_diagOn = on;
+  }
+
+  public func Diag(text: String) {
+    this.m_diagSeq += 1;
+    let line = "#" + IntToString(this.m_diagSeq) + " " + text;
+    ArrayPush(this.m_diag, line);
+    if ArraySize(this.m_diag) > 300 {
+      ArrayErase(this.m_diag, 0);
+    }
+    if this.m_diagOn {
+      FTLog("[CT] " + line);
+    }
+  }
+
+  public func TakeDiag() -> String {
+    let out = "";
+    let i = 0;
+    while i < ArraySize(this.m_diag) {
+      out += (i > 0 ? "\n" : "") + this.m_diag[i];
+      i += 1;
+    }
+    ArrayClear(this.m_diag);
+    return out;
   }
 
   public func SetShowOnLoadScreen(show: Bool) {

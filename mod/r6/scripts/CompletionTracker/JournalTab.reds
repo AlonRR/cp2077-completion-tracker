@@ -41,16 +41,31 @@ public func CTTabListFilter() -> QuestListItemType {
   return QuestListItemType.All;
 }
 
+// D43: a line for the diagnostic ring, through the system (which hands it to SidecarStore).
+@addMethod(questLogGameController)
+private func CTSay(text: String) {
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
+  if IsDefined(system) {
+    system.Say(text);
+  }
+}
+
 @wrapMethod(questLogGameController)
 protected cb func OnInitialize() -> Bool {
   let result = wrappedMethod();
   let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
   if IsDefined(system) {
+    this.CTSay("journal OnInitialize: system found, spawning the tab");
     system.AttachJournal(this);
     // queued after the game's four filter buttons, so it is laid out and cycled after them
     this.AsyncSpawnFromLocal(inkWidgetRef.Get(this.m_filtersList), n"filterButton", this, n"OnCTTabSpawned");
     // the screen was opened: ask Lua for a fresh count (it polls TakeRefreshRequest)
     system.RequestRefresh();
+  } else {
+    let store = SidecarStore.Get();
+    if IsDefined(store) {
+      store.Diag("journal OnInitialize: CompletionSystem not found");
+    }
   }
   return result;
 }
@@ -59,6 +74,7 @@ protected cb func OnInitialize() -> Bool {
 @addMethod(questLogGameController)
 protected cb func OnCTTabSpawned(widget: ref<inkWidget>, userData: ref<IScriptable>) -> Bool {
   let ctrl = widget.GetController() as QuestListFilterButtonController;
+  this.CTSay("tab spawned, controller " + ToString(IsDefined(ctrl)));
   if !IsDefined(ctrl) {
     return true;
   }
@@ -291,6 +307,7 @@ public func CTRefresh() {
   }
   let show = system.ShowInJournal();
   this.m_ctTabWidget.SetVisible(show);
+  this.CTSay("CTRefresh: show " + ToString(show) + ", committed " + ToString(system.HasCommitted()));
   if !show {
     return;
   }

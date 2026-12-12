@@ -645,3 +645,26 @@ def test_no_field_read_on_a_call_result():
             if pattern.search(line):
                 found.append(f"{path.name}:{n}: {line.strip()}")
     assert not found, "\n".join(found)
+
+
+# ---- D43 / D44 diagnostics: one ring on the SidecarStore service, switched on and drained by diag.lua ----
+
+def test_the_diagnostic_ring_lives_on_the_store_and_is_bounded():
+    store = strip_comments(reds("SidecarStore.reds"))
+    assert re.search(r"public func SetDiagEnabled\(on: Bool\)", store)
+    assert re.search(r"public func TakeDiag\(\) -> String", store)
+    body = func_body(store, "Diag")
+    assert "ArrayPush(this.m_diag" in body and "ArrayErase(this.m_diag, 0)" in body  # bounded: it may never be drained
+    assert "FTLog(" in body and "this.m_diagOn" in body  # mirrored to the game log only while switched on
+    take = func_body(store, "TakeDiag")
+    assert "ArrayClear(this.m_diag)" in take
+
+
+def test_the_redscript_side_logs_its_end_of_the_count():
+    cs = strip_comments(reds("CompletionSystem.reds"))
+    for fn in ("RequestRefresh", "TakeRefreshRequest", "SetCurrent", "Commit", "AttachJournal"):
+        assert "this.Say(" in func_body(cs, fn), fn
+    assert "SidecarStore.Get()" in func_body(cs, "Say")
+    jt_text = jt()
+    assert "CTSay(" in func_body(jt_text, "OnInitialize") and "CTSay(" in func_body(jt_text, "CTRefresh")
+    assert "CTSay(" in func_body(jt_text, "OnCTTabSpawned")
