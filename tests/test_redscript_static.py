@@ -556,3 +556,15 @@ def test_journal_figures_come_from_the_committed_figures_and_settings():
 def test_category_rows_list_every_category_with_quests_in_the_panels_order():
     body = func_body(strip_comments(reds("CategoryList.reds")), "Show")
     assert "ArraySize(names)" in body and "b.total > 0" in body and "CountText(" in body and "CategoryLabel(" in body
+
+
+def test_no_field_read_on_a_call_result():
+    # scc refuses a field read on a temporary ("this use of a temporary value is not allowed"), e.g.
+    # `w.GetDesiredSize().X`; the sandbox compile found it in JournalTab.reds (12 Dec 2026). Extract a variable.
+    pattern = re.compile(r"\)\.[A-Za-z_]\w*\b(?!\s*\()")
+    found = []
+    for path in sorted(REDS_DIR.glob("*.reds")):
+        for n, line in enumerate(strip_comments(path.read_text(encoding="utf-8")).splitlines(), 1):
+            if pattern.search(line):
+                found.append(f"{path.name}:{n}: {line.strip()}")
+    assert not found, "\n".join(found)

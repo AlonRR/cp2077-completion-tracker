@@ -159,7 +159,8 @@ private func CTBuild() {
   if !IsDefined(listParent) || !IsDefined(paneParent) {
     return;
   }
-  let listWidth = listW.GetDesiredSize().X;
+  let listSize = listW.GetDesiredSize();
+  let listWidth = listSize.X;
   if listWidth < 600.0 {
     listWidth = 1000.0;
   }
