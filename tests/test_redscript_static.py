@@ -659,7 +659,7 @@ def test_the_diagnostic_ring_lives_on_the_store_and_is_bounded():
     assert re.search(r"public func TakeDiag\(\) -> String", store)
     body = func_body(store, "Diag")
     assert "ArrayPush(this.m_diag" in body and "ArrayErase(this.m_diag, 0)" in body  # bounded: it may never be drained
-    assert "FTLog(" in body and "this.m_diagOn" in body  # mirrored to the game log only while switched on
+    assert "FTLog" not in all_reds()  # load test 4: the mirror reached no log; ct_diag.log is the one place
     take = func_body(store, "TakeDiag")
     assert "ArrayClear(this.m_diag)" in take
 

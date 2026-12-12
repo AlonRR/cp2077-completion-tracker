@@ -52,7 +52,7 @@ public class SidecarStore extends ScriptableService {
     return GameInstance.GetScriptableServiceContainer().GetService(n"CompletionTracker.SidecarStore") as SidecarStore;
   }
 
-  // Lua switches this on (diag.lua, Diag.ENABLED); until then lines are kept, but not mirrored to the game's log.
+  // Lua switches this on (diag.lua, Diag.ENABLED) and then drains the ring; the lines are kept either way (bounded).
   public func SetDiagEnabled(on: Bool) {
     this.m_diagOn = on;
   }
@@ -63,9 +63,6 @@ public class SidecarStore extends ScriptableService {
     ArrayPush(this.m_diag, line);
     if ArraySize(this.m_diag) > 300 {
       ArrayErase(this.m_diag, 0);
-    }
-    if this.m_diagOn {
-      FTLog("[CT] " + line);
     }
   }
 

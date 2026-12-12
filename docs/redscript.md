@@ -165,5 +165,5 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 One switch: `Diag.ENABLED` in `mod/completion_tracker/diag.lua` (false makes every call a no-op; the redscript ring then stays
 undrained and bounded, and is not mirrored to the game's log). Lua lines go to CET's console and log and are appended to
 `ct_diag.log` in the mod's own folder, one open-write-close per line. The redscript side (`SidecarStore.Diag`) keeps a bounded
-ring that Lua switches on and drains every frame into the same file as `[rs]` lines, and mirrors to the game log with `FTLog`
-while on. Lines start `[CT] hh:mm:ss f<frame>`.
+ring that Lua switches on and drains every frame into the same file as `[rs]` lines (an `FTLog` mirror reached no log in test 4
+and was dropped). Lines start `[CT] hh:mm:ss f<frame>`.

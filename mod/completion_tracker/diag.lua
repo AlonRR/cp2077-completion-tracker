@@ -1,8 +1,7 @@
 -- Diagnostic log (D43, 12 Dec 2026): every step of counting, one line each, so one more test shows where it stops.
 -- ONE SWITCH: M.ENABLED below. false makes every call a no-op (no file, no print, no redscript drain).
 -- Lines start "[CT] hh:mm:ss f<frame> ". They are printed (CET's console and its log) AND appended to ct_diag.log in this mod's
--- own folder, opened, written and closed per line so nothing waits for an exit flush. (The mod's completion_tracker.log was
--- empty in every run, test 1 included: nothing here ever wrote to it; CET's per-mod log only holds what its own print saw.)
+-- own folder, opened, written and closed per line so nothing waits for an exit flush. No other log file is written.
 local M = {}
 
 M.ENABLED = true
