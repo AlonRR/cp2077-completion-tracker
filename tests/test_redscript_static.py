@@ -427,7 +427,11 @@ def test_load_row_text_is_written_into_the_place_name_widget_itself():
     ls = strip_comments(reds("LoadScreen.reds"))
     assert "CTBuildRow" not in ls and "m_ctRow" not in ls and "Reparent(" in ls  # the panel still reparents
     upd = func_body(ls, "CTUpdateRow")
-    assert "inkWidgetRef.Get(this.m_type)" in upd and "place.SetText(line)" in upd and "locationName" in upd
+    assert "inkWidgetRef.Get(this.m_type)" in upd and "place.SetText(line)" in upd
+    # load test 4: locationName is a localization key ("LocKey#10959"), shown localized by the text widget; a key with
+    # text appended is shown raw. The place text is read back from the widget (already localized) and our suffix added to it.
+    assert "locationName" not in upd and "place.GetText()" in upd and "m_ctBase" in upd
+    assert not re.search(r"SetText\([^)]*locationName", strip_comments(reds("LoadScreen.reds")))
     assert "RowValueText(" in upd and "PlaceWithCompletion(" in upd and "IsVisible(this.m_type)" in upd
     assert "this.CTUpdateRow()" in func_body(ls, "SetMetadata")
     fmt = strip_comments(reds("Format.reds"))
@@ -674,7 +678,7 @@ def test_the_load_row_logs_what_it_wrote_and_what_the_game_left_there():
     ls = strip_comments(reds("LoadScreen.reds"))
     body = func_body(ls, "CTUpdateRow")
     assert "store.Diag(" in body
-    assert "m_ctWrote" in body                     # what we wrote last: compared with what m_type reads now
+    assert "m_ctWrote" in body and "m_ctBase" in body  # what we wrote last, and the game's text it was built on: compared with what m_type reads now
     assert ".GetText()" in body                    # the readback
     assert "CTDumpOnce(this)" in body              # the ink layout around m_type, once
     dump = func_body(ls, "CTDumpStructure")

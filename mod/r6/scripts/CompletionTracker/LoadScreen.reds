@@ -7,6 +7,9 @@ module CompletionTracker
 @addField(LoadListItem)
 private let m_ctWrote: String;
 
+@addField(LoadListItem)
+private let m_ctBase: String;
+
 @addField(LoadGameMenuGameController)
 private let m_ctPanel: ref<CTDetailsView>;
 
@@ -48,23 +51,31 @@ public func CTUpdateRow() {
     return;
   }
   let shown = inkWidgetRef.IsVisible(this.m_type);
+  // The place text is read back from the widget, not taken from metadata.locationName: that is a localization key
+  // ("LocKey#10959", load test 4) the widget localizes when it shows it, so a key with text appended would show raw. What the
+  // widget reads is the localized name the game set; when it reads our own last line, the game's text is the one we kept.
   let reads = place.GetText();
+  let base = reads;
+  if NotEquals(this.m_ctWrote, "") && Equals(reads, this.m_ctWrote) {
+    base = this.m_ctBase;
+  }
   let found = store.Lookup(this.m_metadata);
   let has = IsDefined(found) && IsDefined(found.figures);
   let text = CompletionFormat.RowValueText(has, has ? found.figures.overall.pct10 : -1);
   if !store.ShowOnLoadScreen() {
     text = "";
   }
-  let line = CompletionFormat.PlaceWithCompletion(this.m_metadata.locationName, text);
+  let line = CompletionFormat.PlaceWithCompletion(base, text);
   store.Diag("row " + this.m_metadata.internalName + ": visible " + ToString(shown) + ", figures " + ToString(has) +
     ", value '" + text + "', m_type reads '" + reads + "', last written '" + this.m_ctWrote + "', writing '" + line + "'");
   store.CTDumpOnce(this);
-  if !shown {
-    return;  // no place name shown (the game hides it): nothing of ours either
+  if !shown || Equals(line, reads) {
+    return;  // no place name shown (the game hides it), or nothing to change: the game's own text stays as it set it
   }
   place.SetFitToContent(true);
   place.SetText(line);
-  this.m_ctWrote = line;
+  this.m_ctBase = base;
+  this.m_ctWrote = Equals(text, "") ? "" : line;
 }
 
 // The ink layout around the place name: the widget itself and everything in its parent, with sizes, margins and names.
