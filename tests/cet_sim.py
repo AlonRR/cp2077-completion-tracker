@@ -155,6 +155,24 @@ function Game.GetScriptableSystemsContainer()
     end }
 end
 
+-- the redscript SidecarStore service: holds the diagnostic ring (D43) the Lua side drains
+SIM.hasStore = true
+SIM.storeCalls = {}
+SIM.rsDiag = {}
+local store = {}
+function store:SetDiagEnabled(v) SIM.storeCalls[#SIM.storeCalls + 1] = "SetDiagEnabled(" .. tostring(v) .. ")" end
+function store:TakeDiag()
+    local t = table.concat(SIM.rsDiag, "\n")
+    SIM.rsDiag = {}
+    return t
+end
+function Game.GetScriptableServiceContainer()
+    return { GetService = function(_, name)
+        if SIM.hasStore and name == "CompletionTracker.SidecarStore" then return store end
+        return nil
+    end }
+end
+
 -- a Native Settings UI that records its calls and keeps the switch callbacks
 SIM.nsCallbacks = {}
 function SIM.installNativeSettings()

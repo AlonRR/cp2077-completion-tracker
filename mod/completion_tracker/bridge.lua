@@ -1,6 +1,7 @@
 -- Bridge: hands the counts to the redscript side, which draws them and writes the save sidecar (docs/bridge.md).
 -- Plain values only. Every call is wrapped in pcall; a missing system or a failing call is logged once, never per frame.
 local Count = require("count")
+local Diag = require("diag")
 local M = {}
 
 M.SYSTEM_NAME = "CompletionTracker.CompletionSystem"
@@ -33,7 +34,7 @@ end
 
 function M.new(opts)
     opts = opts or {}
-    local self = { log = opts.log or print, logged = {} }
+    local self = { log = opts.log or print, logged = {}, diag = opts.diag or Diag.new({ enabled = false }), rsOn = false }
 
     local function logOnce(msg)
         if self.logged[msg] then return end
@@ -46,6 +47,8 @@ function M.new(opts)
         local ok, sys = pcall(function()
             return Game.GetScriptableSystemsContainer():Get(M.SYSTEM_NAME)
         end)
+        self.diag:change("system", ok and sys ~= nil, (ok and sys ~= nil) and "CompletionSystem found"
+            or ("CompletionSystem nil (ok=" .. tostring(ok) .. ")"))
         if ok and sys ~= nil then return sys end
         logOnce(M.SYSTEM_NAME .. " not found: the redscript side is not compiled in, so nothing is shown in game")
         return nil
@@ -55,6 +58,8 @@ function M.new(opts)
         local args = { ... }
         local n = select("#", ...)
         local ok, err = pcall(function() return sys[name](sys, unpack(args, 1, n)) end)
+        local label = (name == "SetCategory") and (name .. " " .. tostring(args[1])) or name
+        self.diag:log(label .. (ok and " ok" or (" failed: " .. tostring(err))))
         if not ok then
             logOnce(name .. " on " .. M.SYSTEM_NAME .. " failed: " .. tostring(err))
             return false
@@ -65,7 +70,7 @@ function M.new(opts)
     -- SetSettings, SetCurrent, SetCategory x one per category, Commit. False (nothing more is sent) at the first failure.
     function self:push(counted, settings)
         local sys = system()
-        if sys == nil then return false end
+        if sys == nil then self.diag:log("push skipped: no CompletionSystem") return false end
         local v = M.build(counted, settings)
         if not call(sys, "SetSettings", settings.show_in_journal ~= false, settings.show_on_load_screen ~= false,
                     settings.count_phantom_liberty ~= false, settings.count_mod_quests == true) then return false end
@@ -88,11 +93,31 @@ function M.new(opts)
         local sys = system()
         if sys == nil then return false end
         local ok, r = pcall(function() return sys:TakeRefreshRequest() end)
+        self.diag:poll(ok and r == true, os.clock())
         if not ok then
             logOnce("TakeRefreshRequest on " .. M.SYSTEM_NAME .. " failed: " .. tostring(r))
             return false
         end
         return r == true
+    end
+
+    -- D43: the redscript side keeps its own diagnostic lines in a ring on the SidecarStore service (it lives through the main
+    -- menu, where the load screen runs); switch it on once found and move its lines into this log. Needs no save in play.
+    function self:drainDiag()
+        if not self.diag.on then return end
+        local ok, store = pcall(function()
+            return Game.GetScriptableServiceContainer():GetService("CompletionTracker.SidecarStore")
+        end)
+        local found = ok and store ~= nil
+        self.diag:change("store", found, found and "SidecarStore found" or "SidecarStore nil")
+        if not found then self.rsOn = false return end
+        if not self.rsOn then
+            self.rsOn = pcall(function() store:SetDiagEnabled(true) end)
+        end
+        local okT, text = pcall(function() return store:TakeDiag() end)
+        if okT and type(text) == "string" and text ~= "" then
+            for l in text:gmatch("[^\n]+") do self.diag:log("[rs] " .. l) end
+        end
     end
 
     return self

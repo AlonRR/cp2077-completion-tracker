@@ -40,7 +40,8 @@ def sim(tmp_path, monkeypatch):
             lua.execute("SIM.sysCalls = {}")
 
         def log(self):
-            return lua_list(S["log"])
+            # the diagnostic lines (tests/test_cet_diag.py) are not the mod's messages to the user
+            return [m for m in lua_list(S["log"]) if not m.startswith("[CT] ")]
 
         def calls(self):
             return lua_list(S["calls"])

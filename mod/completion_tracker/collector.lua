@@ -4,6 +4,7 @@
 -- ENTRIES_PER_FRAME steps of it, one entry per step.
 -- Only one walk runs at a time: a request during a walk is kept and becomes one more walk afterwards.
 -- The approach is that of probe/journal_dump (v3): roots by GetEntryByString, else by walking up from GetQuests results.
+local Diag = require("diag")
 local M = {}
 
 M.ENTRIES_PER_FRAME = 300
@@ -62,7 +63,8 @@ end
 function M.new(opts)
     opts = opts or {}
     local self = { onDone = opts.onDone or function() end, log = opts.log or print,
-                   t0 = nil, wasInPlay = false, job = nil, reasons = nil, pending = {}, inFrame = 0, logged = {} }
+                   t0 = nil, wasInPlay = false, job = nil, reasons = nil, pending = {}, inFrame = 0, logged = {},
+                   diag = opts.diag or Diag.new({ enabled = false }) }
 
     local function logOnce(msg)
         if self.logged[msg] then return end
@@ -70,18 +72,38 @@ function M.new(opts)
         self.log("[CompletionTracker] " .. msg)
     end
 
+    -- why the save is not (yet) in play: logged whenever one of the inputs changes (D43)
+    local function why(pre, player, now)
+        self.diag:change("inputs", tostring(pre) .. "|" .. tostring(player),
+            "waiting pre=" .. tostring(pre) .. " player=" .. tostring(player) .. " gameT=" .. tostring(now) ..
+            " t0=" .. tostring(self.t0))
+    end
+
     function self:inPlay()
         local okPre, pre = pcall(function() return Game.GetSystemRequestsHandler():IsPreGame() end)
-        if not okPre or pre ~= false then self.t0 = nil return false end
+        if not okPre or pre ~= false then why(okPre and pre or "error", false) self.t0 = nil return false end
         local okP, player = pcall(function() return Game.GetPlayer() end)
         -- a load from the pause menu never passes through pre-game: a missing player (the loading screen) or a game
         -- clock that went backwards (an earlier save) also starts a new session (load test 9, 5 Dec 2026)
-        if not okP or player == nil then self.t0 = nil return false end
+        if not okP or player == nil then why(false, false) self.t0 = nil return false end
         local okT, now = pcall(function() return Game.GetTimeSystem():GetGameTimeStamp() end)
-        if not okT or type(now) ~= "number" then return false end
-        if self.t0 ~= nil and now < self.t0 then self.t0 = now return false end
+        if not okT or type(now) ~= "number" then why(false, true, "unreadable") return false end
+        if self.t0 ~= nil and now < self.t0 then
+            self.diag:log("game clock went back (" .. tostring(self.t0) .. " -> " .. tostring(now) .. "): t0 reset")
+            self.t0 = now
+            return false
+        end
         if self.t0 == nil then self.t0 = now end
+        why(false, true, now)
         return now - self.t0 >= M.PLAY_GAME_SECONDS
+    end
+
+    -- one line of state for the frame loop's heartbeat
+    function self:describe()
+        local n = 0
+        for _ in pairs(self.pending) do n = n + 1 end
+        return "wasInPlay=" .. tostring(self.wasInPlay) .. " job=" .. tostring(self.job ~= nil) .. " pending=" .. n ..
+            " t0=" .. tostring(self.t0)
     end
 
     function self:busy() return self.job ~= nil end
@@ -89,6 +111,7 @@ function M.new(opts)
     -- ask for a walk; asking while one runs (or before a save is in play) keeps the reason for the next one
     function self:request(reason)
         self.pending[reason or "request"] = true
+        self.diag:log("count requested (" .. tostring(reason or "request") .. ")")
     end
 
     local function pathOfChain(chain)
@@ -251,6 +274,9 @@ function M.new(opts)
         if not ok then result = { records = {}, error = tostring(result) } end
         result.reasons = reasons
         if result.error then logOnce(result.error) end
+        self.diag:log("walk finished: " .. tostring(result.records and #result.records or 0) .. " records, skipped=" ..
+            tostring(result.skipped) .. " errors=" .. tostring(result.errors) .. " steps=" .. tostring(self.steps) ..
+            (result.error and (" error: " .. tostring(result.error)) or ""))
         self.onDone(result)
     end
 
@@ -259,6 +285,7 @@ function M.new(opts)
         if not self:inPlay() then
             if self.wasInPlay then
                 self.wasInPlay = false
+                self.diag:log("left play: the walk and the pending requests are dropped")
                 self.job, self.reasons, self.pending = nil, nil, {}   -- the journal on screen is gone; drop the walk
             end
             return
@@ -266,11 +293,17 @@ function M.new(opts)
         if not self.wasInPlay then
             self.wasInPlay = true
             self.pending.session = true
+            self.diag:log("in play (gameT " .. tostring(self.t0) .. " + " .. M.PLAY_GAME_SECONDS .. " s): count requested (session)")
         end
         local fresh = self.job == nil
         if fresh then
             if next(self.pending) == nil then return end
             self.reasons, self.pending = self.pending, {}
+            self.steps = 0
+            local rs = {}
+            for k in pairs(self.reasons) do rs[#rs + 1] = k end
+            table.sort(rs)
+            self.diag:log("walk started (" .. table.concat(rs, ",") .. ")")
         end
         self.inFrame = 0
         local ok, res = pcall(function()
@@ -278,11 +311,15 @@ function M.new(opts)
             local job = self.job
             while self.inFrame < M.ENTRIES_PER_FRAME do
                 self.inFrame = self.inFrame + 1
+                self.steps = (self.steps or 0) + 1
+                if self.steps % 3000 == 0 then
+                    self.diag:log("walk running: " .. self.steps .. " steps, phase " .. tostring(job.phase))
+                end
                 if step(job) then return job.result end
             end
             return nil
         end)
-        if not ok then finish(false, res) elseif res ~= nil then finish(true, res) end
+        if not ok then self.diag:log("walk raised: " .. tostring(res)) finish(false, res) elseif res ~= nil then finish(true, res) end
     end
 
     return self
