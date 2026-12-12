@@ -26,7 +26,7 @@ carries on; nothing is retried per frame beyond the normal triggers below.
 | `TakeRefreshRequest` | none; returns `Bool` |
 
 - `pctTimes10` is the percentage times ten, rounded to an integer: 62.5 % is `625`. It is `-1` when `total` is 0 (nothing to
-  show; draw a dash).
+  show; draw nothing).
 - `done` counts Succeeded and Failed (D3); `failed` is the Failed part of `done`; `total` is every quest of the category the
   journal listed (`docs/counting.md`).
 - `SetCurrent`'s figures are the overall line. With `countPhantomLiberty` false the overall figures already leave the

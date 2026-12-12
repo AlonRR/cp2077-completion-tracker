@@ -17,6 +17,15 @@ public abstract class CTStyle {
     w.SetSize(new Vector2(width, height));
   }
 
+  // Give a widget the margin, anchor and alignment of another, so it sits where that one sits.
+  public static func CopyPlacement(from: ref<inkWidget>, to: ref<inkWidget>) {
+    to.SetAnchor(from.GetAnchor());
+    to.SetAnchorPoint(from.GetAnchorPoint());
+    to.SetHAlign(from.GetHAlign());
+    to.SetVAlign(from.GetVAlign());
+    to.SetMargin(from.GetMargin());
+  }
+
   public static func Rect(parent: ref<inkCompoundWidget>, name: CName, colour: CName, opacity: Float) -> ref<inkRectangle> {
     let r = new inkRectangle();
     r.SetName(name);

@@ -1,0 +1,261 @@
+module CompletionTracker
+
+// D34 (amended 12 Dec 2026) and D37: a completion tab in the journal's quest filter row. It is the game's own 'filterButton'
+// item, spawned into m_filtersList after the four filters and entered in m_filters, so the A/D cycle reaches it and a click
+// selects it like the others. While it is the active filter the quest list and the right-hand pane are replaced by our
+// category rows (CategoryList.reds) and details (DetailsPanel.reds); any other filter restores the game's own.
+// The text comes from CompletionSystem; this file only hosts the widgets.
+
+@addField(questLogGameController)
+private let m_ctTabCtrl: wref<QuestListFilterButtonController>;
+
+@addField(questLogGameController)
+private let m_ctTabWidget: wref<inkWidget>;
+
+@addField(questLogGameController)
+private let m_ctList: ref<CTCategoryList>;
+
+@addField(questLogGameController)
+private let m_ctView: ref<CTDetailsView>;
+
+@addField(questLogGameController)
+private let m_ctOn: Bool;
+
+// The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
+@addMethod(QuestListFilterButtonController)
+public func CTSetText(text: String) {
+  inkTextRef.SetText(this.m_counter, text);
+}
+
+// What the game's quest list does while our tab is the active filter: the one place to change it (D37). Our tab reports this
+// type, so the game's own filter code (SetFilter(GetType())) leaves the quest list as the All filter shows it, and CTShow
+// then hides that list behind our rows.
+@addMethod(questLogGameController)
+public func CTTabListFilter() -> QuestListItemType {
+  return QuestListItemType.All;
+}
+
+@wrapMethod(questLogGameController)
+protected cb func OnInitialize() -> Bool {
+  let result = wrappedMethod();
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
+  if IsDefined(system) {
+    system.AttachJournal(this);
+    // queued after the game's four filter buttons, so it is laid out and cycled after them
+    this.AsyncSpawnFromLocal(inkWidgetRef.Get(this.m_filtersList), n"filterButton", this, n"OnCTTabSpawned");
+    // the screen was opened: ask Lua for a fresh count (it polls TakeRefreshRequest)
+    system.RequestRefresh();
+  }
+  return result;
+}
+
+// As OnFilterButtonSpawned (questLog.script line 186) does for the game's filters, minus the counting.
+@addMethod(questLogGameController)
+protected cb func OnCTTabSpawned(widget: ref<inkWidget>, userData: ref<IScriptable>) -> Bool {
+  let ctrl = widget.GetController() as QuestListFilterButtonController;
+  if !IsDefined(ctrl) {
+    return true;
+  }
+  ArrayPush(this.m_filters, ctrl);
+  widget.SetHAlign(inkEHorizontalAlign.Left);
+  widget.SetVAlign(inkEVerticalAlign.Top);
+  widget.RegisterToCallback(n"OnRelease", this, n"OnFilterReleased");
+  ctrl.SetData(QuestListItemType.Finished);  // the icon of the completed-quests filter
+  ctrl.SetCounter(1);
+  ctrl.m_filterType = this.CTTabListFilter();
+  this.m_ctTabCtrl = ctrl;
+  this.m_ctTabWidget = widget;
+  this.CTRefresh();
+  return true;
+}
+
+@wrapMethod(questLogGameController)
+protected cb func OnJournalReady(entryHash: Uint32, className: CName, notifyOption: JournalNotifyOption, changeType: JournalChangeType) -> Bool {
+  let result = wrappedMethod(entryHash, className, notifyOption, changeType);
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
+  if IsDefined(system) {
+    system.UpdateJournal();
+  }
+  return result;
+}
+
+// ---- noticing which filter is active: after the game's own code has chosen ----
+
+@wrapMethod(questLogGameController)
+protected cb func OnFilterReleased(evt: ref<inkPointerEvent>) -> Bool {
+  let result = wrappedMethod(evt);
+  this.CTSync();
+  return result;
+}
+
+@wrapMethod(questLogGameController)
+private func NavigateCustomFilters(option: ECustomFilterDPadNavigationOption) {
+  wrappedMethod(option);
+  this.CTSync();
+}
+
+// The game shows the selected quest in its pane whenever a quest is selected or hovered; keep our pane over it.
+@wrapMethod(questLogGameController)
+protected cb func OnQuestListItemSelected(e: ref<QuestlListItemSelected>) -> Bool {
+  let result = wrappedMethod(e);
+  this.CTKeepPane();
+  return result;
+}
+
+@wrapMethod(questLogGameController)
+protected cb func OnQuestlListItemDelayedHover(evt: ref<QuestlListItemDelayedHover>) -> Bool {
+  let result = wrappedMethod(evt);
+  this.CTKeepPane();
+  return result;
+}
+
+@addMethod(questLogGameController)
+private func CTSync() {
+  let on = IsDefined(this.m_ctTabCtrl) && this.m_activeFilter == this.m_ctTabCtrl;
+  this.m_ctOn = on;
+  this.CTShow(on);
+}
+
+@addMethod(questLogGameController)
+private func CTKeepPane() {
+  if this.m_ctOn {
+    this.CTShow(true);
+  }
+}
+
+// ---- our rows and pane, in the places of the game's list and pane ----
+
+@addMethod(questLogGameController)
+private func CTBuild() {
+  if IsDefined(this.m_ctList) && IsDefined(this.m_ctView) {
+    return;
+  }
+  let listW = inkWidgetRef.Get(this.m_virtualList);
+  let paneW = inkWidgetRef.Get(this.m_detailsPanel);
+  if !IsDefined(listW) || !IsDefined(paneW) {
+    return;
+  }
+  let listParent = listW.GetParentWidget() as inkCompoundWidget;
+  let paneParent = paneW.GetParentWidget() as inkCompoundWidget;
+  if !IsDefined(listParent) || !IsDefined(paneParent) {
+    return;
+  }
+  let listWidth = listW.GetDesiredSize().X;
+  if listWidth < 600.0 {
+    listWidth = 1000.0;
+  }
+  let list = CTCategoryList.Create(listWidth);
+  CTStyle.CopyPlacement(listW, list.Root());
+  list.Root().Reparent(listParent, listParent.GetChildIndex(listW) + 1);
+  let hits = list.Hits();
+  let i = 0;
+  while i < ArraySize(hits) {
+    hits[i].RegisterToCallback(n"OnHoverOver", this, n"OnCTRowOver");
+    hits[i].RegisterToCallback(n"OnHoverOut", this, n"OnCTRowOut");
+    hits[i].RegisterToCallback(n"OnRelease", this, n"OnCTRowRelease");
+    i += 1;
+  }
+  let view = CTDetailsView.Create(640.0);
+  CTStyle.CopyPlacement(paneW, view.Root());
+  view.Root().Reparent(paneParent, paneParent.GetChildIndex(paneW) + 1);
+  this.m_ctList = list;
+  this.m_ctView = view;
+}
+
+@addMethod(questLogGameController)
+private func CTShow(on: Bool) {
+  if on {
+    this.CTBuild();
+    if !IsDefined(this.m_ctList) || !IsDefined(this.m_ctView) {
+      return;  // the layout was not as expected: leave the game's own list showing
+    }
+  }
+  inkWidgetRef.SetVisible(this.m_virtualList, !on);
+  inkWidgetRef.SetVisible(this.m_detailsPanel, !on);
+  if IsDefined(this.m_ctList) {
+    this.m_ctList.Root().SetVisible(on);
+  }
+  if IsDefined(this.m_ctView) {
+    this.m_ctView.Root().SetVisible(on);
+  }
+  if on {
+    this.CTRefresh();
+  }
+}
+
+@addMethod(questLogGameController)
+private func CTShowPane() {
+  if !IsDefined(this.m_ctList) || !IsDefined(this.m_ctView) {
+    return;
+  }
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
+  if !IsDefined(system) || !system.HasCommitted() {
+    this.m_ctView.ShowMessage("No completion figures yet");
+    return;
+  }
+  let row = this.m_ctList.Hovered();
+  if row < 0 {
+    row = this.m_ctList.Selected();
+  }
+  let cat = this.m_ctList.CategoryOf(row);
+  if cat >= 0 {
+    this.m_ctView.ShowCategory(system.Committed(), cat);
+  } else {
+    this.m_ctView.ShowFigures(system.Committed());
+  }
+}
+
+// Mouse: hover shows that category in the pane, a click keeps it selected. Keyboard and pad reach the tab (A/D) but not the
+// rows: the game's list takes those inputs and it is hidden while our tab is on.
+@addMethod(questLogGameController)
+protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_ctList) {
+    this.m_ctList.SetHovered(this.m_ctList.RowOf(e.GetTarget()));
+    this.CTShowPane();
+  }
+  return true;
+}
+
+@addMethod(questLogGameController)
+protected cb func OnCTRowOut(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_ctList) {
+    this.m_ctList.SetHovered(-1);
+    this.CTShowPane();
+  }
+  return true;
+}
+
+@addMethod(questLogGameController)
+protected cb func OnCTRowRelease(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_ctList) && (e.IsAction(n"click") || e.IsAction(n"tap")) {
+    let row = this.m_ctList.RowOf(e.GetTarget());
+    this.m_ctList.SetSelected(this.m_ctList.Selected() == row ? -1 : row);  // a second click clears it
+    this.CTShowPane();
+  }
+  return true;
+}
+
+// ---- the figures ----
+
+// Called by CompletionSystem whenever the committed figures change, and when the tab is spawned.
+@addMethod(questLogGameController)
+public func CTRefresh() {
+  if !IsDefined(this.m_ctTabCtrl) {
+    return;
+  }
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
+  if !IsDefined(system) {
+    return;
+  }
+  let show = system.ShowInJournal() && system.HasCommitted();
+  this.m_ctTabWidget.SetVisible(show);
+  if !show {
+    return;
+  }
+  let f = system.Committed();
+  this.m_ctTabCtrl.CTSetText(CompletionFormat.PercentText(f.overall.pct10));
+  if IsDefined(this.m_ctList) {
+    this.m_ctList.Show(f);
+  }
+  this.CTShowPane();
+}

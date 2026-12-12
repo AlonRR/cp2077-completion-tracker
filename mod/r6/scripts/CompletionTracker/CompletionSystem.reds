@@ -1,7 +1,7 @@
 module CompletionTracker
 
-// The object the CET Lua side calls (docs/bridge.md). Lua counts and pushes; this holds the figures, redraws the journal
-// header, and writes the per-save sidecar. Call order: SetSettings, SetCurrent, SetCategory once per category, Commit.
+// The object the CET Lua side calls (docs/bridge.md). Lua counts and pushes; this holds the figures, redraws the journal's
+// completion tab, and writes the per-save sidecar. Call order: SetSettings, SetCurrent, SetCategory once per category, Commit.
 
 public class CompletionSystem extends ScriptableSystem {
   private let m_showInJournal: Bool = true;
@@ -12,7 +12,7 @@ public class CompletionSystem extends ScriptableSystem {
   private let m_committed: ref<CTFigures>;
   private let m_hasCommitted: Bool;
   private let m_refreshRequested: Bool;
-  private let m_header: wref<inkText>;
+  private let m_journal: wref<questLogGameController>;
 
   private func OnAttach() -> Void {
     this.m_pending = CTFigures.Create();
@@ -56,7 +56,7 @@ public class CompletionSystem extends ScriptableSystem {
     this.m_committed = this.m_pending;
     this.m_pending = CTFigures.Create();
     this.m_hasCommitted = true;
-    this.UpdateHeader();
+    this.UpdateJournal();
   }
 
   // Writes the sidecar of the save that just completed, from the last committed figures.
@@ -93,19 +93,15 @@ public class CompletionSystem extends ScriptableSystem {
     return this.m_committed;
   }
 
-  public func AttachHeader(header: wref<inkText>) {
-    this.m_header = header;
-    this.UpdateHeader();
+  // The open journal screen registers itself, and is told to redraw its tab whenever the figures change.
+  public func AttachJournal(journal: wref<questLogGameController>) {
+    this.m_journal = journal;
+    this.UpdateJournal();
   }
 
-  public func UpdateHeader() {
-    let header = this.m_header;
-    if !IsDefined(header) {
-      return;
-    }
-    header.SetVisible(this.m_showInJournal && this.m_hasCommitted);
-    if this.m_hasCommitted {
-      header.SetText(CompletionFormat.JournalLine(this.m_committed, this.m_countModQuests));
+  public func UpdateJournal() {
+    if IsDefined(this.m_journal) {
+      this.m_journal.CTRefresh();
     }
   }
 

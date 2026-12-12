@@ -5,8 +5,8 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
 REDS_DIR = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
-FILES = ["CompletionSystem.reds", "Format.reds", "SidecarStore.reds", "JournalHeader.reds", "LoadScreen.reds",
-         "Plugin.reds", "DetailsPanel.reds"]
+FILES = ["CompletionSystem.reds", "Format.reds", "SidecarStore.reds", "JournalTab.reds", "LoadScreen.reds",
+         "Plugin.reds", "DetailsPanel.reds", "CategoryList.reds"]
 STORAGE_NAME = "CompletionTracker"
 
 
@@ -121,7 +121,7 @@ def test_no_path_outside_the_redfilesystem_storage():
 
 
 def test_the_hooks_wrap_what_the_research_names():
-    jh, ls = strip_comments(reds("JournalHeader.reds")), strip_comments(reds("LoadScreen.reds"))
+    jh, ls = strip_comments(reds("JournalTab.reds")), strip_comments(reds("LoadScreen.reds"))
     assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnInitialize", jh)
     # signatures as in the 2.5 script sources (questLog.script, loadGameMenu.script, animatedListItem.script)
     assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnJournalReady\(entryHash: Uint32, className: CName, "
@@ -137,14 +137,14 @@ def test_the_hooks_wrap_what_the_research_names():
 
 
 def test_hooks_call_wrapped_method_first_and_honour_the_settings():
-    jh, ls = reds("JournalHeader.reds"), reds("LoadScreen.reds")
+    jh, ls = reds("JournalTab.reds"), reds("LoadScreen.reds")
     assert "RequestRefresh()" in jh and "ShowInJournal()" in jh
     assert "ShowOnLoadScreen()" in ls
 
 
 def test_formatting_is_in_pure_static_functions():
     text = strip_comments(reds("Format.reds"))
-    for fn in ["PercentText", "JournalLine", "RowValueText", "CountText", "OfText", "BarFraction", "CategoryLabel"]:
+    for fn in ["PercentText", "RowValueText", "CountText", "OfText", "BarFraction", "CategoryLabel"]:
         assert re.search(rf"public static func {fn}\(", text), fn
     assert "GameInstance" not in text and "FileSystem" not in text  # pure: no game access
     assert "NN" not in text
@@ -241,12 +241,6 @@ def func_body(text, name):
     return text[m.end():i - 1]
 
 
-def test_journal_line_includes_other():
-    # D14 (a), 5 Dec 2026: the journal line shows every category with quests, Other included, so its parts add up to the
-    # total the percentage is of. The line loops over all of CategoryNames(), never a shorter fixed bound.
-    body = func_body(strip_comments(reds("Format.reds")), "JournalLine")
-    assert "ArraySize(names)" in body
-    assert not re.search(r"while i < [0-6]\b", body)
 
 
 
@@ -269,7 +263,7 @@ def test_no_loop_over_the_categories_has_a_literal_bound():
     # the category count grew from 7 to 8; every loop takes it from the names list, so the next change needs no hunt
     text = strip_comments(all_reds())
     assert not re.search(r"while i < \d+", text)
-    assert text.count("ArraySize(names)") >= 5  # Create, JournalLine, the panel's ShowFigures, Parse, ToJson
+    assert text.count("ArraySize(names)") >= 5  # Create, the panel's ShowFigures, the category list's Show, Parse, ToJson
 
 
 def test_mods_has_a_label():
@@ -277,13 +271,6 @@ def test_mods_has_a_label():
     assert '"mods"' in body and '"Mods"' in body
 
 
-def test_the_journal_line_skips_mods_unless_they_count():
-    # D15: when mods are in the total the line shows them, so its parts add up (D14); otherwise it leaves them out
-    body = func_body(strip_comments(reds("Format.reds")), "JournalLine")
-    assert "includeMods" in body and '"mods"' in body
-    sig = re.search(r"public static func JournalLine\(([^)]*)\)", strip_comments(reds("Format.reds"))).group(1)
-    assert "includeMods: Bool" in sig
-    assert "JournalLine(this.m_committed, this.m_countModQuests)" in strip_comments(reds("CompletionSystem.reds"))
 
 
 
@@ -409,7 +396,7 @@ def test_shown_key_is_set_after_lookup_which_may_reload():
 
 # ---- D35, D36 (12 Dec 2026): the load screen looks native ------------------------------------------------------------------
 
-UI_FILES = ["LoadScreen.reds", "DetailsPanel.reds"]
+UI_FILES = ["LoadScreen.reds", "DetailsPanel.reds", "CategoryList.reds", "JournalTab.reds"]
 THEME_COLOURS = {"Red", "Blue", "MildBlue", "FaintBlue"}  # names found in the game's own scripts and bundle
 
 
@@ -476,3 +463,83 @@ def test_reading_cue_fades_the_new_panel_root():
     store = strip_comments(reds("SidecarStore.reds"))
     assert "ShowMessage(" in func_body(store, "ShowFor") and "ShowFigures(" in func_body(store, "ShowFor")
     assert "SetText(" not in func_body(store, "ShowFor")
+
+
+# ---- D34, D37 (12 Dec 2026): the journal's completion tab ---------------------------------------------------------------
+
+def jt():
+    return strip_comments(reds("JournalTab.reds"))
+
+
+def test_journal_has_no_top_line_any_more():
+    text = all_reds()
+    assert "ctHeader" not in text and "m_ctHeader" not in text and "JournalLine" not in text
+    assert "AttachHeader" not in text and "UpdateHeader" not in text
+    assert "SetAnchor(inkEAnchor.TopLeft);\n    header" not in text
+
+
+def test_the_tab_is_the_games_own_filter_button_in_the_filter_row():
+    # the game's own item, spawned into m_filtersList like the four filters, after them (spawn order is layout order)
+    body = func_body(jt(), "OnInitialize")
+    assert "AsyncSpawnFromLocal(inkWidgetRef.Get(this.m_filtersList), n\"filterButton\", this, n\"OnCTTabSpawned\")" in body
+    spawned = func_body(jt(), "OnCTTabSpawned")
+    assert "ArrayPush(this.m_filters, ctrl)" in spawned  # D34 (amended): the A/D cycle reaches it
+    assert 'RegisterToCallback(n"OnRelease", this, n"OnFilterReleased")' in spawned  # click selects it like the others
+    assert "SetHAlign(inkEHorizontalAlign.Left)" in spawned and "SetVAlign(inkEVerticalAlign.Top)" in spawned
+    assert "SetInteractive(false)" not in spawned  # it is a tab now, not inert
+
+
+def test_the_tab_counter_text_goes_through_the_controllers_own_counter_widget():
+    text = jt()
+    assert re.search(r"@addMethod\(QuestListFilterButtonController\)\s+public func CTSetText\(text: String\)", text)
+    assert "inkTextRef.SetText(this.m_counter, text)" in text
+    spawned = func_body(text, "OnCTTabSpawned")
+    assert spawned.index("SetCounter(1)") < spawned.index("m_filterType")  # SetCounter reads the type for its colour state
+
+
+def test_what_the_list_shows_under_our_tab_is_decided_in_one_place():
+    text = jt()
+    assert text.count("CTTabListFilter()") == 2  # its definition and its one use
+    assert "return QuestListItemType.All;" in func_body(text, "CTTabListFilter")
+    assert "this.m_filterType = " not in text and "ctrl.m_filterType = this.CTTabListFilter()" in text
+
+
+def test_tab_selection_is_noticed_after_the_games_own_filter_code():
+    text = jt()
+    for header in [r"protected cb func OnFilterReleased\(evt: ref<inkPointerEvent>\) -> Bool",
+                   r"private func NavigateCustomFilters\(option: ECustomFilterDPadNavigationOption\)"]:
+        assert re.search(rf"@wrapMethod\(questLogGameController\)\s+{header}", text), header
+    assert "this.CTSync()" in func_body(text, "OnFilterReleased") and "this.CTSync()" in func_body(text, "NavigateCustomFilters")
+    assert "this.m_activeFilter == this.m_ctTabCtrl" in func_body(text, "CTSync")
+    # a quest being selected must not bring the game's own pane back over ours
+    for ev in ["OnQuestListItemSelected", "OnQuestlListItemDelayedHover"]:
+        assert "this.CTKeepPane()" in func_body(text, ev), ev
+
+
+def test_our_category_rows_replace_the_quest_list_and_pane_only_while_the_tab_is_on():
+    body = func_body(jt(), "CTShow")
+    assert "inkWidgetRef.SetVisible(this.m_virtualList, !on)" in body
+    assert "inkWidgetRef.SetVisible(this.m_detailsPanel, !on)" in body
+    assert "SetVisible(on)" in body
+
+
+def test_category_rows_respond_to_mouse_and_say_what_keyboard_does_not_reach():
+    text = jt()
+    build = func_body(text, "CTBuild")
+    for ev in ["OnHoverOver", "OnHoverOut", "OnRelease"]:
+        assert f'RegisterToCallback(n"{ev}"' in build, ev
+    assert "ArrayFindFirst(" in func_body(strip_comments(reds("CategoryList.reds")), "RowOf")
+    assert "e.IsAction(n\"click\")" in func_body(text, "OnCTRowRelease")
+
+
+def test_journal_figures_come_from_the_committed_figures_and_settings():
+    body = func_body(jt(), "CTRefresh")
+    assert "ShowInJournal()" in body and "HasCommitted()" in body and "Committed()" in body and "PercentText(" in body
+    sysx = strip_comments(reds("CompletionSystem.reds"))
+    assert "this.m_journal.CTRefresh()" in func_body(sysx, "UpdateJournal")
+    assert "CTRefresh" not in strip_comments(reds("Format.reds"))
+
+
+def test_category_rows_list_every_category_with_quests_in_the_panels_order():
+    body = func_body(strip_comments(reds("CategoryList.reds")), "Show")
+    assert "ArraySize(names)" in body and "b.total > 0" in body and "CountText(" in body and "CategoryLabel(" in body

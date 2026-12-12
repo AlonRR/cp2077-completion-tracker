@@ -3,10 +3,11 @@
 A mod for Cyberpunk 2077 2.5 (Phantom Liberty included) that shows how much of the game you have completed, as a percentage,
 with a breakdown by category: main jobs, side jobs, gigs, NCPD scanner hustles, cyberpsychos, Phantom Liberty and the rest.
 
-- **In the journal:** a line at the top of the journal screen, for example
-  `Completion 23.3% · Main 27/41 · Side 37/110 · Gigs 7/73 · NCPD 3/46 · Cyberpsychos 6/17 · Phantom Liberty 0/53 · Other 0/3`.
-- **On the Load Game screen:** each save row gets a percentage chip, and the selected save gets a details panel with the
-  full breakdown.
+- **In the journal:** a completion tab after the quest filters, showing the overall percentage. Select it (click, or the
+  filter keys) and the list shows one row per category (`Main 27/41`, `Side 37/110`, ...); hover or click a row and the
+  right-hand pane shows that category, otherwise the overall breakdown.
+- **On the Load Game screen:** each save row gets "Completion" and the percentage in its info line, and the selected save
+  gets a framed details panel with the full breakdown and a bar per category.
 
 ## What counts
 
@@ -49,7 +50,7 @@ screen reads it. It never writes to the saves folder.
 
 A save made before the mod was installed has no such file. The RED4ext plugin
 (`red4ext/plugins/CompletionTracker/CompletionTracker.dll`) reads that save itself, read only, when you select its row, in
-well under a second. Without the plugin such a row shows a dash until the save is loaded and saved again.
+well under a second. Without the plugin such a row shows nothing until the save is loaded and saved again.
 
 The plugin is built for game 2.5. After a game patch RED4ext skips it with a warning in its log until an updated build is
 out; the rest of the mod keeps working.

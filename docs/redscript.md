@@ -8,10 +8,12 @@ no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the
 
 | File | Holds |
 |---|---|
-| `Format.reds` | `CTBucket`, `CTFigures` (data) and `CompletionFormat`, pure static text functions: `PercentText`, `ChipText`, `JournalLine` (takes `includeMods`), `DetailsText`, `CategoryLabel`, `Pct10`. No game access. |
-| `CompletionSystem.reds` | `CompletionSystem extends ScriptableSystem`: the methods of `docs/bridge.md` to the letter, plus `RequestRefresh`, `ShowInJournal`, `AttachHeader`, `UpdateHeader`. Pending figures become committed at `Commit()`, which redraws the journal line. |
+| `Format.reds` | `CTBucket`, `CTFigures` (data) and `CompletionFormat`, pure static text functions: `PercentText` (nothing for -1, never a dash), `RowValueText`, `CountText`, `OfText`, `BarFraction`, `CategoryLabel`, `Pct10`. No game access. |
+| `CompletionSystem.reds` | `CompletionSystem extends ScriptableSystem`: the methods of `docs/bridge.md` to the letter, plus `RequestRefresh`, `ShowInJournal`, `AttachJournal`, `UpdateJournal`. Pending figures become committed at `Commit()`, which tells the open journal screen to redraw its tab. |
 | `SidecarStore.reds` | `SidecarStore extends ScriptableService`: owns the one RedFileSystem storage `CompletionTracker`, reads every `*.json` once per menu open into a cache, matches rows, writes the mod's sidecar. |
-| `JournalHeader.reds` | the `questLogGameController` hooks. |
+| `JournalTab.reds` | the `questLogGameController` hooks: the completion tab (the game's own `filterButton` item, in `m_filters`), the switch between the quest list and our rows (D34, D37). |
+| `CategoryList.reds` | `CTCategoryList`: our category rows shown in the quest list's place while the tab is selected (D37). |
+| `DetailsPanel.reds` | `CTStyle` (theme-bound widget helpers) and `CTDetailsView`, the framed panel of D36, used on the load screen and as the journal tab's pane. |
 | `LoadScreen.reds` | the `LoadListItem` and `LoadGameMenuGameController` hooks, and the poll that rides a 0.25 s fade on the panel (`CTStartPoll`, `OnCTPoll`). |
 | `Plugin.reds` | `CTPlugin`: the optional RED4ext plugin (D9 (b), `native/plugin/`), reached by name through Codeware's `Reflection.GetGlobalFunction`, never a `native func` declaration, so the mod loads the same without the DLL. `Available`, `Request(metadata) -> ticket`, `Take(ticket) -> JSON or ""`. |
 
@@ -32,11 +34,14 @@ Matching a row to a sidecar (three passes): `internalName` with `saveType`; then
 
 | Hook | Wraps | What it does |
 |---|---|---|
-| `@wrapMethod(questLogGameController) OnInitialize` | journal screen opens | adds an `inkText` under the root, hands it to the system, calls `RequestRefresh()` (the flag Lua's `TakeRefreshRequest` reads) |
-| `@wrapMethod(questLogGameController) OnJournalReady` | counts ready | `UpdateHeader()`; the line is hidden when "show in journal" is off or nothing was committed |
-| `@wrapMethod(LoadGameMenuGameController) OnInitialize` | load screen opens | `Reload()` the cache once, adds the details panel (right edge, centred), hides it when "show on load screen" is off |
-| `@wrapMethod(LoadListItem) SetMetadata` | each row | adds a right-aligned chip (`NN.N%` or a dash, no error when there is no sidecar) |
-| `@wrapMethod(LoadListItem) OnHoverOver` and `OnSelected` | hover, keyboard or pad focus | the details panel shows that row's breakdown from the cache |
+| `@wrapMethod(questLogGameController) OnInitialize` | journal screen opens | registers the screen with the system, spawns the game's `filterButton` item into `m_filtersList` (callback `OnCTTabSpawned`), calls `RequestRefresh()` (the flag Lua's `TakeRefreshRequest` reads) |
+| `OnCTTabSpawned` | the tab item arrived | puts it in `m_filters`, registers the game's `OnFilterReleased` on it, gives it the completed-quests icon and the `All` filter type (`CTTabListFilter`, the one place to change what the list does under the tab) |
+| `@wrapMethod(questLogGameController) OnFilterReleased`, `NavigateCustomFilters` | a filter is clicked or cycled | after the game's own code: `CTSync` shows our rows and pane when the active filter is our tab, the game's list and pane otherwise |
+| `@wrapMethod(questLogGameController) OnQuestListItemSelected`, `OnQuestlListItemDelayedHover` | the game selects a quest | `CTKeepPane`: our pane stays over the game's |
+| `@wrapMethod(questLogGameController) OnJournalReady` | counts ready | `UpdateJournal()` |
+| `@wrapMethod(LoadGameMenuGameController) OnInitialize` | load screen opens | `Reload()` the cache once, adds the details panel (460 wide, 40 from the right, centred), hides it when "show on load screen" is off |
+| `@wrapMethod(LoadListItem) SetMetadata` | each row | builds once, then sets, a "Completion" label and value in the place name's own container, right after it (nothing when the save has no figures) |
+| `@wrapMethod(LoadListItem) OnHoverOver` and `AnimatedListItemController.OnButtonStateChanged` | hover, keyboard or pad focus | the details panel shows that row's breakdown from the cache |
 
 The show-on-load-screen setting reaches the store through `SetSettings`; in a main menu before any game was loaded it is
 the default (true), since only the CET settings file holds the user's choice.
@@ -138,16 +143,19 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 
 1. The mod loads with no redscript error at start (a compile failure disables the whole script cache: check the log first).
 2. Lua finds `CompletionTracker.CompletionSystem` (the "not found" line is gone from CET's log).
-3. Journal open: a line at the top, visible and legible, not overlapping the filter row; its text matches the CET count after
-   about a second; hidden when the setting is off.
+3. Journal open: no line at the top. A completion tab sits after the four quest filters (before the key hint), showing the
+   overall % that matches the CET count after about a second; hidden when the setting is off. Selecting it (click, A/D) leaves
+   the filters' own behaviour unchanged, shows one row per category in the list's place and the overall breakdown in the
+   right-hand pane; hovering or clicking a row shows that category; any other filter restores the game's list and pane.
 4. Make a manual save: `r6/storages/CompletionTracker/save-<n>.json` appears; its `playTime` equals the new row's.
    Quick and auto saves: check each.
-5. Load screen from the main menu with no game loaded: each row has a chip (dash when none), the panel shows on hover and on
-   pad or keyboard selection, 100+ saves open without a stall (research open question 5), nothing logged.
-6. Scanner files copied into the storage folder show the same way (and `ok: false` shows a dash).
+5. Load screen from the main menu with no game loaded: each row with figures has "Completion" and the % in its info line
+   after the place name, a row without figures shows nothing, the framed panel shows on hover and on pad or keyboard
+   selection and clears the list's red rule, 100+ saves open without a stall (research open question 5), nothing logged.
+6. Scanner files copied into the storage folder show the same way (and `ok: false` shows nothing on the row).
 7. With the plugin (`red4ext/plugins/CompletionTracker/CompletionTracker.dll`): RED4ext's log says it loaded; a row with no
    sidecar shows "Reading this save..." with a fading panel, then its figures, matching the journal of that save once
    loaded, the total too on a save made before Phantom Liberty; scrolling fast through many rows neither stalls the
    menu nor crashes; a missed row's panel says why on the panel's second line (the name, playthrough and play time it
    looked for); closing the game's window after a scan (a graceful close, not a kill) exits cleanly.
-8. With the DLL removed: no redscript error, rows without a sidecar show a dash and "No completion figures for this save".
+8. With the DLL removed: no redscript error, rows without a sidecar show nothing and the panel says "No completion figures for this save".

@@ -85,26 +85,6 @@ public abstract class CompletionFormat {
     return Cast<Float>(pct10) / 1000.0;
   }
 
-  // "Completion 52.7%  ·  Main 14/27 · Side 30/50 · Gigs 20/40"; categories with nothing to count are left out.
-  // Every category with quests is shown, Other included, so the parts add up to the total (D14 (a)). Mods are shown only
-  // when they are in the total (includeMods, D15); the details panel always shows them.
-  public static func JournalLine(figures: ref<CTFigures>, includeMods: Bool) -> String {
-    let text = "Completion " + CompletionFormat.PercentText(figures.overall.pct10);
-    let names = CompletionFormat.CategoryNames();
-    let shown = 0;
-    let i = 0;
-    while i < ArraySize(names) {
-      let b = figures.cats[i];
-      if b.total > 0 && (includeMods || NotEquals(names[i], "mods")) {
-        text += Equals(shown, 0) ? "  ·  " : " · ";
-        text += CompletionFormat.CategoryLabel(names[i]) + " " + IntToString(b.done) + "/" + IntToString(b.total);
-        shown += 1;
-      }
-      i += 1;
-    }
-    return text;
-  }
-
   // done/total as pct times ten, rounded half up; -1 when total is 0 (sidecars carry counts, so both writers read alike).
   public static func Pct10(done: Int32, total: Int32) -> Int32 {
     if total <= 0 { return -1; }
