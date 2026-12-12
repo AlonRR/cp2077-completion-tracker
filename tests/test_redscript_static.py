@@ -603,6 +603,16 @@ def test_the_track_key_does_nothing_under_the_tab():
     assert "this.m_ctOn" in body and 'e.IsAction(n"track")' in body
 
 
+def test_the_mod_never_changes_which_quest_is_tracked():
+    # Load test 2 saw a different quest tracked with no track key sent. questLog.script changes tracking only through
+    # RequestChangeTrackedObjective / TrackEntry; the mod may only touch the key hint and swallow the key under its tab.
+    text = strip_comments(all_reds())
+    for name in ("RequestChangeTrackedObjective", "TrackEntry", "TrackQuest", "UntrackEntry", "SetTrackedEntry", "m_trackedQuest"):
+        assert name not in text, name
+    names = set(re.findall(r"n\"(\w*[Tt]rack\w*)\"", text)) - {"CompletionTracker_RequestScan", "CompletionTracker_TakeResult"}
+    assert names == {"track"}, names
+
+
 def test_category_rows_respond_to_mouse_and_say_what_keyboard_does_not_reach():
     text = jt()
     build = func_body(text, "CTBuild")
