@@ -19,6 +19,10 @@ recorded here with its date.
 | D17 | Where the % chip sits on a load-save row | (a) where load test 5 put it, at the row's right under "Version 2.5", larger: about the date's size (5 Dec). Amends D7's "at the row's right" |
 | D20 | Tapeworm (`quests/side_quest/sq032_tapeworm`, typed MainQuest) | (a) counted as Main, as the game types it (5 Dec) |
 | D5 | Framework | (c) both: CET Lua for the counting, redscript for the display (4 Dec) |
+| D34 | How the journal shows the completion | (c) a counter in the journal's quest filter row, after the completed-quests filter, in the filter buttons' own shape: a ring icon and the overall % (12 Dec). Replaces D4's journal header line; the per-category figures leave the journal and stay on the load screen panel. Chosen as the only option that looks part of the interface; its known cost is that it sits among buttons that filter and does not filter. |
+| D35 | How each load-save row shows its % | (a) "Completion" and the % in the row's info line after the place name, in the row's own label and value colours; a save without figures shows nothing (12 Dec). Amends D7's chip and D17. |
+| D36 | The load-save details panel | (a) a panel framed like the save group header (thin blue frame, faint blue fill), a red COMPLETION title, the % large with "x of y", then aligned label, done/total and % columns with a thin bar per category, clear of the list's scroll rule (12 Dec). Amends D7's panel and D16. |
+| | Colours for D34-D36 | bound to the game's theme (`main_colors.inkstyle`, `MainColors.*`) instead of a fixed colour, as the game's own load screen binds its frames (12 Dec). |
 
 ## Consequences of the answers
 
