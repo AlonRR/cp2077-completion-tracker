@@ -427,7 +427,7 @@ def test_load_row_text_is_written_into_the_place_name_widget_itself():
     ls = strip_comments(reds("LoadScreen.reds"))
     assert "CTBuildRow" not in ls and "m_ctRow" not in ls and "Reparent(" in ls  # the panel still reparents
     upd = func_body(ls, "CTUpdateRow")
-    assert "inkTextRef.SetText(this.m_type" in upd and "locationName" in upd
+    assert "inkWidgetRef.Get(this.m_type)" in upd and "place.SetText(line)" in upd and "locationName" in upd
     assert "RowValueText(" in upd and "PlaceWithCompletion(" in upd and "IsVisible(this.m_type)" in upd
     assert "this.CTUpdateRow()" in func_body(ls, "SetMetadata")
     fmt = strip_comments(reds("Format.reds"))
@@ -563,7 +563,7 @@ def test_our_widgets_hang_on_the_screen_root_at_fixed_places():
     # small at the top right. Both now sit on the controller's root, at the places measured on a 1280x720 shot (x 3).
     body = func_body(jt(), "CTBuild")
     assert body.count("Reparent(root)") == 2 and "this.GetRootCompoundWidget()" in body
-    assert "CopyPlacement" not in all_reds() and "GetDesiredSize" not in all_reds()
+    assert "CopyPlacement" not in all_reds() and "GetDesiredSize" not in jt()  # (the load dump reads it into a local)
     assert "CTDetailsView.Create(1605.0, 42, 96)" in body
     assert "new inkMargin(351.0, 420.0, 0.0, 0.0)" in body and "new inkMargin(1965.0, 300.0, 0.0, 0.0)" in body
 
@@ -668,3 +668,14 @@ def test_the_redscript_side_logs_its_end_of_the_count():
     jt_text = jt()
     assert "CTSay(" in func_body(jt_text, "OnInitialize") and "CTSay(" in func_body(jt_text, "CTRefresh")
     assert "CTSay(" in func_body(jt_text, "OnCTTabSpawned")
+
+
+def test_the_load_row_logs_what_it_wrote_and_what_the_game_left_there():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    body = func_body(ls, "CTUpdateRow")
+    assert "store.Diag(" in body
+    assert "m_ctWrote" in body                     # what we wrote last: compared with what m_type reads now
+    assert ".GetText()" in body                    # the readback
+    assert "CTDumpOnce(this)" in body              # the ink layout around m_type, once
+    dump = func_body(ls, "CTDumpStructure")
+    assert "GetParentWidget()" in dump and "GetNumChildren()" in dump and "GetWidgetByIndex(" in dump

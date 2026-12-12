@@ -40,6 +40,7 @@ public class SidecarStore extends ScriptableService {
   private let m_diag: array<String>;
   private let m_diagOn: Bool;
   private let m_diagSeq: Int32;
+  private let m_dumped: Int32;
   private let m_tried: array<String>;
   private let m_triedWhy: array<String>;  // parallel to m_tried: what the panel says for that row
 
@@ -65,6 +66,14 @@ public class SidecarStore extends ScriptableService {
     }
     if this.m_diagOn {
       FTLog("[CT] " + line);
+    }
+  }
+
+  // the ink layout dump of a load row, for the first two rows of a run only
+  public func CTDumpOnce(row: ref<LoadListItem>) {
+    if this.m_dumped < 2 {
+      this.m_dumped += 1;
+      row.CTDumpStructure();
     }
   }
 

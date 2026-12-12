@@ -4,6 +4,9 @@ module CompletionTracker
 // text; the details panel is a themed, framed panel (DetailsPanel.reds). Sidecars are read once
 // when the menu opens (SidecarStore.Reload) and served from the cache; a row with none shows nothing at all.
 
+@addField(LoadListItem)
+private let m_ctWrote: String;
+
 @addField(LoadGameMenuGameController)
 private let m_ctPanel: ref<CTDetailsView>;
 
@@ -31,20 +34,65 @@ protected cb func OnInitialize() -> Bool {
 // from metadata.locationName, a display string, each time the row is filled). Load test 2: a widget added beside it drew
 // over it, since its parent is no flow, so "Completion 6.4%" is appended to that text instead. Called when the row is filled,
 // and again when a figure arrives later (a hover that finds a sidecar, or the plugin's scan finishing).
+// Load test 3 showed no text at all: D44 logs what this writes and, on the next call, what m_type reads (does the game
+// overwrite it?), and dumps the ink layout around m_type once so the next placement rests on its real sizes.
 @addMethod(LoadListItem)
 public func CTUpdateRow() {
   let store = SidecarStore.Get();
-  if !IsDefined(store) || !IsDefined(this.m_metadata) || !inkWidgetRef.IsVisible(this.m_type) {
-    return;  // no place name shown (the game hides it): nothing of ours either
+  if !IsDefined(store) || !IsDefined(this.m_metadata) {
+    return;
   }
+  let place = inkWidgetRef.Get(this.m_type) as inkText;
+  if !IsDefined(place) {
+    store.Diag("row: m_type is not a text widget");
+    return;
+  }
+  let shown = inkWidgetRef.IsVisible(this.m_type);
+  let reads = place.GetText();
   let found = store.Lookup(this.m_metadata);
   let has = IsDefined(found) && IsDefined(found.figures);
   let text = CompletionFormat.RowValueText(has, has ? found.figures.overall.pct10 : -1);
   if !store.ShowOnLoadScreen() {
     text = "";
   }
-  // no figures or the setting off: the place name alone, not even a dash
-  inkTextRef.SetText(this.m_type, CompletionFormat.PlaceWithCompletion(this.m_metadata.locationName, text));
+  let line = CompletionFormat.PlaceWithCompletion(this.m_metadata.locationName, text);
+  store.Diag("row " + this.m_metadata.internalName + ": visible " + ToString(shown) + ", figures " + ToString(has) +
+    ", value '" + text + "', m_type reads '" + reads + "', last written '" + this.m_ctWrote + "', writing '" + line + "'");
+  store.CTDumpOnce(this);
+  if !shown {
+    return;  // no place name shown (the game hides it): nothing of ours either
+  }
+  place.SetFitToContent(true);
+  place.SetText(line);
+  this.m_ctWrote = line;
+}
+
+// The ink layout around the place name: the widget itself and everything in its parent, with sizes, margins and names.
+@addMethod(LoadListItem)
+public func CTDumpStructure() {
+  let store = SidecarStore.Get();
+  let place = inkWidgetRef.Get(this.m_type);
+  let size = place.GetDesiredSize();
+  store.Diag("dump m_type: name " + NameToString(place.GetName()) + ", class " + NameToString(place.GetClassName()) + ", width " +
+    FloatToString(size.X) + ", height " + FloatToString(size.Y) + ", fit " + ToString((place as inkText).GetFitToContent()));
+  let parent = place.GetParentWidget() as inkCompoundWidget;
+  let level = 0;
+  while IsDefined(parent) && level < 3 {
+    store.Diag("dump parent " + IntToString(level) + ": name " + NameToString(parent.GetName()) + ", class " +
+      NameToString(parent.GetClassName()) + ", children " + IntToString(parent.GetNumChildren()));
+    let i = 0;
+    while i < parent.GetNumChildren() && i < 12 {
+      let child = parent.GetWidgetByIndex(i);
+      let csize = child.GetDesiredSize();
+      let margin = child.GetMargin();
+      store.Diag("dump   child " + IntToString(i) + ": " + NameToString(child.GetName()) + " (" + NameToString(child.GetClassName()) +
+        "), visible " + ToString(child.IsVisible()) + ", " + FloatToString(csize.X) + " x " + FloatToString(csize.Y) +
+        ", margin " + FloatToString(margin.left) + "," + FloatToString(margin.top));
+      i += 1;
+    }
+    parent = parent.GetParentWidget() as inkCompoundWidget;
+    level += 1;
+  }
 }
 
 @wrapMethod(LoadListItem)
