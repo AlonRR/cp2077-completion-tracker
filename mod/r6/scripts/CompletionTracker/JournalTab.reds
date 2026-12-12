@@ -117,12 +117,25 @@ protected cb func OnQuestlListItemDelayedHover(evt: ref<QuestlListItemDelayedHov
 
 // 'track' toggles the tracking of the selected quest (questLog.script 358-366) unless the event is already handled; under our
 // tab that quest is not on screen, so the key is taken first.
-// 'track' toggles the tracking of the selected quest (questLog.script 358-366) unless the event is already handled; under our
-// tab that quest is not on screen, so the key is taken first.
+// D39: up and down move the highlight over our rows. The game's own lists take 'navigate_up' and 'navigate_down' (names in its
+// script bundle; 'up_button' and 'down_button' are the other pair it has); the event is consumed so it does not also move
+// the focus frame onto the filter button.
 @wrapMethod(questLogGameController)
 protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
-  if this.m_ctOn && e.IsAction(n"track") {
-    e.Handle();
+  if this.m_ctOn {
+    if e.IsAction(n"track") {
+      e.Handle();
+    } else if e.IsAction(n"navigate_down") || e.IsAction(n"down_button") {
+      e.Handle();
+      e.Consume();
+      this.m_ctList.Move(1);
+      this.CTShowPane();
+    } else if e.IsAction(n"navigate_up") || e.IsAction(n"up_button") {
+      e.Handle();
+      e.Consume();
+      this.m_ctList.Move(-1);
+      this.CTShowPane();
+    }
   }
   return wrappedMethod(e);
 }

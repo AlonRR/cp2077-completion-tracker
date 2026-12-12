@@ -86,6 +86,32 @@ public class CTCategoryList {
     this.Paint();
   }
 
+  // Keyboard and pad (D39): up or down moves the selection one used row, stopping at the ends; nothing selected yet
+  // starts at the first row going down, the last going up.
+  public func Move(delta: Int32) {
+    let used = this.UsedRows();
+    if used <= 0 {
+      return;
+    }
+    let row = this.m_selected;
+    if row < 0 {
+      row = delta > 0 ? 0 : used - 1;
+    } else {
+      row += delta;
+    }
+    if row < 0 { row = 0; }
+    if row > used - 1 { row = used - 1; }
+    this.SetSelected(row);
+  }
+
+  public func UsedRows() -> Int32 {
+    let used = 0;
+    while used < ArraySize(this.m_cats) && this.m_cats[used] >= 0 {
+      used += 1;
+    }
+    return used;
+  }
+
   public func Selected() -> Int32 {
     return this.m_selected;
   }

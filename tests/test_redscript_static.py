@@ -558,6 +558,16 @@ def test_our_widgets_hang_on_the_screen_root_at_fixed_places():
     assert "new inkMargin(351.0, 420.0, 0.0, 0.0)" in body and "new inkMargin(1965.0, 300.0, 0.0, 0.0)" in body
 
 
+def test_up_down_move_a_highlight_over_our_rows():
+    # D39: the game's own lists take 'navigate_up' / 'navigate_down' (names in its script bundle); 'up_button' and
+    # 'down_button' are the other names it has
+    body = func_body(jt(), "OnReleaseInput")
+    for name in ["navigate_up", "navigate_down", "up_button", "down_button"]:
+        assert f'e.IsAction(n"{name}")' in body, name
+    assert "this.m_ctList.Move(" in body and "e.Consume()" in body
+    assert body.index("this.m_ctOn") < body.index("wrappedMethod(e)")
+    lst = strip_comments(reds("CategoryList.reds"))
+    assert re.search(r"public func Move\(delta: Int32\)", lst) and "UsedRows()" in func_body(lst, "Move")
 
 
 def test_panel_columns_follow_the_row_text_size_and_labels_shrink_to_fit():
