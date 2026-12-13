@@ -17,6 +17,16 @@ public abstract class CTStyle {
     w.SetSize(new Vector2(width, height));
   }
 
+  // By the right edge, `right` units in from the parent's right side. Text alignment inside a widget placed by its left edge
+  // did nothing (the 1.1.0 shots: right-aligned counts started at the column's left edge), so a right-aligned label is
+  // anchored top-right with its pivot on its own right edge, as LoadScreen.reds places the panel itself.
+  public static func PlaceRight(w: ref<inkWidget>, right: Float, y: Float, width: Float, height: Float) {
+    w.SetAnchor(inkEAnchor.TopRight);
+    w.SetAnchorPoint(new Vector2(1.0, 0.0));
+    w.SetMargin(new inkMargin(0.0, y, right, 0.0));
+    w.SetSize(new Vector2(width, height));
+  }
+
   public static func Rect(parent: ref<inkCompoundWidget>, name: CName, colour: CName, opacity: Float) -> ref<inkRectangle> {
     let r = new inkRectangle();
     r.SetName(name);
@@ -89,7 +99,7 @@ public class CTDetailsView {
     this.m_title = CTStyle.Label(root, n"title", Cast<Int32>(this.m_row * 0.9), n"MainColors.Red", textHorizontalAlignment.Left);
     this.m_title.SetLetterCase(textLetterCase.UpperCase);
     this.m_pct = CTStyle.Label(root, n"pct", bigSize, n"MainColors.Blue", textHorizontalAlignment.Left);
-    this.m_of = CTStyle.Label(root, n"of", Cast<Int32>(this.m_row * 0.65), n"MainColors.MildBlue", textHorizontalAlignment.Right);
+    this.m_of = CTStyle.Label(root, n"of", Cast<Int32>(this.m_row * 0.65), n"MainColors.MildBlue", textHorizontalAlignment.Left);
     this.m_message = CTStyle.Label(root, n"message", rowSize, n"MainColors.Blue", textHorizontalAlignment.Left);
     this.m_message.SetOverflowPolicy(textOverflowPolicy.AdjustToSize);
     let names = CompletionFormat.CategoryNames();
@@ -102,7 +112,7 @@ public class CTDetailsView {
       ArrayPush(this.m_labels, label);
       ArrayPush(this.m_counts, CTStyle.Label(root, n"count", rowSize, n"MainColors.MildBlue", textHorizontalAlignment.Right));
       ArrayPush(this.m_pcts, CTStyle.Label(root, n"rowPct", rowSize, n"MainColors.Blue", textHorizontalAlignment.Right));
-      ArrayPush(this.m_fails, CTStyle.Label(root, n"failed", Cast<Int32>(this.m_row * 0.55), n"MainColors.Red", textHorizontalAlignment.Right));
+      ArrayPush(this.m_fails, CTStyle.Label(root, n"failed", Cast<Int32>(this.m_row * 0.55), n"MainColors.Red", textHorizontalAlignment.Left));
       i += 1;
     }
     this.ShowMessage("");
@@ -185,7 +195,7 @@ public class CTDetailsView {
     this.m_title.SetText(title);
     this.m_title.SetVisible(true);
     CTStyle.Place(this.m_title, pad, 14.0, inner, titleH);
-    // about 3.4 em for "100.0%"; "x of y" takes the rest of the line, right aligned
+    // about 3.4 em for "100.0%"; "x of y" follows it, left aligned (as the 1.1.0 shots show it)
     let pctW = this.m_big * 3.4;
     this.m_pct.SetText(CompletionFormat.PercentText(b.pct10));
     this.m_pct.SetVisible(true);
@@ -195,7 +205,8 @@ public class CTDetailsView {
     CTStyle.Place(this.m_of, pad + pctW, 14.0 + titleH + this.m_big * 0.5, inner - pctW, this.m_row * 1.0);
   }
 
-  // label | done/total | % columns; the widths follow the row text size, the label takes what is left
+  // label | done/total | % columns; the widths follow the row text size. Count and % sit by their right edges, so a long
+  // name has the width up to the count text itself, not the count column
   private func SetRow(slot: Int32, y: Float) {
     let pad = this.Pad();
     let inner = this.m_width - 2.0 * pad;
@@ -206,8 +217,8 @@ public class CTDetailsView {
     this.m_counts[slot].SetVisible(true);
     this.m_pcts[slot].SetVisible(true);
     CTStyle.Place(this.m_labels[slot], pad, y, labelW, this.m_row * 1.3);
-    CTStyle.Place(this.m_counts[slot], pad + labelW, y, countW, this.m_row * 1.3);
-    CTStyle.Place(this.m_pcts[slot], pad + labelW + countW, y, pctW, this.m_row * 1.3);
+    CTStyle.PlaceRight(this.m_counts[slot], pad + pctW, y, countW, this.m_row * 1.3);
+    CTStyle.PlaceRight(this.m_pcts[slot], pad, y, pctW, this.m_row * 1.3);
     CTStyle.Place(this.m_fails[slot], pad, y + this.m_row * 1.4, inner, this.m_row * 0.7);
   }
 
