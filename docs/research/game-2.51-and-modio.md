@@ -26,6 +26,9 @@ in-game Mods menu). Sources were read on 13 Dec 2026; release facts come from ea
   skips the plugin on any other exe. The plugin uses no addresses or hooks, only SDK class layouts (`CRTTISystem`);
   an SDK/game layout mismatch crashed the game once before (`docs/research/red4ext-plugin.md`). A 2.51 build needs the
   2.51 exe's file version (from the port session) or an SDK release with the constant, then a load test.
+- The port's install (read by the port session, 13 Dec): game 2.5, exe FileVersion 3.0.88.46235, pinned to the Steam
+  branch `2_5_old`, so it will not move to 2.51 by itself. Its rule is to stay there until RED4ext releases 2.51
+  support; moving is then Alon's decision. REDmod 2.5.0.0 is installed, so `validate-mod-scripts` can be run there.
 - One DLL declares one runtime, so one release cannot carry the plugin for both 2.5 and 2.51 safely; and RED4ext's
   own 2.51 release drops 2.5. So: 1.1.1 stays the 2.5 release, and a 2.51 release follows the upstream releases.
 
