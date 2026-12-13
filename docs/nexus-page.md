@@ -8,7 +8,7 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.1.0 (the plugin reports 1.1.0 to RED4ext)
+- **Version:** 1.1.1 (the plugin reports 1.1.1 to RED4ext)
 - **Game version:** 2.5
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
@@ -16,7 +16,7 @@ published by this repo.
   notice. The RED4ext plugin's folder carries the RED4ext.SDK MIT notice.
 - **Source:** the public GitHub repository (D24 (a), 6 Dec 2026), `AlonRR/cp2077-completion-tracker`.
 - **Images:** screenshots of the journal Completion tab and of the Load Game panel, 1920x1080, on saves whose visible
-  thumbnails are clean (1.1.0 replaces the three 1.0.0 images, which show the old look).
+  thumbnails are clean (1.1.1 replaces the three 1.0.0 images, which show the old look).
 - **LLM disclosure:** Nexus asks about AI-generated content on upload; the honest answer is that the code and text were
   drafted with an LLM agent and reviewed and tested by the author.
 
@@ -38,7 +38,7 @@ the Load Game screen.
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
 
-**New in 1.1.0**
+**New in 1.1.1**
 
 - The journal line became a Completion tab with one row per category, browsable by mouse, keyboard or pad.
 - The Load Game percentage moved into each save's info line, and the breakdown into a framed panel like the game's own.
@@ -104,3 +104,7 @@ vehicle offers in the total, Count mod quests in the total.
   `uv run python scripts/build_mod.py --plugin` from a tagged commit.
 - Check the requirements' current versions against the game patch of the day: RedFileSystem and RedData list RED4ext
   1.31.0 or later and redscript 0.5.32 or later for game 2.5 (their Nexus pages, read 6 Dec 2026).
+- **1.1.0 not uploaded (D47 (a), 13 Dec 2026):** tagged `v1.1.0` at aed5aa7 and smoke tested by the port session (run
+  ct-native6-A1), but its Load Game shot showed "Phantom Liberty" running into its count, so the fix ships as 1.1.1 and
+  1.1.0 never goes to Nexus. Its journal-tab shot also had a graphics-driver overlay on top: release shots are viewed at
+  full size before upload.
