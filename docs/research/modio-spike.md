@@ -1,0 +1,95 @@
+# mod.io edition: feasibility spike (13 Dec 2026, D50 (a))
+
+Question: can the journal tab be rebuilt as script only, so that CDPR's official script pipeline (REDmod
+`validate-mod-scripts`, then mod.io's cloud build) takes it? Rules found today are in `game-2.51-and-modio.md`.
+Answer so far: it is written and compiles under redscript 0.5.32 with no dependency folders; whether the official
+compiler accepts it is **not known** until REDmod runs it (the port session has the game).
+
+## What it is
+
+`modio/CompletionTracker/` mirrors a REDmod mod: `info.json` and `r6/scripts/CompletionTrackerLite/*.reds`.
+
+| File | Job |
+|---|---|
+| `Count.reds` | Walks the journal's `quests` and `ep1/quests` folders with `GameInstance.GetJournalManager`, classifies each quest by path with `count.lua`'s rules, in the same order, and adds it up. |
+| `Vanilla.reds` | The 418 vanilla quest paths as string arrays (generated from `vanilla_quests.lua` by `scripts/build_modio_vanilla.py`). |
+| `Format.reds` | Figures and text (percent, `done/total`, "x of y (n failed)"), cut down from the Nexus edition. |
+| `View.reds` | Category rows and one pane, from vanilla `ink*` widgets bound to the game's colour theme. |
+| `Tab.reds` | The hooks on `questLogGameController` and `QuestListFilterButtonController` (the game's own scripts): the tab in the filter row, A/D and click selection, mouse hover, up/down. |
+
+Nothing is stored: no settings file, sidecar, storage or JSON. The count is taken when the tab is spawned and each
+time it is selected.
+
+## Codeware in the current journal tab
+
+`JournalTab.reds`, `CategoryList.reds` and `CompletionSystem.reds` use **no** Codeware call: the tab was already
+vanilla redscript on the game's own journal classes. What does need a framework in the Nexus mod:
+
+| Where | Call | Replaced by |
+|---|---|---|
+| `DetailsPanel.reds` | `inkText.SetOverflowPolicy` (not in the game's scripts: the sandbox compile without Codeware rejects it) | dropped; the pane's texts have fixed boxes and short strings |
+| `Plugin.reds`, `LoadScreen.reds` | `Reflection.GetGlobalFunction`, `ToVariant`, `FromVariant` (to reach the RED4ext plugin) | nothing: the Load Game panel is not in this edition |
+| `SidecarStore.reds` | RedFileSystem storage, RedData JSON | nothing: no files |
+| `CompletionSystem.reds` | the object the CET Lua side calls | the count runs in the tab (`CTLCount.Run`) |
+
+So a native journal tab **is** reachable without Codeware, as far as the compiler's type check goes; whether the
+official compiler accepts the hooks is the open question below.
+
+## Counting rules: what is ported
+
+All 20 rows of `count.lua`'s `M.RULES`, in order (container exclusions, vehicle offers out, a path outside the vanilla
+list is Mods, Phantom Liberty by `ep1/` or `IsEp1Entry`, then main, Tapeworm, side, `mq`, `ma_`, gigs, NCPD,
+`mws_`/`ue_`, other minor quests, vehicle, apartment, other). Defaults are the Nexus defaults: vehicle offers and
+mod quests are out of the overall total; the Mods row still shows when it has quests. Done is Succeeded or Failed,
+failed is also counted apart, Inactive and Active count in the total. Static tests tie the category names, every
+literal of every rule and the 418-path list to the Lua files; the rule logic itself has no test (see below).
+
+## Lost or approximated against the Nexus edition
+
+- **Load Game panel and per-save figures** (needs the plugin and sidecars): gone.
+- **All settings** (show in journal, count Phantom Liberty, count mod quests, count vehicle offers): fixed at the
+  defaults, since there is nowhere to keep them.
+- **No live update.** The Nexus edition recounted on journal events and on a request from Lua; here the count is taken
+  on spawn and on each selection of the tab.
+- **One-frame walk.** CET's frame-by-frame state machine is gone; the walk is one loop (capped at 50000 steps). A few
+  hundred entries, but never timed in game.
+- **No Phantom Liberty switch.** Without the DLC there are no `ep1/` records, so nothing differs, except that the
+  Nexus edition dropped a mod quest flagged ep1 when the DLC was off; here it counts under Mods.
+- **Folder test dropped.** `JournalFolderEntry` is not a type in the game's scripts, so every non-quest entry is asked
+  for its children (the Lua checked the class name for "Folder").
+- **Not ported:** objective-unit mode (unused by default), the `unclassified` list, the `GetQuests` ancestor fallback
+  for a missing root, the diagnostic ring.
+- **Pane:** shows the overall figures or one category (title, %, "x of y", one bar); the per-category bars and the
+  "n failed" line of the Nexus pane are gone, the rows on the left carry the counts.
+
+## Calls that might be on the blacklist (unknown until REDmod runs)
+
+Journal: `GameInstance.GetJournalManager`, `JournalManager.GetEntryByString`, `GetChildren`, `GetEntryState`,
+`IsEp1Entry`, `JournalEntry.GetId`. Strings and arrays: `StrBeginsWith`, `StrEndsWith`, `StrContains`,
+`StrFindFirst`, `StrMid`, `StrLen`, `ArrayPop`, `ArrayContains`, `ArrayFindFirst`. UI: `AsyncSpawnFromLocal`,
+`RegisterToCallback`, `BindProperty`, `SetStyle` (with a `r"..."` resource literal), `Reparent`, `SetFontFamily`,
+`inkWidgetRef.*`, `GetPlayerControlledObject`. Language: `@wrapMethod` on a `private func` and `protected cb func`
+(`NavigateCustomFilters`, `OnInitialize`), `@addField` with `private let`, `cb func` added by `@addMethod`, `as`
+casts, ternary `?:`, no `module` line (class names carry a `CTL` prefix instead).
+
+The edition uses none of `IsInRange`, `RoundMath`, `s"..."`. The compile gate is redscript 0.5.32 in the sandbox VM
+(`scripts/sandbox_compile.ps1`, no dependency folders): **0 errors, lint ok**. It is not the official compiler and
+accepts things that compiler may refuse.
+
+## `info.json`
+
+`name`, `version` (x.y.z) and `description` are what REDmod's mod folders use as far as I know; checked only against
+the REDmod documentation as remembered, not against the tool. REDmod's own checks, and mod.io's packing, may want more
+or generate it.
+
+## Command for the port session
+
+Work on a copy, not inside the game folder: the compile writes to the mod folder's `r6/cache`.
+
+    copy modio/CompletionTracker to a scratch folder, e.g. <scratch>/CompletionTracker
+    <game>/tools/redmod/bin/redMod.exe validate-mod-scripts -root=<game root> -compile -directory=<scratch>/CompletionTracker
+
+Read the output for "illegal use of function" (the blacklist) and for syntax errors, then send them back. Each blacklist
+hit needs a replacement call, or a smaller feature. If it compiles: a load test needs the folder under the game's
+`mods` folder as a REDmod mod (the port session's call), with the Nexus edition's CET and redscript parts removed so the
+two tabs do not both appear.
