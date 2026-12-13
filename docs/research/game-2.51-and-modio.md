@@ -1,0 +1,62 @@
+# Game 2.51 and mod.io (read 13 Dec 2026)
+
+Two questions: what it takes to run on game patch 2.51, and whether the mod can ship through mod.io (the game's
+in-game Mods menu). Sources were read on 13 Dec 2026; release facts come from each project's GitHub releases API.
+
+## Game 2.51
+
+- Patch 2.51 came out on 8 Dec 2026 (PC, Mac, PS5, Xbox Series X|S, Switch 2), per third-party patch-note summaries;
+  the official notes were not read. They list quest, UI-text and weapon fixes and "unmodded saves wrongly flagged as
+  modded"; nothing about journal, save layout or scripts.
+- Requirements, from their GitHub releases:
+
+  | Requirement | Latest release | 2.51 |
+  |---|---|---|
+  | RED4ext | v1.31.1, 11 Nov | not yet: master has "Add support for patch 2.51" and "Bump the minimum support game patch to 2.51" (9 Dec), unreleased |
+  | RED4ext.SDK | 1.1.0, 9 Dec | no `RED4EXT_V1_RUNTIME_VERSION_2_51`; `LATEST` is 2_50 (`FILEVER(3, 0, 88, 46235)`) |
+  | CET | v1.39.0, 10 Dec | yes |
+  | redscript | v1.0.5, 6 Dec | no statement |
+  | Codeware | v1.21.6, 27 Nov; v1.22.0-beta.1, 11 Dec | no statement |
+  | RedFileSystem, RedData | not checked (Nexus refused the fetch) | follow RED4ext |
+
+- Until RED4ext releases for 2.51, no RED4ext mod loads on 2.51: Codeware, RedFileSystem, RedData and our plugin.
+  The redscript then fails to compile (it uses Codeware, RedData's JSON and RedFileSystem), so the mod does not work on
+  2.51 today, and nothing on our side can change that.
+- Our side: `native/plugin/Main.cpp` `Query()` sets `aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50`, so RED4ext
+  skips the plugin on any other exe. The plugin uses no addresses or hooks, only SDK class layouts (`CRTTISystem`);
+  an SDK/game layout mismatch crashed the game once before (`docs/research/red4ext-plugin.md`). A 2.51 build needs the
+  2.51 exe's file version (from the port session) or an SDK release with the constant, then a load test.
+- One DLL declares one runtime, so one release cannot carry the plugin for both 2.5 and 2.51 safely; and RED4ext's
+  own 2.51 release drops 2.5. So: 1.1.1 stays the 2.5 release, and a 2.51 release follows the upstream releases.
+
+## mod.io
+
+Read from the official guides on the Cyberpunk 2077 hub on mod.io (`modding-faq`, `mod-content-available-in-
+cross-platform-mod-support`, `how-to-create-mods-for-cross-platform-mod-support`,
+`creation-guidelines-cross-platform-mod-support`, under `mod.io/g/cyberpunk-2077/r/`).
+
+- Update 2.5 (22 Oct 2026) added an in-game Mods menu on PC, Mac, Xbox Series X|S, PS5 and Switch 2, through
+  mod.io, with a mod.io account linked to a CD PROJEKT RED account. A creator can choose which platforms a mod goes to.
+- Accepted content: archive resource types (a listed set, some PC only), TweakXL-style TweakDB YAML, a subset of
+  ArchiveXL syntax, and scripts. No DLLs, CET Lua or other script extenders are listed; "Mods containing unsupported
+  file formats" are rejected in QA.
+- Scripts are compiled by CDPR's official compiler (REDmod `validate-mod-scripts`, then again in mod.io's cloud),
+  not redscript. It takes redscript-like syntax: `@wrapMethod`, `@addMethod`, `@replaceMethod`, `@addField`; no
+  string interpolation; some math functions missing; annotations only on script-exposed classes; and a blacklist of
+  engine functions refused with "illegal use of function".
+- Dependencies are not in the game yet; the advice is to name them in the description.
+- Upload: a mod.io page (title, description, tags, cover image), the mod packed by REDmod; mods for consoles go
+  through CDPR QA (no crash, works, content rules). Creators keep ownership and grant CDPR and mod.io licences.
+
+What of this mod fits:
+
+| Part | Today | Under mod.io |
+|---|---|---|
+| Counting (`mod/completion_tracker/*.lua`, CET) | CET Lua writes sidecar files | not allowed; would have to be rewritten as script reading the journal |
+| Sidecars, settings (`SidecarStore.reds`) | RedFileSystem, RedData JSON | not available |
+| Journal tab, rows (`JournalTab.reds`, `DetailsPanel.reds`) | redscript with Codeware | possible only without Codeware and if the hooks pass the blacklist |
+| Load Game panel (`LoadScreen.reds` + plugin) | needs the sidecars or the DLL to read saves not loaded | lost |
+
+So a mod.io edition is a new, smaller mod (the journal tab only, counting the loaded save), not a repackaging.
+Whether its scripts compile under the official compiler can only be learned by running REDmod's
+`validate-mod-scripts` on them.
