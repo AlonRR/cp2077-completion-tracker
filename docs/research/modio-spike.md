@@ -93,3 +93,13 @@ Read the output for "illegal use of function" (the blacklist) and for syntax err
 hit needs a replacement call, or a smaller feature. If it compiles: a load test needs the folder under the game's
 `mods` folder as a REDmod mod (the port session's call), with the Nexus edition's CET and redscript parts removed so the
 two tabs do not both appear.
+
+## REDmod check (port session, 13-14 Dec 2026)
+
+REDmod 2.5.0.0's `validate-mod-scripts` proves nothing here. Its options take space-separated values
+(`-root "<game>" -compile -directory "<mod>"`); with the `-x=value` form it ignores `-root`. With the correct form it
+exits 0 and prints "Validate mod scripts success!" for this edition, and also for a deliberately broken copy, under
+both `r6/scripts/` and `scripts/` layouts. It writes no `r6/cache` and no log beyond those lines, so it compiled
+nothing. The install's `engine/tools/scc.exe` sits beside `scc_lib.dll`, redscript's replacement, so running it would
+only repeat the redscript check. The only remaining check of the official compiler is mod.io's cloud compile on upload.
+The game folder was unchanged (file lists and mtimes compared before and after).
