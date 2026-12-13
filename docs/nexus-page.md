@@ -108,3 +108,8 @@ vehicle offers in the total, Count mod quests in the total.
   ct-native6-A1), but its Load Game shot showed "Phantom Liberty" running into its count, so the fix ships as 1.1.1 and
   1.1.0 never goes to Nexus. Its journal-tab shot also had a graphics-driver overlay on top: release shots are viewed at
   full size before upload.
+- **Published 13 Dec 2026 (A45):** 1.1.1 is live on mod 40732: the mod version and this page's description (Where it
+  shows, New in 1.1.1) saved; the zip (`CompletionTracker-1.1.1.zip`, sha256 998d8186...8985, built at 564a76b) uploaded
+  as an update of the 1.0.0 main file, which was archived, with the "New in 1.1.1" lines as its changelog; the gallery is
+  `v111-load-game` (thumbnail), `v111-journal-overview` and `v111-journal-tab`, and the three 1.0.0 images were deleted
+  (their files stay in `out/nexus-shots/`).
