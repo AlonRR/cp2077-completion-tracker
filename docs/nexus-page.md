@@ -8,15 +8,15 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.0.0 (the plugin reports 1.0.0 to RED4ext)
+- **Version:** 1.1.0 (the plugin reports 1.1.0 to RED4ext)
 - **Game version:** 2.5
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
 - **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the
   notice. The RED4ext plugin's folder carries the RED4ext.SDK MIT notice.
 - **Source:** the public GitHub repository (D24 (a), 6 Dec 2026), `AlonRR/cp2077-completion-tracker`.
-- **Images:** screenshots of the journal line and of the Load Game panel, taken on a save of the uploader's own (not the port
-  session's test saves).
+- **Images:** screenshots of the journal Completion tab and of the Load Game panel, 1920x1080, on saves whose visible
+  thumbnails are clean (1.1.0 replaces the three 1.0.0 images, which show the old look).
 - **LLM disclosure:** Nexus asks about AI-generated content on upload; the honest answer is that the code and text were
   drafted with an LLM agent and reviewed and tested by the author.
 
@@ -31,9 +31,19 @@ the Load Game screen.
 
 **Where it shows**
 
-- At the top of the journal: overall completion, then Main, Side, Gigs, NCPD, Cyberpsychos, Phantom Liberty and Other.
-- On the Load Game screen: a percentage on every save, and a panel with the full breakdown for the selected save, so you
-  can compare saves without loading them.
+- In the journal: a Completion tab after the quest filters, showing the overall percentage. Select it and the list shows
+  one row per category (Main, Side, Gigs, NCPD, Cyberpsychos, Phantom Liberty, Other); pick a row to see that category
+  in the details pane.
+- On the Load Game screen: "Completion" and the percentage in every save's info line, and a framed panel with the full
+  breakdown for the selected save, so you can compare saves without loading them.
+- Both use the game's own widgets and theme colours, so they look like part of the interface.
+
+**New in 1.1.0**
+
+- The journal line became a Completion tab with one row per category, browsable by mouse, keyboard or pad.
+- The Load Game percentage moved into each save's info line, and the breakdown into a framed panel like the game's own.
+- Opening the journal within the first 30 seconds of play now counts at once (menus pause game time, so the count could
+  wait until you left the menu and played on).
 
 **What counts**
 
