@@ -143,6 +143,8 @@ reading are in `out/ref-scripts/` and `out/dep-reds-gh/` (gitignored). Settled b
 | 16 (port, 12 Dec 2026) | 0a7c73c | 0 errors. The tab is always present; leaving it restores the list. No count still; no load-row text |
 | 17 (port, 12 Dec 2026, diagnostic build) | 4f63f85 | The diagnostic log found both causes: counting waited for 30 seconds of game time, which menus freeze (tests 15 and 16 went straight into menus); the load row wrote `locationName`, a localization key ("LocKey#10959"), not the shown name. Fixed in f43cba9, 0215976 |
 | 18 (port, 12 Dec 2026, straight into menus) | 8246311 | Passes: the tab shows 6.4% on the first journal opening (the count commits about 1 s after it opens), rows, pane and Down highlight work, leaving restores the list, tracking unchanged; visited load rows read "Arroyo   Completion 6.4%" on one line and keep it. With nothing selected, the first Down lands on row 1 (D37). The first Down on the Load Game screen goes to Cross Progression; the load screen code handles no input |
+| 19 (port, 13 Dec 2026, release 1.1.0 smoke test) | aed5aa7 | Passes: RED4ext logs version 1.1.0, 0 errors, behaviour as 18. Its Load Game shot showed "Phantom Liberty" running into "0/53" in the panel: count and % labels created right-aligned rendered from their left edge, so 1.1.0 was not uploaded (D47 (a)) |
+| 20 (port, 13 Dec 2026, release 1.1.1) | 564a76b | Passes: RED4ext logs version 1.1.1, 0 errors; counts and % placed by their right edge (`CTStyle.PlaceRight`), names clear of counts in both panels; release shots `v111-*.png` |
 
 ## What a load test must confirm (port session, one change per test)
 
