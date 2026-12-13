@@ -1,0 +1,5 @@
+{
+  "name": "CompletionTracker",
+  "version": "0.1.0",
+  "description": "Adds a Completion tab to the journal: the share of the game's quests, gigs and NCPD hustles done in the loaded save, per category. Script only."
+}

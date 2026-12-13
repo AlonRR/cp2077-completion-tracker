@@ -140,7 +140,7 @@ def test_every_literal_of_every_rule_is_in_the_scripts():
     """Each rule's pattern is cut at its wildcards; every literal piece must appear as a string in the scripts."""
     code = edition_code()
     patterns = lua_rule_patterns()
-    assert len(patterns) == 19
+    assert len(patterns) == 20
     missing = []
     for p in patterns:
         for piece in re.split(r"\.[*+]", p):
