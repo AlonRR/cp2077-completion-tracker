@@ -228,9 +228,10 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* aInfo) {
     aInfo->name = L"CompletionTracker";
     aInfo->author = L"cp2077-completion-tracker";
     aInfo->version = RED4EXT_V1_SEMVER(1, 1, 3);
-    // Pinned to 2.50: the SDK headers hold 2.50's layouts (scripts/build_plugin.ps1). After a game patch the loader skips
-    // the plugin and the mod falls back to sidecars, rather than running with layouts that may have moved.
-    aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50;
+    // Pinned to patch 2.51's exe (RED4ext 1.32.0's minimum; the SDK has no named constant for it yet). After a game
+    // patch the loader skips the plugin and the mod falls back to sidecars, rather than running with layouts that may
+    // have moved. Whether 2.51 kept the layouts the SDK headers hold is shown only by a load test.
+    aInfo->runtime = RED4EXT_V1_FILEVER(3, 0, 88, 65183);
     aInfo->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
 }
 
