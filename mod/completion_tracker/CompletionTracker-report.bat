@@ -1,0 +1,116 @@
+@echo off
+rem Completion Tracker support report. Double-click it, then paste the text file it makes (or attach it) to your bug report.
+rem
+rem What it does: reads version numbers and the ends of a few log files, and writes ONE file,
+rem CompletionTracker-report.txt, on your Desktop (or in this folder if there is no Desktop).
+rem What it does not do: no network, no registry, no changes to the game, your saves or your mods.
+rem Privacy: your Windows profile path is printed as %USERPROFILE%, the game folder as <game>, and your user and
+rem computer names are replaced by <user> and <computer>. Read the txt before you post it if you like.
+setlocal
+set "HERE=%~dp0"
+set "PS=powershell -NoProfile -ExecutionPolicy Bypass -Command"
+
+rem --- Find the game folder: walk up from this script until bin\x64\Cyberpunk2077.exe is there.
+set "GAME=%HERE:~0,-1%"
+:up
+if exist "%GAME%\bin\x64\Cyberpunk2077.exe" goto found
+for %%I in ("%GAME%\..") do set "PARENT=%%~fI"
+if /i "%PARENT%"=="%GAME%" goto notfound
+set "GAME=%PARENT%"
+goto up
+:notfound
+set "GAME=%HERE:~0,-1%"
+set "NOGAME=1"
+:found
+if "%GAME:~-1%"=="\" set "GAME=%GAME:~0,-1%"
+
+rem --- Where the report goes.
+set "OUTDIR=%HERE%"
+if exist "%USERPROFILE%\Desktop\" set "OUTDIR=%USERPROFILE%\Desktop\"
+if defined OneDrive if exist "%OneDrive%\Desktop\" set "OUTDIR=%OneDrive%\Desktop\"
+set "OUT=%OUTDIR%CompletionTracker-report.txt"
+if exist "%OUT%" del "%OUT%"
+
+>>"%OUT%" echo Completion Tracker support report
+>>"%OUT%" echo Made %DATE% %TIME%
+>>"%OUT%" ver
+if defined NOGAME >>"%OUT%" echo NOTE: no bin\x64\Cyberpunk2077.exe above this script, so everything below reads missing.
+>>"%OUT%" echo.
+
+>>"%OUT%" echo == Versions ==
+call :ver "Game exe" "%GAME%\bin\x64\Cyberpunk2077.exe"
+call :ver "RED4ext" "%GAME%\red4ext\RED4ext.dll"
+call :ver "RED4ext loader winmm.dll" "%GAME%\bin\x64\winmm.dll"
+call :ver "RED4ext loader version.dll" "%GAME%\bin\x64\version.dll"
+call :ver "Codeware" "%GAME%\red4ext\plugins\Codeware\Codeware.dll"
+call :ver "RedFileSystem" "%GAME%\red4ext\plugins\RedFileSystem\RedFileSystem.dll"
+call :ver "RedData" "%GAME%\red4ext\plugins\RedData\RedData.dll"
+call :ver "Cyber Engine Tweaks" "%GAME%\bin\x64\plugins\cyber_engine_tweaks.asi"
+call :ver "redscript scc.exe" "%GAME%\engine\tools\scc.exe"
+call :ver "redscript scc_lib.dll" "%GAME%\engine\tools\scc_lib.dll"
+>>"%OUT%" echo.
+
+>>"%OUT%" echo == Our files ==
+set "MOD=bin\x64\plugins\cyber_engine_tweaks\mods\completion_tracker"
+for %%F in (init.lua count.lua collector.lua bridge.lua settings.lua vanilla_quests.lua diag.lua) do call :chk "%MOD%\%%F"
+for %%F in (CategoryList.reds CompletionSystem.reds DetailsPanel.reds Format.reds JournalTab.reds LoadScreen.reds Plugin.reds SidecarStore.reds) do call :chk "r6\scripts\CompletionTracker\%%F"
+call :chk "red4ext\plugins\CompletionTracker\CompletionTracker.dll"
+call :chk "red4ext\plugins\CompletionTracker\THIRD_PARTY_LICENSE-RED4ext.SDK.md"
+>>"%OUT%" echo (the RED4ext plugin is optional: without it, saves made before the mod show a dash)
+>>"%OUT%" echo.
+
+>>"%OUT%" echo == Logs, last 60 lines each ==
+call :tail "red4ext.log" "%GAME%\red4ext\logs\red4ext.log"
+set "RLOG="
+for /f "delims=" %%F in ('dir /b /o:d "%GAME%\r6\logs\redscript*.log" 2^>nul') do set "RLOG=%%F"
+if defined RLOG call :tail "redscript log (newest: %RLOG%)" "%GAME%\r6\logs\%RLOG%"
+if not defined RLOG >>"%OUT%" echo --- redscript log: missing
+call :tail "cyber_engine_tweaks.log" "%GAME%\bin\x64\plugins\cyber_engine_tweaks\cyber_engine_tweaks.log"
+if not exist "%GAME%\%MOD%\*.log" >>"%OUT%" echo --- Completion Tracker CET mod log: missing
+for %%F in ("%GAME%\%MOD%\*.log") do call :tail "Completion Tracker CET mod log %%~nxF" "%%~fF"
+
+rem --- Privacy pass over the finished report: swap your paths and names for placeholders.
+set "CT_OUT=%OUT%"
+set "CT_GAME=%GAME%"
+if defined NOGAME set "CT_GAME="
+%PS% "$t=[IO.File]::ReadAllText($env:CT_OUT); foreach($p in @(@($env:CT_GAME,'<game>'),@($env:USERPROFILE,'%%USERPROFILE%%'),@($env:COMPUTERNAME,'<computer>'),@($env:USERNAME,'<user>'))){ if($p[0].Length -ge 3){ foreach($s in @($p[0],$p[0].Replace('\','/'))){ $t=[regex]::Replace($t,[regex]::Escape($s),$p[1].Replace('$','$$'),'IgnoreCase') } } }; [IO.File]::WriteAllText($env:CT_OUT,$t,(New-Object Text.UTF8Encoding $false))"
+
+echo.
+echo Report written to: %OUT%
+echo Paste its contents into your bug report, or attach the file.
+echo.
+pause
+exit /b 0
+
+:ver
+rem :ver "label" "file" - file and product version, or missing
+set "CT_L=%~1"
+set "CT_P=%~2"
+if not exist "%~2" goto vermissing
+%PS% "$v=(Get-Item -LiteralPath $env:CT_P).VersionInfo; $env:CT_L + ': FileVersion ' + $v.FileVersion + ', ProductVersion ' + $v.ProductVersion" >>"%OUT%" 2>&1
+goto :eof
+:vermissing
+>>"%OUT%" echo %~1: missing
+goto :eof
+
+:chk
+rem :chk "path below the game folder" - present or missing
+if exist "%GAME%\%~1" goto chkyes
+>>"%OUT%" echo %~1: missing
+goto :eof
+:chkyes
+>>"%OUT%" echo %~1: present
+goto :eof
+
+:tail
+rem :tail "label" "file" - the last 60 lines of a log, or missing
+>>"%OUT%" echo --- %~1
+if not exist "%~2" goto tailmissing
+set "CT_P=%~2"
+%PS% "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Get-Content -LiteralPath $env:CT_P -Tail 60" >>"%OUT%" 2>&1
+>>"%OUT%" echo.
+goto :eof
+:tailmissing
+>>"%OUT%" echo missing
+>>"%OUT%" echo.
+goto :eof

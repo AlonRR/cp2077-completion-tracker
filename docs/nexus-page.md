@@ -73,6 +73,17 @@ your saves. Without the plugin those saves show a dash until loaded and saved on
 Install with a mod manager, or extract into the game folder. Uninstall by removing the mod and the folder
 `r6/storages/CompletionTracker`.
 
+**If it doesn't work**
+
+Run `bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/CompletionTracker-report.bat` (double-click it; it is
+plain text, so you can read it first). It reads version numbers and log tails, changes nothing, and writes one file,
+`CompletionTracker-report.txt`, on your Desktop. Paste that file into a post or bug report. Your user name, computer name
+and profile path are replaced by placeholders.
+
+Doing it by hand, give: the game version (Cyberpunk2077.exe, Properties, Details), the versions of RED4ext, Codeware,
+RedFileSystem, RedData, Cyber Engine Tweaks and redscript, and the end of these logs: `red4ext/logs/red4ext.log`,
+`r6/logs/redscript_rCURRENT.log`, `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log`.
+
 **Settings** (with Native Settings UI): Show in journal, Show on load screen, Count Phantom Liberty in the total, Count
 vehicle offers in the total, Count mod quests in the total.
 

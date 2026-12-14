@@ -91,8 +91,8 @@ def test_report_has_every_section_and_is_private(tmp_path):
                    os.environ["USERNAME"].lower()):
         assert secret not in low, secret
     assert "Press any key" in r.stdout.decode(errors="replace")
-    # exactly one new file outside the game tree's own fixtures
-    assert sorted(os.listdir(profile)) == ["Desktop"] and os.listdir(profile / "Desktop") == [path.name]
+    # the report is the only thing written to the Desktop (PowerShell itself makes AppData under a fake profile)
+    assert os.listdir(profile / "Desktop") == [path.name]
 
 
 @needs_windows
