@@ -74,7 +74,7 @@ for /f "delims=" %%F in ('dir /b /o:d "%GAME%\red4ext\logs\red4ext-*.log" 2^>nul
 if not defined XLOG >>"%OUT%" echo --- red4ext log: missing
 if defined XLOG >>"%OUT%" echo --- red4ext log picked: red4ext\logs\%XLOG% - the newest red4ext-*.log by modified time
 if defined XLOG call :tail "red4ext log, tail" "%GAME%\red4ext\logs\%XLOG%"
-if defined XLOG call :grep "red4ext log, lines with plugin, loaded or error (up to 80)" "%GAME%\red4ext\logs\%XLOG%"
+if defined XLOG call :grep "red4ext log, error lines (up to 40), then plugin or loaded lines (up to 80)" "%GAME%\red4ext\logs\%XLOG%"
 set "RLOG="
 for /f "delims=" %%F in ('dir /b /o:d "%GAME%\r6\logs\redscript*.log" 2^>nul') do set "RLOG=%%F"
 if defined RLOG call :tail "redscript log (newest: %RLOG%)" "%GAME%\r6\logs\%RLOG%"
@@ -130,9 +130,10 @@ goto :eof
 goto :eof
 
 :grep
-rem :grep "label" "file" - up to 80 lines mentioning plugin, loaded or error (case-insensitive), wherever they are in the log
+rem :grep "label" "file" - error lines first (up to 40), then up to 80 lines mentioning plugin or loaded (case-insensitive),
+rem wherever they are in the log, so an error is never cut by a long plugin list
 >>"%OUT%" echo --- %~1
 set "CT_P=%~2"
-%PS% "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Select-String -LiteralPath $env:CT_P -Pattern 'plugin|loaded|error' | Select-Object -First 80 | ForEach-Object { $_.Line }" >>"%OUT%" 2>&1
+%PS% "[Console]::OutputEncoding=[Text.Encoding]::UTF8; $m = @(Select-String -LiteralPath $env:CT_P -Pattern 'plugin|loaded|error'); $e = @($m | Where-Object { $_.Line -match '\berror\b|\[critical\]' } | Select-Object -First 40); $o = @($m | Where-Object { $_.Line -notmatch '\berror\b|\[critical\]' } | Select-Object -First 80); ($e + $o) | ForEach-Object { $_.Line }" >>"%OUT%" 2>&1
 >>"%OUT%" echo.
 goto :eof
