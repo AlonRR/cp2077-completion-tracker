@@ -81,7 +81,8 @@ plain text, so you can read it first). It reads version numbers and log tails, c
 and profile path are replaced by placeholders.
 
 Doing it by hand, give: the game version (Cyberpunk2077.exe, Properties, Details), the versions of RED4ext, Codeware,
-RedFileSystem, RedData, Cyber Engine Tweaks and redscript, and the end of these logs: `red4ext/logs/red4ext.log`,
+RedFileSystem, RedData, Cyber Engine Tweaks and redscript, and the end of these logs: `red4ext/logs/red4ext-<date>.log` (the
+newest),
 `r6/logs/redscript_rCURRENT.log`, `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log`.
 
 **Settings** (with Native Settings UI): Show in journal, Show on load screen, Count Phantom Liberty in the total, Count

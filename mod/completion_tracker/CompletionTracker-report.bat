@@ -10,7 +10,14 @@ setlocal
 set "HERE=%~dp0"
 set "PS=powershell -NoProfile -ExecutionPolicy Bypass -Command"
 
-rem --- Find the game folder: walk up from this script until bin\x64\Cyberpunk2077.exe is there.
+rem --- Find the game folder: the first argument if given (CompletionTracker-report.bat "<game folder>"),
+rem     else walk up from this script until bin\x64\Cyberpunk2077.exe is there.
+if "%~1"=="" goto walk
+set "GAME=%~1"
+set "FROM=argument"
+goto found
+:walk
+set "FROM=script location"
 set "GAME=%HERE:~0,-1%"
 :up
 if exist "%GAME%\bin\x64\Cyberpunk2077.exe" goto found
@@ -34,14 +41,16 @@ if exist "%OUT%" del "%OUT%"
 >>"%OUT%" echo Completion Tracker support report
 >>"%OUT%" echo Made %DATE% %TIME%
 >>"%OUT%" ver
+>>"%OUT%" echo Game folder found from: %FROM%
+if not exist "%GAME%\bin\x64\Cyberpunk2077.exe" if not defined NOGAME >>"%OUT%" echo NOTE: no bin\x64\Cyberpunk2077.exe in that folder, so everything below reads missing.
 if defined NOGAME >>"%OUT%" echo NOTE: no bin\x64\Cyberpunk2077.exe above this script, so everything below reads missing.
 >>"%OUT%" echo.
 
 >>"%OUT%" echo == Versions ==
 call :ver "Game exe" "%GAME%\bin\x64\Cyberpunk2077.exe"
 call :ver "RED4ext" "%GAME%\red4ext\RED4ext.dll"
-call :ver "RED4ext loader winmm.dll" "%GAME%\bin\x64\winmm.dll"
-call :ver "RED4ext loader version.dll" "%GAME%\bin\x64\version.dll"
+call :ver "bin\x64\winmm.dll (RED4ext loader)" "%GAME%\bin\x64\winmm.dll"
+call :ver "bin\x64\version.dll (often Ultimate ASI Loader, not RED4ext)" "%GAME%\bin\x64\version.dll"
 call :ver "Codeware" "%GAME%\red4ext\plugins\Codeware\Codeware.dll"
 call :ver "RedFileSystem" "%GAME%\red4ext\plugins\RedFileSystem\RedFileSystem.dll"
 call :ver "RedData" "%GAME%\red4ext\plugins\RedData\RedData.dll"
@@ -60,7 +69,12 @@ call :chk "red4ext\plugins\CompletionTracker\THIRD_PARTY_LICENSE-RED4ext.SDK.md"
 >>"%OUT%" echo.
 
 >>"%OUT%" echo == Logs, last 60 lines each ==
-call :tail "red4ext.log" "%GAME%\red4ext\logs\red4ext.log"
+set "XLOG="
+for /f "delims=" %%F in ('dir /b /o:d "%GAME%\red4ext\logs\red4ext-*.log" 2^>nul') do set "XLOG=%%F"
+if not defined XLOG >>"%OUT%" echo --- red4ext log: missing
+if defined XLOG >>"%OUT%" echo --- red4ext log picked: red4ext\logs\%XLOG% - the newest red4ext-*.log by modified time
+if defined XLOG call :tail "red4ext log, tail" "%GAME%\red4ext\logs\%XLOG%"
+if defined XLOG call :grep "red4ext log, lines with plugin, loaded or error (up to 80)" "%GAME%\red4ext\logs\%XLOG%"
 set "RLOG="
 for /f "delims=" %%F in ('dir /b /o:d "%GAME%\r6\logs\redscript*.log" 2^>nul') do set "RLOG=%%F"
 if defined RLOG call :tail "redscript log (newest: %RLOG%)" "%GAME%\r6\logs\%RLOG%"
@@ -87,7 +101,7 @@ rem :ver "label" "file" - file and product version, or missing
 set "CT_L=%~1"
 set "CT_P=%~2"
 if not exist "%~2" goto vermissing
-%PS% "$v=(Get-Item -LiteralPath $env:CT_P).VersionInfo; $env:CT_L + ': FileVersion ' + $v.FileVersion + ', ProductVersion ' + $v.ProductVersion" >>"%OUT%" 2>&1
+%PS% "$i=Get-Item -LiteralPath $env:CT_P; $v=$i.VersionInfo; if(-not ($v.FileMajorPart+$v.FileMinorPart+$v.FileBuildPart+$v.FilePrivatePart) -and -not $v.ProductVersion -and -not $v.FileDescription){ $env:CT_L+': present, no version info, '+$i.Length+' bytes, modified '+$i.LastWriteTime.ToString('yyyy-MM-dd HH:mm') } else { $env:CT_L+': '+$(if($v.FileDescription){$v.FileDescription}else{'no description'})+', FileVersion '+$v.FileMajorPart+'.'+$v.FileMinorPart+'.'+$v.FileBuildPart+'.'+$v.FilePrivatePart+', ProductVersion '+$(if($v.ProductVersion){$v.ProductVersion}else{'none'}) }" >>"%OUT%" 2>&1
 goto :eof
 :vermissing
 >>"%OUT%" echo %~1: missing
@@ -112,5 +126,13 @@ set "CT_P=%~2"
 goto :eof
 :tailmissing
 >>"%OUT%" echo missing
+>>"%OUT%" echo.
+goto :eof
+
+:grep
+rem :grep "label" "file" - up to 80 lines mentioning plugin, loaded or error (case-insensitive), wherever they are in the log
+>>"%OUT%" echo --- %~1
+set "CT_P=%~2"
+%PS% "[Console]::OutputEncoding=[Text.Encoding]::UTF8; Select-String -LiteralPath $env:CT_P -Pattern 'plugin|loaded|error' | Select-Object -First 80 | ForEach-Object { $_.Line }" >>"%OUT%" 2>&1
 >>"%OUT%" echo.
 goto :eof
