@@ -31,7 +31,7 @@ def put(path, data=b"x"):
     return path
 
 
-def run_report(tmp_path, with_desktop=True, with_exe=True):
+def run_report(tmp_path, with_desktop=True, with_exe=True, script_elsewhere=False, plugin_lines=0):
     """Fake game tree plus a fake user profile; returns (report text, game root, profile, CompletedProcess)."""
     game = tmp_path / "Game (x86)"  # a space and parentheses, as Steam paths have
     profile = tmp_path / "profile"
@@ -39,16 +39,22 @@ def run_report(tmp_path, with_desktop=True, with_exe=True):
     if with_desktop:
         (profile / "Desktop").mkdir()
     for rel in ("bin/x64/Cyberpunk2077.exe", "bin/x64/winmm.dll", "red4ext/RED4ext.dll",
-                "red4ext/plugins/Codeware/Codeware.dll", "red4ext/plugins/RedFileSystem/RedFileSystem.dll",
-                "bin/x64/plugins/cyber_engine_tweaks.asi"):
+                "red4ext/plugins/Codeware/Codeware.dll", "bin/x64/plugins/cyber_engine_tweaks.asi"):
         if rel.endswith("Cyberpunk2077.exe") and not with_exe:
             continue
         (game / rel).parent.mkdir(parents=True, exist_ok=True)
         shutil.copy(NOTEPAD, game / rel)
+    put(game / "red4ext/plugins/RedFileSystem/RedFileSystem.dll", b"x")  # a DLL with no version resource
     # RedData and scc.exe are left out on purpose: they must read "missing".
     put(game / "r6/scripts/CompletionTracker/Format.reds", "x")
     put(game / MOD_REL / "init.lua", "x")
-    put(game / "red4ext/logs/red4ext.log", "\n".join(f"red4ext line {i}" for i in range(100)) + "\n")
+    old = put(game / "red4ext/logs/red4ext-2026-12-01-10-00-00.log", "OLD red4ext log\n")
+    new = put(game / "red4ext/logs/red4ext-2026-12-14-09-00-00.log",
+              "[info] Loaded plugin Codeware 1.21.5 EARLYPLUGINLINE\n"
+              + "\n".join(f"red4ext line {i}" for i in range(100)) + "\n"
+              + "".join(f"plugin spam {i} from {profile}\\x\n" for i in range(plugin_lines)))
+    os.utime(old, (1_000_000_000, 1_000_000_000))
+    os.utime(new, (2_000_000_000, 2_000_000_000))
     put(game / "r6/logs/redscript_old.log", "OLD redscript log\n")
     newest = put(game / "r6/logs/redscript_new.log", f"NEW redscript log, home {profile}\\r6\n")
     os.utime(game / "r6/logs/redscript_old.log", (1_000_000_000, 1_000_000_000))
@@ -58,10 +64,14 @@ def run_report(tmp_path, with_desktop=True, with_exe=True):
         f"by {os.environ['USERNAME']}\n")
     put(game / MOD_REL / "completion_tracker.log", "mod log line\n")
     bat = game / MOD_REL / NAME
+    if script_elsewhere:
+        bat = tmp_path / "elsewhere" / NAME
+        bat.parent.mkdir()
     shutil.copy(SRC, bat)
     env = {k: v for k, v in os.environ.items() if k.upper() not in ("ONEDRIVE", "ONEDRIVECONSUMER", "ONEDRIVECOMMERCIAL")}
     env["USERPROFILE"] = str(profile)
-    r = subprocess.run(["cmd", "/c", str(bat)], input=b"\r\n", capture_output=True, env=env, timeout=180)
+    args = [str(game)] if script_elsewhere else []
+    r = subprocess.run(["cmd", "/c", str(bat), *args], input=b"\r\n", capture_output=True, env=env, timeout=180)
     report = profile / "Desktop" / "CompletionTracker-report.txt"
     fallback = bat.parent / "CompletionTracker-report.txt"
     path = report if report.exists() else fallback
@@ -73,15 +83,27 @@ def test_report_has_every_section_and_is_private(tmp_path):
     text, game, profile, r, path = run_report(tmp_path)
     assert text is not None, r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
     assert path.parent == profile / "Desktop"
-    assert len(re.findall(r"FileVersion \d+\.\d+", text)) >= 5  # exe, winmm, RED4ext, Codeware, RedFileSystem, CET
+    ps = ("$v=(Get-Item $env:CT_N).VersionInfo; '{0}.{1}.{2}.{3}' -f $v.FileMajorPart,$v.FileMinorPart,"
+          "$v.FileBuildPart,$v.FilePrivatePart")
+    parts = subprocess.run(["powershell", "-NoProfile", "-Command", ps], capture_output=True, text=True,
+                           env={**os.environ, "CT_N": NOTEPAD}).stdout.strip()
+    assert re.fullmatch(r"\d+\.\d+\.\d+\.\d+", parts)
+    assert re.search(rf"Game exe: Notepad, FileVersion {re.escape(parts)}, ProductVersion \S+", text)
+    assert "WinBuild" not in text  # the free-text FileVersion string is not printed
+    assert len(re.findall(rf"FileVersion {re.escape(parts)}", text)) >= 5  # exe, winmm, RED4ext, Codeware, CET
+    assert re.search(r"RedFileSystem: present, no version info, 1 bytes, modified \d{4}-\d\d-\d\d \d\d:\d\d", text)
+    assert not re.search(r"(FileVersion|ProductVersion) *$", text, re.M)  # never a blank version
+    assert "Game folder found from: script location" in text
     for section in ("Game exe", "RED4ext", "Codeware", "RedFileSystem", "RedData", "Cyber Engine Tweaks",
-                    "redscript", "Our files", "red4ext.log", "redscript", "cyber_engine_tweaks.log"):
+                    "redscript", "Our files", "red4ext log", "redscript", "cyber_engine_tweaks.log"):
         assert section in text, section
     assert re.search(r"RedData.*missing", text)
     assert re.search(r"scc\.exe.*missing", text)
     assert re.search(r"init\.lua.*present", text)
     assert re.search(r"count\.lua.*missing", text)
     assert "red4ext line 99" in text and "red4ext line 40" in text and "red4ext line 39" not in text  # last 60
+    assert "red4ext-2026-12-14-09-00-00.log" in text and "OLD red4ext log" not in text  # newest by mtime, named
+    assert "EARLYPLUGINLINE" in text  # a plugin line outside the tail survives
     assert "NEW redscript log" in text and "OLD redscript log" not in text
     assert "mod log line" in text
     assert "%USERPROFILE%" in text and "<game>" in text
@@ -131,3 +153,20 @@ def test_script_is_plain_ascii_crlf():
     raw = open(SRC, "rb").read()
     raw.decode("ascii")
     assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
+
+
+@needs_windows
+def test_plugin_lines_are_capped_at_80_and_redacted(tmp_path):
+    text, game, profile, r, path = run_report(tmp_path, plugin_lines=300)
+    assert text.count("plugin spam") <= 80 + 60  # at most 80 matched lines, plus whatever the 60-line tail holds
+    assert text.count("plugin spam") >= 60
+    assert str(profile).lower() not in text.lower()
+
+
+@needs_windows
+def test_game_root_argument_overrides_the_walk_up(tmp_path):
+    text, game, profile, r, path = run_report(tmp_path, script_elsewhere=True)
+    assert text is not None, r.stdout.decode(errors="replace")
+    assert "Game folder found from: argument" in text
+    assert re.search(r"Game exe: Notepad, FileVersion \d+\.\d+\.\d+\.\d+", text)
+    assert str(game).lower() not in text.lower()
