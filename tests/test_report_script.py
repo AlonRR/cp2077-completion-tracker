@@ -1,0 +1,133 @@
+"""The player-facing support report: mod/completion_tracker/CompletionTracker-report.bat (D56 (a))."""
+import importlib.util
+import os
+import re
+import shutil
+import subprocess
+import sys
+import zipfile
+
+import pytest
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+spec = importlib.util.spec_from_file_location("build_mod", os.path.join(ROOT, "scripts", "build_mod.py"))
+bm = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(bm)
+
+NAME = "CompletionTracker-report.bat"
+MOD_REL = "bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker"
+SRC = os.path.join(ROOT, "mod", "completion_tracker", NAME)
+NOTEPAD = os.path.join(os.environ.get("SystemRoot", r"C:\Windows"), "System32", "notepad.exe")
+
+needs_windows = pytest.mark.skipif(sys.platform != "win32", reason="runs a Windows batch file")
+
+
+def put(path, data=b"x"):
+    path.parent.mkdir(parents=True, exist_ok=True)
+    if isinstance(data, str):
+        path.write_text(data, encoding="utf-8")
+    else:
+        path.write_bytes(data)
+    return path
+
+
+def run_report(tmp_path, with_desktop=True, with_exe=True):
+    """Fake game tree plus a fake user profile; returns (report text, game root, profile, CompletedProcess)."""
+    game = tmp_path / "Game (x86)"  # a space and parentheses, as Steam paths have
+    profile = tmp_path / "profile"
+    profile.mkdir()
+    if with_desktop:
+        (profile / "Desktop").mkdir()
+    for rel in ("bin/x64/Cyberpunk2077.exe", "bin/x64/winmm.dll", "red4ext/RED4ext.dll",
+                "red4ext/plugins/Codeware/Codeware.dll", "red4ext/plugins/RedFileSystem/RedFileSystem.dll",
+                "bin/x64/plugins/cyber_engine_tweaks.asi"):
+        if rel.endswith("Cyberpunk2077.exe") and not with_exe:
+            continue
+        (game / rel).parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(NOTEPAD, game / rel)
+    # RedData and scc.exe are left out on purpose: they must read "missing".
+    put(game / "r6/scripts/CompletionTracker/Format.reds", "x")
+    put(game / MOD_REL / "init.lua", "x")
+    put(game / "red4ext/logs/red4ext.log", "\n".join(f"red4ext line {i}" for i in range(100)) + "\n")
+    put(game / "r6/logs/redscript_old.log", "OLD redscript log\n")
+    newest = put(game / "r6/logs/redscript_new.log", f"NEW redscript log, home {profile}\\r6\n")
+    os.utime(game / "r6/logs/redscript_old.log", (1_000_000_000, 1_000_000_000))
+    os.utime(newest, (2_000_000_000, 2_000_000_000))
+    put(game / "bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log",
+        f"cet line, profile {profile}\\Documents and game {game}\\bin and {os.environ['COMPUTERNAME']} "
+        f"by {os.environ['USERNAME']}\n")
+    put(game / MOD_REL / "completion_tracker.log", "mod log line\n")
+    bat = game / MOD_REL / NAME
+    shutil.copy(SRC, bat)
+    env = {k: v for k, v in os.environ.items() if k.upper() not in ("ONEDRIVE", "ONEDRIVECONSUMER", "ONEDRIVECOMMERCIAL")}
+    env["USERPROFILE"] = str(profile)
+    r = subprocess.run(["cmd", "/c", str(bat)], input=b"\r\n", capture_output=True, env=env, timeout=180)
+    report = profile / "Desktop" / "CompletionTracker-report.txt"
+    fallback = bat.parent / "CompletionTracker-report.txt"
+    path = report if report.exists() else fallback
+    return (path.read_text(encoding="utf-8", errors="replace") if path.exists() else None), game, profile, r, path
+
+
+@needs_windows
+def test_report_has_every_section_and_is_private(tmp_path):
+    text, game, profile, r, path = run_report(tmp_path)
+    assert text is not None, r.stdout.decode(errors="replace") + r.stderr.decode(errors="replace")
+    assert path.parent == profile / "Desktop"
+    assert len(re.findall(r"FileVersion \d+\.\d+", text)) >= 5  # exe, winmm, RED4ext, Codeware, RedFileSystem, CET
+    for section in ("Game exe", "RED4ext", "Codeware", "RedFileSystem", "RedData", "Cyber Engine Tweaks",
+                    "redscript", "Our files", "red4ext.log", "redscript", "cyber_engine_tweaks.log"):
+        assert section in text, section
+    assert re.search(r"RedData.*missing", text)
+    assert re.search(r"scc\.exe.*missing", text)
+    assert re.search(r"init\.lua.*present", text)
+    assert re.search(r"count\.lua.*missing", text)
+    assert "red4ext line 99" in text and "red4ext line 40" in text and "red4ext line 39" not in text  # last 60
+    assert "NEW redscript log" in text and "OLD redscript log" not in text
+    assert "mod log line" in text
+    assert "%USERPROFILE%" in text and "<game>" in text
+    low = text.lower()
+    real_profile = os.environ["USERPROFILE"].lower()
+    for secret in (real_profile, str(profile).lower(), str(game).lower(), os.environ["COMPUTERNAME"].lower(),
+                   os.environ["USERNAME"].lower()):
+        assert secret not in low, secret
+    assert "Press any key" in r.stdout.decode(errors="replace")
+    # exactly one new file outside the game tree's own fixtures
+    assert sorted(os.listdir(profile)) == ["Desktop"] and os.listdir(profile / "Desktop") == [path.name]
+
+
+@needs_windows
+def test_report_survives_a_missing_game_and_a_missing_desktop(tmp_path):
+    text, game, profile, r, path = run_report(tmp_path, with_desktop=False, with_exe=False)
+    assert text is not None  # fell back to the script's own folder
+    assert path.parent == game / MOD_REL
+    assert re.search(r"Game exe.*missing", text)
+    assert "Press any key" in r.stdout.decode(errors="replace")
+
+
+def test_zip_ships_the_report_script_inside_our_mod_folder(tmp_path):
+    with zipfile.ZipFile(bm.build(tmp_path / "out")) as z:
+        assert z.read(f"{MOD_REL}/{NAME}") == open(SRC, "rb").read()
+
+
+def test_script_names_every_file_the_zip_packs(tmp_path):
+    """Drift guard: a file added to the build must be added to the script's own-files check."""
+    text = open(SRC, encoding="utf-8").read().lower()
+    with zipfile.ZipFile(bm.build(tmp_path / "out")) as z:
+        packed = [n for n in z.namelist() if not n.endswith(NAME)]
+    packed += [bm.PLUGIN_DEST, bm.SDK_LICENCE_DEST]
+    for n in packed:
+        assert os.path.basename(n).lower() in text, n
+
+
+def test_script_has_no_network_commands():
+    text = open(SRC, encoding="utf-8").read().lower()
+    for word in ("invoke-webrequest", "invoke-restmethod", "curl", "bitsadmin", "iwr", "wget", "start-bitstransfer",
+                 "net.webclient", "downloadstring", "downloadfile", "frombase64string", "-encodedcommand", "reg add",
+                 "reg import", "set-itemproperty"):
+        assert word not in text, word
+
+
+def test_script_is_plain_ascii_crlf():
+    raw = open(SRC, "rb").read()
+    raw.decode("ascii")
+    assert b"\r\n" in raw and b"\n" not in raw.replace(b"\r\n", b"")
