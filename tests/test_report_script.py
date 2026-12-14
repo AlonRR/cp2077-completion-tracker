@@ -31,7 +31,15 @@ def put(path, data=b"x"):
     return path
 
 
-def run_report(tmp_path, with_desktop=True, with_exe=True, script_elsewhere=False, plugin_lines=0):
+def spam(profile, n=300):
+    """Plugin lines that carry the profile path, more than the 80-line cap."""
+    return "".join(f"plugin spam {i} from {profile}\\x\n" for i in range(n))
+
+
+LATE_ERROR = "[error] LATEERRORLINE a plugin failed\n" + "".join(f"quiet line {i}\n" for i in range(100))
+
+
+def run_report(tmp_path, with_desktop=True, with_exe=True, script_elsewhere=False, log_extra=None):
     """Fake game tree plus a fake user profile; returns (report text, game root, profile, CompletedProcess)."""
     game = tmp_path / "Game (x86)"  # a space and parentheses, as Steam paths have
     profile = tmp_path / "profile"
@@ -52,7 +60,7 @@ def run_report(tmp_path, with_desktop=True, with_exe=True, script_elsewhere=Fals
     new = put(game / "red4ext/logs/red4ext-2026-12-14-09-00-00.log",
               "[info] Loaded plugin Codeware 1.21.5 EARLYPLUGINLINE\n"
               + "\n".join(f"red4ext line {i}" for i in range(100)) + "\n"
-              + "".join(f"plugin spam {i} from {profile}\\x\n" for i in range(plugin_lines)))
+              + (log_extra(profile) if log_extra else ""))
     os.utime(old, (1_000_000_000, 1_000_000_000))
     os.utime(new, (2_000_000_000, 2_000_000_000))
     put(game / "r6/logs/redscript_old.log", "OLD redscript log\n")
@@ -157,7 +165,7 @@ def test_script_is_plain_ascii_crlf():
 
 @needs_windows
 def test_plugin_lines_are_capped_at_80_and_redacted(tmp_path):
-    text, game, profile, r, path = run_report(tmp_path, plugin_lines=300)
+    text, game, profile, r, path = run_report(tmp_path, log_extra=spam)
     assert text.count("plugin spam") <= 80 + 60  # at most 80 matched lines, plus whatever the 60-line tail holds
     assert text.count("plugin spam") >= 60
     assert str(profile).lower() not in text.lower()
@@ -170,3 +178,10 @@ def test_game_root_argument_overrides_the_walk_up(tmp_path):
     assert "Game folder found from: argument" in text
     assert re.search(r"Game exe: Notepad, FileVersion \d+\.\d+\.\d+\.\d+", text)
     assert str(game).lower() not in text.lower()
+
+
+@needs_windows
+def test_late_errors_survive_the_cap(tmp_path):
+    # Port session, 14 Dec 2026: a real log had 112 matching lines, so an error after the first 80 was dropped.
+    text, game, profile, r, path = run_report(tmp_path, log_extra=lambda p: spam(p) + LATE_ERROR)
+    assert "LATEERRORLINE" in text
