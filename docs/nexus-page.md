@@ -8,7 +8,7 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.1.1 (the plugin reports 1.1.1 to RED4ext)
+- **Version:** 1.1.2 (the plugin reports 1.1.2 to RED4ext)
 - **Game version:** 2.5
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
@@ -38,6 +38,11 @@ the Load Game screen.
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
 
+**New in 1.1.2**
+
+- A support report script: if the mod doesn't work for you, double-click it and paste the file it writes (see "If it
+  doesn't work" below).
+
 **New in 1.1.1**
 
 - The journal line became a Completion tab with one row per category, browsable by mouse, keyboard or pad.
@@ -66,6 +71,8 @@ your saves. Without the plugin those saves show a dash until loaded and saved on
 - Built and tested on game version 2.5 with Phantom Liberty.
 - The RED4ext plugin is built for 2.5 only. After a game patch RED4ext skips it until an update is out; the rest of the
   mod keeps working.
+- Patch 2.51: not yet. RED4ext 1.32.0 and Codeware 1.22.0 need 2.51, and RedFileSystem and RedData have no 2.51 release
+  yet. On 2.5, keep RED4ext 1.31.1 and Codeware 1.21.6.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
 **Install**
@@ -81,9 +88,8 @@ plain text, so you can read it first). It reads version numbers and log tails, c
 and profile path are replaced by placeholders.
 
 Doing it by hand, give: the game version (Cyberpunk2077.exe, Properties, Details), the versions of RED4ext, Codeware,
-RedFileSystem, RedData, Cyber Engine Tweaks and redscript, and the end of these logs: `red4ext/logs/red4ext-<date>.log` (the
-newest),
-`r6/logs/redscript_rCURRENT.log`, `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log`.
+RedFileSystem, RedData, Cyber Engine Tweaks and redscript, and the end of these logs: `red4ext/logs/red4ext-<date>.log`
+(the newest), `r6/logs/redscript_rCURRENT.log`, `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log`.
 
 **Settings** (with Native Settings UI): Show in journal, Show on load screen, Count Phantom Liberty in the total, Count
 vehicle offers in the total, Count mod quests in the total.
