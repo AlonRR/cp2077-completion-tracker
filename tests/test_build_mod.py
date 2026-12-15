@@ -93,3 +93,23 @@ def test_a_missing_plugin_file_is_an_error_not_a_silent_omission(tmp_path):
     import pytest
     with pytest.raises(FileNotFoundError):
         bm.build(tmp_path / "out", plugin=tmp_path / "absent.dll")
+
+
+SCRIPT_TYPES = (".bat", ".cmd", ".ps1", ".vbs", ".exe", ".js", ".sh")
+REPORT = "CompletionTracker-report.bat"
+
+
+def test_the_mod_zip_holds_no_script_file_types(tmp_path):
+    # D70 (a), 15 Dec 2026: Nexus quarantined 1.1.2 (VirusTotal 0 of 66) for the report .bat it carried; the mod ships
+    # without it and the script becomes its own optional download.
+    out = bm.build(tmp_path / "out", plugin=None)
+    with zipfile.ZipFile(out) as z:
+        assert not [n for n in z.namelist() if n.lower().endswith(SCRIPT_TYPES)]
+
+
+def test_the_report_zip_holds_only_the_report_script_at_its_install_path(tmp_path):
+    out = bm.build_report(tmp_path / "out")
+    assert out.name == "completion_tracker_report.zip"
+    with zipfile.ZipFile(out) as z:
+        assert z.namelist() == [PREFIX + REPORT]
+        assert z.read(PREFIX + REPORT) == open(os.path.join(ROOT, "mod", "completion_tracker", REPORT), "rb").read()

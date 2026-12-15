@@ -134,8 +134,10 @@ def test_report_survives_a_missing_game_and_a_missing_desktop(tmp_path):
     assert "Press any key" in r.stdout.decode(errors="replace")
 
 
-def test_zip_ships_the_report_script_inside_our_mod_folder(tmp_path):
-    with zipfile.ZipFile(bm.build(tmp_path / "out")) as z:
+def test_report_zip_ships_the_script_inside_our_mod_folder(tmp_path):
+    # D70 (a), 15 Dec 2026: the script left the mod zip (Nexus quarantined 1.1.2 for it) for its own optional download,
+    # which installs it at the same path.
+    with zipfile.ZipFile(bm.build_report(tmp_path / "out")) as z:
         assert z.read(f"{MOD_REL}/{NAME}") == open(SRC, "rb").read()
 
 
