@@ -66,6 +66,38 @@ public class SidecarStore extends ScriptableService {
     }
   }
 
+  // D62 (a): the ink layout around a widget, as diagnostic lines: the widget, then each parent up to four levels with all of
+  // its children (name, class, desired size, margin left,top,right, horizontal alignment and anchor as numbers).
+  public func DumpTree(tag: String, widget: ref<inkWidget>) {
+    if !IsDefined(widget) {
+      this.Diag(tag + ": no widget");
+      return;
+    }
+    this.Diag(tag + " widget: " + this.WidgetText(widget));
+    let parent = widget.GetParentWidget() as inkCompoundWidget;
+    let level = 0;
+    while IsDefined(parent) && level < 4 {
+      this.Diag(tag + " parent " + IntToString(level) + ": " + this.WidgetText(parent) + ", children " +
+        IntToString(parent.GetNumChildren()));
+      let i = 0;
+      while i < parent.GetNumChildren() && i < 12 {
+        this.Diag(tag + "   child " + IntToString(i) + ": " + this.WidgetText(parent.GetWidgetByIndex(i)));
+        i += 1;
+      }
+      parent = parent.GetParentWidget() as inkCompoundWidget;
+      level += 1;
+    }
+  }
+
+  private func WidgetText(w: ref<inkWidget>) -> String {
+    let size = w.GetDesiredSize();
+    let margin = w.GetMargin();
+    return NameToString(w.GetName()) + " (" + NameToString(w.GetClassName()) + "), visible " + ToString(w.IsVisible()) + ", " +
+      FloatToString(size.X) + " x " + FloatToString(size.Y) + ", margin " + FloatToString(margin.left) + "," +
+      FloatToString(margin.top) + "," + FloatToString(margin.right) + ", halign " + IntToString(EnumInt(w.GetHAlign())) +
+      ", anchor " + IntToString(EnumInt(w.GetAnchor()));
+  }
+
   // the ink layout dump of a load row, for the first two rows of a run only
   public func CTDumpOnce(row: ref<LoadListItem>) {
     if this.m_dumped < 2 {

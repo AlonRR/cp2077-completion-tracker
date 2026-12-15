@@ -27,10 +27,19 @@ private let m_ctShown: Bool;
 @addField(questLogGameController)
 private let m_ctPaneWas: Bool;
 
+@addField(questLogGameController)
+private let m_ctTabDumped: Bool;
+
 // The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
 @addMethod(QuestListFilterButtonController)
 public func CTSetText(text: String) {
   inkTextRef.SetText(this.m_counter, text);
+}
+
+// D62 (a): the tick icon covers the start of the percentage; SidecarStore.DumpTree logs the layout around this widget.
+@addMethod(QuestListFilterButtonController)
+public func CTCounterWidget() -> ref<inkWidget> {
+  return inkWidgetRef.Get(this.m_counter);
 }
 
 // What the game's quest list does while our tab is the active filter: the one place to change it (D37). Our tab reports this
@@ -218,6 +227,13 @@ private func CTShow(on: Bool) {
     if !this.m_ctShown {
       this.m_ctPaneWas = inkWidgetRef.IsVisible(this.m_detailsPanel);
       this.m_ctShown = true;
+    }
+    if !this.m_ctTabDumped && IsDefined(this.m_ctTabCtrl) {
+      this.m_ctTabDumped = true;
+      let store = SidecarStore.Get();
+      if IsDefined(store) {
+        store.DumpTree("tabdump", this.m_ctTabCtrl.CTCounterWidget());
+      }
     }
     // transparent, never SetVisible(false): a hidden virtual list lost its items for good (load test 1, fault 5)
     game.SetOpacity(0.0);
