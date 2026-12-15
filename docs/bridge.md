@@ -18,7 +18,7 @@ carries on; nothing is retried per frame beyond the normal triggers below.
 
 | Method | Arguments |
 |---|---|
-| `SetSettings` | `showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool` |
+| `SetSettings` | `showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool, countVehicleOffers: Bool` |
 | `SetCurrent` | `overallDone: Int32, overallTotal: Int32, overallFailed: Int32, pctTimes10: Int32` |
 | `SetCategory` | `name: String, done: Int32, total: Int32, failed: Int32, pctTimes10: Int32` |
 | `Commit` | none |
@@ -81,7 +81,7 @@ draw uses the last committed figures; the fresh count follows within a second.
 
 The five switches live in the CET mod's `settings.json` (Native Settings UI tab "Completion Tracker"): show in journal, show
 on load screen, count Phantom Liberty in the total, count vehicle offers in the total (D13), count mod quests in the total
-(D15). Redscript gets four of them through `SetSettings`. Defaults, when there is no file or no Native Settings UI: the first
+(D15). Redscript gets four of them through `SetSettings`, plus the vehicle-offers switch, since the totals the RED4ext plugin returns depend on it (the store keeps those reads across menu opens and drops them when a count switch changes). Defaults, when there is no file or no Native Settings UI: the first
 three true, the last two false. An older `settings.json` without the new keys keeps those defaults.
 
 ## Not assumed by this file

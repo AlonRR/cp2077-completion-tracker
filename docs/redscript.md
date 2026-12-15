@@ -43,6 +43,8 @@ Matching a row to a sidecar (three passes): `internalName` with `saveType`; then
 | `@wrapMethod(LoadListItem) SetMetadata` | each row | builds once, then sets, a "Completion" label and value in the place name's own container, right after it (nothing when the save has no figures) |
 | `@wrapMethod(LoadListItem) OnHoverOver` and `AnimatedListItemController.OnButtonStateChanged` | hover, keyboard or pad focus | the details panel shows that row's breakdown from the cache |
 
+The RED4ext plugin's reads (entries with a `scanKey`) stay in the store across menu opens for the game session, so a reopened list shows their figures at once; a read answers only its own row and save-write time, and `SetSettings` drops all of them when a count switch changes. A highlighted row that is not a save (a lifepath group header, the Cross Progression button) empties the panel.
+
 The show-on-load-screen setting reaches the store through `SetSettings`; in a main menu before any game was loaded it is
 the default (true), since only the CET settings file holds the user's choice.
 

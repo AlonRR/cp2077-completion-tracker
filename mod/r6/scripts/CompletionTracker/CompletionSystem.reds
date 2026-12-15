@@ -33,7 +33,7 @@ public class CompletionSystem extends ScriptableSystem {
     }
   }
 
-  public func SetSettings(showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool) {
+  public func SetSettings(showInJournal: Bool, showOnLoadScreen: Bool, countPhantomLiberty: Bool, countModQuests: Bool, countVehicleOffers: Bool) {
     this.m_showInJournal = showInJournal;
     this.m_showOnLoadScreen = showOnLoadScreen;
     this.m_countPhantomLiberty = countPhantomLiberty;
@@ -41,6 +41,7 @@ public class CompletionSystem extends ScriptableSystem {
     let store = SidecarStore.Get();
     if IsDefined(store) {
       store.SetShowOnLoadScreen(showOnLoadScreen);
+      store.SetScanSwitches(countPhantomLiberty, countVehicleOffers, countModQuests);
     }
   }
 

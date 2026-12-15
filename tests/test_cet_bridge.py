@@ -40,7 +40,7 @@ def test_push_call_order_and_values(sim):
     lua, S = sim
     assert lua.eval("B:push(COUNTED(true), DEFAULTS)") is True
     assert calls(S) == (
-        ["SetSettings(true,true,true,false)", "SetCurrent(5,8,1,625)"]
+        ["SetSettings(true,true,true,false,false)", "SetCurrent(5,8,1,625)"]
         + [
             "SetCategory(main,1,2,0,500)",
             "SetCategory(side,3,4,1,750)",
@@ -68,7 +68,7 @@ def test_pl_not_counted_in_the_total_keeps_its_own_line(sim):
     lua.execute("local s = {}; for k, v in pairs(DEFAULTS) do s[k] = v end; s.count_phantom_liberty = false; "
                 "B:push(COUNTED(true), s)")
     c = calls(S)
-    assert "SetSettings(true,true,false,false)" in c
+    assert "SetSettings(true,true,false,false,false)" in c
     assert "SetCurrent(4,6,1,667)" in c  # 5/8 minus the two PL quests: 4 of 6
     assert "SetCategory(ep1,1,2,0,500)" in c
 
@@ -140,7 +140,14 @@ def test_set_settings_carries_the_mod_quest_switch(sim):
     lua, S = sim
     lua.execute("local s = {}; for k, v in pairs(DEFAULTS) do s[k] = v end; s.count_mod_quests = true; "
                 "B:push(COUNTED(true), s)")
-    assert "SetSettings(true,true,true,true)" in calls(S)
+    assert "SetSettings(true,true,true,true,false)" in calls(S)
+
+
+def test_set_settings_carries_the_vehicle_offers_switch(sim):
+    lua, S = sim
+    lua.execute("local s = {}; for k, v in pairs(DEFAULTS) do s[k] = v end; s.count_vehicle_offers = true; "
+                "B:push(COUNTED(true), s)")
+    assert "SetSettings(true,true,true,false,true)" in calls(S)
 
 
 def test_the_mods_line_is_sent_whatever_the_switch_says(sim):

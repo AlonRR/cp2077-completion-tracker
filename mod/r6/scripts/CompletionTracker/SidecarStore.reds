@@ -18,6 +18,10 @@ public class CTSidecar {
   public let timestamp: Int64;
   public let playthroughID: String;
   public let playTime: Int64;
+  // a read made by the RED4ext plugin (not a sidecar file): the row it was read for (SidecarStore.RowKey) and that row's
+  // save-write time, so a save that changed on disk since is read again; empty for a sidecar
+  public let scanKey: String;
+  public let scanStamp: Int64;
 }
 
 public class SidecarStore extends ScriptableService {
@@ -32,6 +36,7 @@ public class SidecarStore extends ScriptableService {
   private let m_ticket: Int32;
   private let m_pendingKey: String;
   private let m_pendingMeta: ref<SaveMetadataInfo>;
+  private let m_scanSwitches: String;  // the count switches the plugin's kept reads were made under (SetScanSwitches)
   private let m_pendingRow: wref<LoadListItem>;  // the row whose scan is in flight: its "Completion" text follows the result
   // the highlighted row that wants a read, until it has rested long enough (Poll counts m_settle ticks since the last move)
   private let m_wantKey: String;
@@ -205,8 +210,8 @@ public class SidecarStore extends ScriptableService {
   // ---- reading: once per menu open, then served from the cache ----
 
   public func Reload() {
-    ArrayClear(this.m_entries);
-    ArrayClear(this.m_tried);  // the switches may have changed in the CET overlay since the last menu open
+    this.KeepOnlyScans(true);  // the plugin's reads stay for the game session; the sidecar files are read again below
+    ArrayClear(this.m_tried);  // a failed row is tried again on the next open
     ArrayClear(this.m_triedWhy);
     this.m_polling = false;  // the old menu's fade chain ended with its panel
     this.m_ticket = 0;
@@ -235,6 +240,49 @@ public class SidecarStore extends ScriptableService {
       }
       i += 1;
     }
+  }
+
+  // Keeps the plugin's reads (scanKey set) or, with scans false, the sidecars only.
+  private func KeepOnlyScans(scans: Bool) {
+    let kept: array<ref<CTSidecar>>;
+    let i = 0;
+    while i < ArraySize(this.m_entries) {
+      if Equals(NotEquals(this.m_entries[i].scanKey, ""), scans) {
+        ArrayPush(kept, this.m_entries[i]);
+      }
+      i += 1;
+    }
+    this.m_entries = kept;
+  }
+
+  // The count switches (Phantom Liberty, vehicle offers, mod quests) are in the plugin's totals, so its reads are kept only
+  // while they stay as they were; a change in the CET overlay drops them and the rows are read again when highlighted.
+  public func SetScanSwitches(phantom: Bool, vehicles: Bool, modQuests: Bool) {
+    let sig = (phantom ? "1" : "0") + (vehicles ? "1" : "0") + (modQuests ? "1" : "0");
+    if NotEquals(this.m_scanSwitches, sig) {
+      this.m_scanSwitches = sig;
+      this.KeepOnlyScans(false);
+    }
+  }
+
+  // A read of a save replaces an older read of the same row.
+  private func AddScan(entry: ref<CTSidecar>) {
+    let i = ArraySize(this.m_entries) - 1;
+    while i >= 0 {
+      if Equals(this.m_entries[i].scanKey, entry.scanKey) {
+        ArrayErase(this.m_entries, i);
+      }
+      i -= 1;
+    }
+    ArrayPush(this.m_entries, entry);
+  }
+
+  // A plugin read answers only the row it was made for and only while that save is unchanged.
+  private static func ScanMatches(e: ref<CTSidecar>, metadata: ref<SaveMetadataInfo>) -> Bool {
+    if Equals(e.scanKey, "") {
+      return true;
+    }
+    return Equals(e.scanKey, SidecarStore.RowKey(metadata)) && e.scanStamp == Cast<Int64>(metadata.timestamp);
   }
 
   public func EnsureLoaded() {
@@ -317,7 +365,7 @@ public class SidecarStore extends ScriptableService {
           if Equals(pass, 1) && e.timestamp > 0l && Equals(e.timestamp, stamp) {
             return e;
           }
-          if Equals(pass, 2) && e.playTime > 0l && Equals(e.playTime, played) && (Equals(e.playthroughID, "") || Equals(e.playthroughID, metadata.playthroughID)) {
+          if Equals(pass, 2) && e.playTime > 0l && Equals(e.playTime, played) && (Equals(e.playthroughID, "") || Equals(e.playthroughID, metadata.playthroughID)) && SidecarStore.ScanMatches(e, metadata) {
             return e;
           }
         }
@@ -453,12 +501,15 @@ public class SidecarStore extends ScriptableService {
     }
     let entry = SidecarStore.Parse(ParseJson(text));
     if IsDefined(entry) && entry.ok && IsDefined(entry.figures) && IsDefined(this.m_pendingMeta) {
-      // matched later by Lookup's play-time pass, like a sidecar the mod wrote; kept until the next Reload
+      // matched later by Lookup's play-time pass, like a sidecar the mod wrote; kept across menu opens (Reload) while the
+      // save and the count switches stay as they were
       entry.internalName = "";
       entry.timestamp = 0l;
       entry.playthroughID = this.m_pendingMeta.playthroughID;
       entry.playTime = Cast<Int64>(this.m_pendingMeta.playTime);
-      ArrayPush(this.m_entries, entry);
+      entry.scanKey = this.m_pendingKey;
+      entry.scanStamp = Cast<Int64>(this.m_pendingMeta.timestamp);
+      this.AddScan(entry);
       this.FinishScan(entry, "");
     } else {
       this.FinishScan(null, IsDefined(entry) && NotEquals(entry.error, "") ? entry.error : "the save could not be read");

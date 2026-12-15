@@ -823,3 +823,31 @@ def test_the_cross_progression_button_clears_the_panel_when_hovered():
     assert "m_gogButtonWidgetRef" in init and 'n"OnHoverOver"' in init
     assert "ShowFor(null, null)" in func_body(ls, "OnCTGogHover")
 
+
+# --- load test 30 of 1.2.1 rc3: plugin reads survive a reopen of the Load Game list --------------------------------------
+
+def test_reload_keeps_the_plugin_reads_and_only_the_sidecars_are_read_again():
+    store = strip_comments(reds("SidecarStore.reds"))
+    body = func_body(store, "Reload")
+    assert "ArrayClear(this.m_entries)" not in body  # the plugin's results are not thrown away at each open
+    assert "this.KeepOnlyScans(true)" in body
+    keep = func_body(store, "KeepOnlyScans")
+    assert "scanKey" in keep and "this.m_entries = kept" in keep  # only the sidecar entries are dropped
+    assert "ArrayClear(this.m_tried)" in body
+
+
+def test_a_plugin_read_is_matched_on_its_row_key_and_write_time_so_a_changed_save_reads_again():
+    store = strip_comments(reds("SidecarStore.reds"))
+    poll = func_body(store, "Poll")
+    assert "entry.scanKey = this.m_pendingKey" in poll and "entry.scanStamp = Cast<Int64>(this.m_pendingMeta.timestamp)" in poll
+    look = func_body(store, "Lookup")
+    assert "ScanMatches(e, metadata)" in look
+    assert "e.scanStamp == Cast<Int64>(metadata.timestamp)" in func_body(store, "ScanMatches")
+
+
+def test_the_kept_reads_are_dropped_when_a_count_switch_changed():
+    store = strip_comments(reds("SidecarStore.reds"))
+    body = func_body(store, "SetScanSwitches")
+    assert "m_scanSwitches" in body and "this.KeepOnlyScans(false)" in body
+    sys_ = func_body(strip_comments(reds("CompletionSystem.reds")), "SetSettings")
+    assert "SetScanSwitches(" in sys_ and "countVehicleOffers" in sys_

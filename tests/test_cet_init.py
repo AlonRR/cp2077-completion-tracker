@@ -54,7 +54,7 @@ def test_first_walk_pushes_counts_then_commit_and_no_sidecar(sim):
     sim.ready()
     sim.run(10)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,true,false)"
+    assert s[0] == "SetSettings(true,true,true,false,false)"
     # 9 quests: main 1/2 (q001 active), side 1+0/2 ... overall counts come from count.lua; check shape and order
     assert s[1].startswith("SetCurrent(")
     assert [c.split("(")[1].split(",")[0] for c in s if c.startswith("SetCategory")] == CATS
@@ -81,7 +81,7 @@ def test_save_complete_recollects_pushes_then_writes_the_sidecar_last(sim):
     sim.lua_.execute('SIM.fire("gameuiInGameMenuGameController", "OnSavingComplete", true)')
     sim.run(5)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,true,false)" and "Commit()" in s
+    assert s[0] == "SetSettings(true,true,true,false,false)" and "Commit()" in s
     assert s[-2:] == ["Commit()", "WriteSaveSidecar()"]
     assert s.count("WriteSaveSidecar()") == 1
 
@@ -142,7 +142,7 @@ def test_settings_change_recollects_and_persists(sim):
     sim.S_["nsCallbacks"]["Count Phantom Liberty in the total"](False)
     sim.run(3)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,false,false)"
+    assert s[0] == "SetSettings(true,true,false,false,false)"
     assert "SetCurrent(4,7,1,571)" in s  # PL left out of the total: 4 of 7
     assert json.loads((sim.folder / "settings.json").read_text())["count_phantom_liberty"] is False
 
@@ -153,14 +153,14 @@ def test_saved_settings_are_loaded_at_start(sim):
     sim.load()
     sim.ready()
     sim.run(10)
-    assert sim.sys()[0] == "SetSettings(false,true,true,false)"
+    assert sim.sys()[0] == "SetSettings(false,true,true,false,false)"
 
 
 def test_defaults_apply_silently_without_native_settings(sim):
     sim.load()
     sim.ready()
     sim.run(10)
-    assert sim.sys()[0] == "SetSettings(true,true,true,false)"
+    assert sim.sys()[0] == "SetSettings(true,true,true,false,false)"
     assert sim.log() == []
 
 
@@ -226,7 +226,7 @@ def test_the_mod_quest_switch_puts_them_in_the_overall_and_tells_redscript(sim):
     sim.ready()
     sim.run(10)
     s = sim.sys()
-    assert s[0] == "SetSettings(true,true,true,true)"
+    assert s[0] == "SetSettings(true,true,true,true,false)"
     assert "SetCurrent(1,2,0,500)" in s and "SetCategory(mods,0,1,0,-1)" not in s and "SetCategory(mods,0,1,0,0)" in s
 
 
