@@ -1,6 +1,6 @@
 """Zip the mod for installing into a game root: the CET Lua side and the redscript side.
 
-    uv run python scripts/build_mod.py [--plugin]
+    uv run python scripts/build_mod.py [--plugin] [--diag]
 
 Writes out/completion_tracker_cet.zip with the layouts
   bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/...   (the Lua files; the user's settings.json is never packed)
@@ -30,7 +30,23 @@ REPORT = "CompletionTracker-report.bat"
 SKIP_SUFFIXES = (".json", ".pyc", ".log", ".tsv", ".bat")
 
 
-def build(out_dir=None, plugin=None, sdk_licence=SDK_LICENCE):
+def diag_lua(text):
+    """diag.lua with its one switch on, for a load-test diagnostic zip (--diag); the committed file stays off."""
+    on = text.replace("M.ENABLED = false", "M.ENABLED = true", 1)
+    if on == text:
+        raise ValueError("diag.lua has no 'M.ENABLED = false' line to switch on")
+    return on
+
+
+def add_cet_file(z, f, diag):
+    name = f"{DEST}/{f.relative_to(SRC).as_posix()}"
+    if diag and f.name == "diag.lua":
+        z.writestr(name, diag_lua(f.read_text(encoding="utf-8")))
+    else:
+        z.write(f, name)
+
+
+def build(out_dir=None, plugin=None, sdk_licence=SDK_LICENCE, diag=False):
     if plugin is not None and not Path(plugin).is_file():
         raise FileNotFoundError(f"no plugin DLL at {plugin}: run scripts/build_plugin.ps1 first")
     if plugin is not None and not Path(sdk_licence).is_file():
@@ -39,9 +55,8 @@ def build(out_dir=None, plugin=None, sdk_licence=SDK_LICENCE):
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "completion_tracker_cet.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        for f in sorted(SRC.rglob("*")):
-            if f.is_file() and not f.name.endswith(SKIP_SUFFIXES):
-                z.write(f, f"{DEST}/{f.relative_to(SRC).as_posix()}")
+        for f in sorted(p for p in SRC.rglob("*") if p.is_file() and not p.name.endswith(SKIP_SUFFIXES)):
+            add_cet_file(z, f, diag)
         for f in sorted(REDS_SRC.glob("*.reds")):
             z.write(f, f"{REDS_DEST}/{f.name}")
         if plugin is not None:
@@ -60,6 +75,6 @@ def build_report(out_dir=None):
 
 
 if __name__ == "__main__":
-    print(build(plugin=PLUGIN_BUILT if "--plugin" in sys.argv[1:] else None))
+    print(build(plugin=PLUGIN_BUILT if "--plugin" in sys.argv[1:] else None, diag="--diag" in sys.argv[1:]))
     print(build_report())
     sys.exit(0)

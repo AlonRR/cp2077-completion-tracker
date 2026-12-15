@@ -123,3 +123,29 @@ def test_every_sdk_address_hash_in_the_dll_is_in_the_committed_list(dll):
     listed = {sdk[e] if e in sdk else int(e, 16) for e in entries}  # an entry is a name or a 0x... value
     assert in_dll, "no hash found in the DLL: the scan did not examine it"
     assert [n for n in in_dll if sdk[n] not in listed] == []
+
+
+# ---- the load-test diagnostics (docs/research/loadgame-slow-list.md): absent from every build but one made with -Diag ----
+
+def test_the_plugin_diagnostics_are_off_by_default_in_the_sources():
+    main = (ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8")
+    assert "#define CT_PLUGIN_DIAG" not in main
+    assert main.index("#ifdef CT_PLUGIN_DIAG") < main.index("constexpr bool kDiag = true;") < main.index("#else") < main.index("constexpr bool kDiag = false;")
+    script = (ROOT / "scripts" / "build_plugin.ps1").read_text(encoding="utf-8")
+    assert script.count("CT_PLUGIN_DIAG") == 2 and 'if ($Diag) { "/DCT_PLUGIN_DIAG " }' in script  # the comment and the one conditional define
+
+
+def test_the_release_dll_carries_no_diagnostics(dll):
+    data = dll.read_bytes()
+    assert b"ct_plugin_diag" not in data and "ct_plugin_diag".encode("utf-16-le") not in data and b"[CTP]" not in data
+
+
+def test_a_diag_dll_builds_clean_and_carries_the_log(tmp_path):
+    r = subprocess.run([PWSH, "-NoProfile", "-File", str(ROOT / "scripts" / "build_plugin.ps1"), "-Out", str(tmp_path), "-Diag"],
+                       capture_output=True, text=True, timeout=600)
+    assert r.returncode == 0, r.stdout + r.stderr
+    data = (tmp_path / "CompletionTracker.dll").read_bytes()
+    assert "ct_plugin_diag.log".encode("utf-16-le") in data and b"[CTP]" in data
+    assert "warning" not in (tmp_path / "build.log").read_text(errors="replace").lower()
+    _, imports = pe_tables(data)
+    assert set(imports) <= {"kernel32.dll", "user32.dll", "shell32.dll", "ole32.dll"}, imports

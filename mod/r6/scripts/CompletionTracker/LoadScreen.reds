@@ -18,6 +18,7 @@ protected cb func OnInitialize() -> Bool {
   let result = wrappedMethod();
   let store = SidecarStore.Get();
   if IsDefined(store) {
+    store.DiagScreen(true);
     store.Reload();
     // 490 wide, 20 from the right edge of the 3840-unit screen: its left edge (3330) stays right of the list's red rule (about
     // 3290). Row text size 34 (the place name is about 42, D16: the width left of the screen edge limits it), overall % 64.
@@ -59,6 +60,7 @@ public func CTUpdateRow() {
   if NotEquals(this.m_ctWrote, "") && Equals(reads, this.m_ctWrote) {
     base = this.m_ctBase;
   }
+  store.DiagRow();
   let found = store.Lookup(this.m_metadata);
   let has = IsDefined(found) && IsDefined(found.figures);
   let text = CompletionFormat.RowValueText(has, has ? found.figures.overall.pct10 : -1);
@@ -131,12 +133,19 @@ public func CTStartPoll() -> Bool {
     return false;
   }
   proxy.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnCTPoll");
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.DiagChain(1);
+  }
   return true;
 }
 
 @addMethod(LoadGameMenuGameController)
 protected cb func OnCTPoll(proxy: ref<inkAnimProxy>) -> Bool {
   let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.DiagChain(-1);
+  }
   if IsDefined(store) && !store.IsCurrentMenu(this) {
     return true;  // a closed menu's fade: its chain ends here, the open menu's chain is the store's only one
   }
@@ -148,6 +157,16 @@ protected cb func OnCTPoll(proxy: ref<inkAnimProxy>) -> Bool {
     this.m_ctPanel.Root().SetOpacity(1.0);
   }
   return true;
+}
+
+// The screen closing, for the load-test diagnostics only (SidecarStore.DiagScreen): it counts opens and closes.
+@wrapMethod(LoadGameMenuGameController)
+protected cb func OnUninitialize() -> Bool {
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.DiagScreen(false);
+  }
+  return wrappedMethod();
 }
 
 // Hover updates the details panel with the row's own save.

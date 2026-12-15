@@ -114,6 +114,12 @@ function M.new(opts)
         if not self.rsOn then
             self.rsOn = pcall(function() store:SetDiagEnabled(true) end)
         end
+        -- once a second the redscript side adds its counters (SidecarStore.DiagTick: Load Game screen open only)
+        local now = os.clock()
+        if self.lastTick == nil or now - self.lastTick >= 1 then
+            self.lastTick = now
+            pcall(function() store:DiagTick() end)
+        end
         local okT, text = pcall(function() return store:TakeDiag() end)
         if okT and type(text) == "string" and text ~= "" then
             for l in text:gmatch("[^\n]+") do self.diag:log("[rs] " .. l) end

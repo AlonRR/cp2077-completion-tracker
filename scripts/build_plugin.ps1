@@ -1,6 +1,9 @@
 # Builds the CompletionTracker RED4ext plugin (D9 (b)) with the host's MSVC.
 #
-#   & ./scripts/build_plugin.ps1 [-Sdk out/third_party/red4ext-sdk] [-Out out/plugin]
+#   & ./scripts/build_plugin.ps1 [-Sdk out/third_party/red4ext-sdk] [-Out out/plugin] [-Diag]
+#
+# -Diag builds the load-test diagnostic variant (defines CT_PLUGIN_DIAG: per-native timings in ct_plugin_diag.log). Never
+# for a release; without it the plugin carries no diagnostics.
 #
 # The RED4ext SDK (a git clone kept under out/, gitignored, at the commit pinned below) is used as headers only: no SDK
 # build script runs. Our sources only are compiled; the DLL is never run on this host (it runs in the game, in the port
@@ -9,7 +12,8 @@
 [CmdletBinding()]
 param(
   [string] $Sdk = 'out/third_party/red4ext-sdk',
-  [string] $Out = 'out/plugin'
+  [string] $Out = 'out/plugin',
+  [switch] $Diag
 )
 $ErrorActionPreference = 'Stop'
 function Fail([string]$msg, [int]$code) { Write-Host "build_plugin: $msg"; exit $code }
@@ -42,6 +46,7 @@ $sources = @('native\plugin\Main.cpp', 'native\plugin\scan_queue.cpp', 'native\s
   ForEach-Object { (Resolve-Path $_).Path }
 $src = ($sources | ForEach-Object { '"' + $_ + '"' }) -join ' '
 $cl = "cl /nologo /std:c++20 /O2 /MT /EHsc /W3 /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_SILENCE_CXX20_U8PATH_DEPRECATION_WARNING " +
+      $(if ($Diag) { "/DCT_PLUGIN_DIAG " } else { "" }) +
       "/I`"$inc`" /I`"$vend`" /Fo`"$outAbs\\`" $src /LD /link /OUT:`"$outAbs\CompletionTracker.dll`" /IMPLIB:`"$outAbs\CompletionTracker.lib`" " +
       "Shell32.lib Ole32.lib User32.lib"
 $log = Join-Path $outAbs 'build.log'

@@ -39,6 +39,22 @@ public abstract class CTPlugin {
     return FromVariant<Int32>(v);
   }
 
+  // Load-test diagnostics (SidecarStore.DiagTick): the plugin appends one line to its own log. A release plugin does nothing.
+  public static func DiagNote(kind: String, openCount: Int32) {
+    let f = Reflection.GetGlobalFunction(n"CompletionTracker_DiagNote");
+    if !IsDefined(f) {
+      return;
+    }
+    let args: array<Variant>;
+    ArrayPush(args, ToVariant(kind));
+    ArrayPush(args, ToVariant(openCount));
+    let ok = false;
+    f.Call(args, ok);
+    if !ok {
+      return;
+    }
+  }
+
   // "" while the scan runs; then the sidecar JSON, once.
   public static func Take(ticket: Int32) -> String {
     let f = Reflection.GetGlobalFunction(n"CompletionTracker_TakeResult");

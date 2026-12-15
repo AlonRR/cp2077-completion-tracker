@@ -125,6 +125,13 @@ def test_the_redscript_ring_is_switched_on_and_drained_into_the_same_file(sim):
     assert has(sim.file(), "[rs] RequestRefresh called") and has(sim.file(), "[rs] Commit received")
 
 
+def test_the_redscript_tick_is_asked_for_about_once_a_second_not_every_frame(sim):
+    sim.load()
+    sim.run(5)  # seconds: 100 frames
+    calls = [c for c in lua_list(sim.S_["storeCalls"]) if c == "DiagTick"]
+    assert 4 <= len(calls) <= 6
+
+
 def test_the_redscript_ring_is_drained_before_the_save_is_in_play(sim):
     # the load screen runs at the main menu: nothing may wait for the in-play state
     sim.load()

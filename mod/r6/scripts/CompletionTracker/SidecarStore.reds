@@ -46,6 +46,16 @@ public class SidecarStore extends ScriptableService {
   private let m_diagOn: Bool;
   private let m_diagSeq: Int32;
   private let m_dumped: Int32;
+  // Load-test diagnostics (DiagTick): plain counters, always kept (an integer add each); the lines are built only when
+  // diag.lua switched m_diagOn on, which a release never does.
+  private let m_openCount: Int32;
+  private let m_screenOpen: Bool;
+  private let m_chains: Int32;  // fade chains in flight: started at PlayAnimation, ended when its OnFinish arrives
+  private let m_chainsStarted: Int32;
+  private let m_showCalls: Int32;
+  private let m_rowFills: Int32;
+  private let m_requestCalls: Int32;
+  private let m_takeCalls: Int32;
   private let m_tried: array<String>;
   private let m_triedWhy: array<String>;  // parallel to m_tried: what the panel says for that row
 
@@ -120,6 +130,42 @@ public class SidecarStore extends ScriptableService {
     }
     ArrayClear(this.m_diag);
     return out;
+  }
+
+  public func DiagChain(delta: Int32) {
+    this.m_chains += delta;
+    if delta > 0 {
+      this.m_chainsStarted += 1;
+    }
+  }
+
+  public func DiagRow() {
+    this.m_rowFills += 1;
+  }
+
+  // The Load Game screen opened (true) or closed (false).
+  public func DiagScreen(open: Bool) {
+    this.m_screenOpen = open;
+    if open {
+      this.m_openCount += 1;
+    }
+    if this.m_diagOn {
+      this.Diag((open ? "screen open" : "screen close") + " #" + IntToString(this.m_openCount) + ", chains " + IntToString(this.m_chains));
+      CTPlugin.DiagNote(open ? "open" : "close", this.m_openCount);
+    }
+  }
+
+  // Once a second from diag.lua while the diagnostic log is on; a line only while the Load Game screen is open.
+  public func DiagTick() {
+    if !this.m_diagOn || !this.m_screenOpen {
+      return;
+    }
+    this.Diag("tick open " + IntToString(this.m_openCount) + ", chains live " + IntToString(this.m_chains) + ", chains started " +
+      IntToString(this.m_chainsStarted) + ", showfor calls " + IntToString(this.m_showCalls) + ", row fills " +
+      IntToString(this.m_rowFills) + ", request calls " + IntToString(this.m_requestCalls) + ", take calls " +
+      IntToString(this.m_takeCalls) + ", wanted '" + this.m_wantKey + "', ticket " + IntToString(this.m_ticket) + ", polling " +
+      ToString(this.m_polling) + ", entries " + IntToString(ArraySize(this.m_entries)) + ", diag lines kept " + IntToString(ArraySize(this.m_diag)));
+    CTPlugin.DiagNote("tick", this.m_openCount);
   }
 
   public func SetShowOnLoadScreen(show: Bool) {
@@ -292,6 +338,7 @@ public class SidecarStore extends ScriptableService {
 
   // A sidecar first; only on a miss, and only with the plugin installed, the save itself is read (D-C).
   public func ShowFor(metadata: ref<SaveMetadataInfo>, row: wref<LoadListItem>) {
+    this.m_showCalls += 1;
     if !IsDefined(this.m_panel) {
       return;
     }
@@ -379,6 +426,7 @@ public class SidecarStore extends ScriptableService {
       let key = this.m_wantKey;
       let row = this.m_wantRow;
       this.ClearWant();
+      this.m_requestCalls += 1;
       let ticket = CTPlugin.Request(meta);
       if ticket == 0 {
         if Equals(this.m_shownKey, key) && IsDefined(this.m_panel) {
@@ -393,6 +441,7 @@ public class SidecarStore extends ScriptableService {
       this.m_polls = 0;
       return true;
     }
+    this.m_takeCalls += 1;
     let text = CTPlugin.Take(this.m_ticket);
     if Equals(text, "") {
       this.m_polls += 1;

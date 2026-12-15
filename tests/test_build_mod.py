@@ -113,3 +113,17 @@ def test_the_report_zip_holds_only_the_report_script_at_its_top_level(tmp_path):
     with zipfile.ZipFile(out) as z:
         assert z.namelist() == [REPORT]
         assert z.read(REPORT) == open(os.path.join(ROOT, "mod", "completion_tracker", REPORT), "rb").read()
+
+
+
+def test_a_diag_zip_switches_only_the_diag_flag_on_and_the_default_zip_leaves_it_off(tmp_path):
+    src = open(os.path.join(ROOT, "mod", "completion_tracker", "diag.lua"), "rb").read().decode()
+    assert "M.ENABLED = false" in src  # the committed switch is off
+    with zipfile.ZipFile(bm.build(tmp_path / "plain")) as z:
+        assert z.read(PREFIX + "diag.lua").decode() == src
+    with zipfile.ZipFile(bm.build(tmp_path / "diag", diag=True)) as z:
+        on = z.read(PREFIX + "diag.lua").decode()
+        assert on == src.replace("M.ENABLED = false", "M.ENABLED = true", 1)
+        for f in LUA:
+            if f != "diag.lua":
+                assert z.read(PREFIX + f) == open(os.path.join(ROOT, "mod", "completion_tracker", f), "rb").read()

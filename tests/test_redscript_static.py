@@ -302,7 +302,7 @@ def plugin_natives():
 
 def test_plugin_registers_three_natives():
     assert set(plugin_natives()) == {"CompletionTracker_PluginVersion", "CompletionTracker_RequestScan",
-                                     "CompletionTracker_TakeResult"}
+                                     "CompletionTracker_TakeResult", "CompletionTracker_DiagNote"}
     assert plugin_natives()["CompletionTracker_RequestScan"] == (["String", "String", "Int64", "Bool"], "Int32")
     assert plugin_natives()["CompletionTracker_TakeResult"] == (["Int32"], "String")
 
@@ -779,3 +779,27 @@ def test_a_stale_menus_poll_chain_ends_and_leaves_the_store_alone():
     assert "IsCurrentMenu(this)" in poll
     assert poll.index("IsCurrentMenu(this)") < poll.index("PollTick(")
     assert re.search(r"public func IsCurrentMenu\(menu: ref<LoadGameMenuGameController>\) -> Bool", store)
+
+
+# ---- load-test diagnostics for the slow Load Game open: off unless diag.lua switches the store's m_diagOn on ----
+
+def test_the_load_screen_diagnostics_build_nothing_unless_switched_on():
+    store = strip_comments(reds("SidecarStore.reds"))
+    tick = func_body(store, "DiagTick")
+    assert tick.lstrip().startswith("if !this.m_diagOn")
+    assert tick.index("m_diagOn") < tick.index("this.Diag(") < tick.index('DiagNote("tick"')
+    screen = func_body(store, "DiagScreen")
+    assert screen.index("if this.m_diagOn") < screen.index("CTPlugin.DiagNote(")
+    assert "m_diagOn: Bool = true" not in store and "m_diagOn: Bool = true" not in all_reds()
+    # only the counters run unconditionally: integer adds
+    assert "Diag(" not in func_body(store, "DiagChain") and "Diag(" not in func_body(store, "DiagRow")
+
+
+def test_the_screen_open_close_and_chain_counts_are_wired():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    assert "DiagScreen(true)" in func_body(ls, "OnInitialize")
+    assert "DiagScreen(false)" in func_body(ls, "OnUninitialize")
+    assert "DiagChain(1)" in func_body(ls, "CTStartPoll")
+    poll = func_body(ls, "OnCTPoll")
+    assert poll.index("DiagChain(-1)") < poll.index("IsCurrentMenu(")  # a stale chain's end is counted too
+    assert "DiagRow()" in func_body(ls, "CTUpdateRow")

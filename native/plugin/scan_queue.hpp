@@ -27,6 +27,8 @@ public:
     // The oldest waiting job, if any.
     bool Pop(ScanJob& out);
     bool Empty() const { return queue_.empty(); }
+    size_t Queued() const { return queue_.size(); }    // diagnostics only
+    size_t Results() const { return results_.size(); }  // finished and not yet taken
     void Finish(int32_t ticket, const std::string& json);
     // The result once ready, then never again; "" while pending or for an unknown ticket.
     std::string Take(int32_t ticket);

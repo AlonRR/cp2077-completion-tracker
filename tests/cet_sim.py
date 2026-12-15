@@ -161,6 +161,7 @@ SIM.storeCalls = {}
 SIM.rsDiag = {}
 local store = {}
 function store:SetDiagEnabled(v) SIM.storeCalls[#SIM.storeCalls + 1] = "SetDiagEnabled(" .. tostring(v) .. ")" end
+function store:DiagTick() SIM.storeCalls[#SIM.storeCalls + 1] = "DiagTick" end
 function store:TakeDiag()
     local t = table.concat(SIM.rsDiag, "\n")
     SIM.rsDiag = {}
