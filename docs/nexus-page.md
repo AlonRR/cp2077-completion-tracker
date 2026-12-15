@@ -49,8 +49,8 @@ the Load Game screen.
 
 - The journal tab's percentage no longer runs under its tick icon: the tab is a little wider and the figure starts after
   the icon.
-- A support report script, as its own optional download on the Files tab: if the mod doesn't work for you, it writes one
-  file to paste into a post (see "If it doesn't work" below).
+- A support report script: if the mod doesn't work for you, it writes one file to paste into a post (see "If it doesn't
+  work" below).
 - 1.1.2 had the same changes but was never downloadable: Nexus's file check held it because the script was inside the
   mod's zip. The mod and the script are now separate files.
 
@@ -98,9 +98,9 @@ Install with a mod manager, or extract into the game folder. Uninstall by removi
 
 **If it doesn't work**
 
-Download the optional file "Completion Tracker report script" from the Files tab and extract
-`CompletionTracker-report.bat` anywhere, your Desktop for example (or take the same file from the GitHub repository,
-`mod/completion_tracker/CompletionTracker-report.bat`). Double-click it; it is plain text, so you can read it first. It
+Download the report script, `CompletionTracker-report.bat`, from the mod's GitHub repository
+(<https://github.com/AlonRR/cp2077-completion-tracker/blob/main/mod/completion_tracker/CompletionTracker-report.bat>, the
+"Download raw file" button at the top right of the file) and save it anywhere, your Desktop for example. Double-click it; it is plain text, so you can read it first. It
 asks for your game folder: paste the folder's path and press Enter (in Steam: right-click the game, Manage, Browse
 local files, then copy the address bar). It reads version numbers and log tails, changes nothing, and writes one file,
 `CompletionTracker-report.txt`, on your Desktop. Paste that file into a post or bug report. Your user name, computer name
@@ -188,3 +188,7 @@ vehicle offers in the total, Count mod quests in the total.
   quarantined 1.1.3 copy. The script now sits at the zip's top level and asks for the game folder's path when it is not
   inside it; the live "If it doesn't work" text says so. The review asked of Nexus support on 15 Dec covered the 1.1.3
   copy, so the user sends support a follow-up naming the replacement.
+- **Report script moved to GitHub only (15 Dec 2026, the user's call):** faults are expected to be rare, and a
+  quarantined file puts a warning on the whole mod's page, so the optional Nexus file was taken off and "If it doesn't
+  work" links to `mod/completion_tracker/CompletionTracker-report.bat` on GitHub instead. The support review (D77) and its
+  follow-up were dropped with it.
