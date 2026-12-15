@@ -91,3 +91,29 @@ Measured by the port session:
 
 Lesson: declaring the new runtime is not enough. Before a plugin build goes to a load test, every SDK address hash that
 occurs in the DLL must be a key in the target game's `cyberpunk2077_addresses.json`.
+
+## Plugin 1.2.1: rebuilt on RED4ext.SDK PR 241 (15 Dec 2026)
+
+What changed, and why:
+
+- **SDK pin** (`scripts/build_plugin.ps1`): from a34f0ad to `b7dcc7406965258dcf65539e6a753c4b910b94e6`, the head of
+  RED4ext.SDK pull request 241 ("Initial Patch 2.51 compatibility"). That commit has none of the three hashes 2.51
+  lacks (`CGlobalFunction_ctor` 0xFA6B24D0, the memory-free function at 0x33421332, `Memory_PoolStorage_OOM`
+  0xD54F163A); its replacements are built from hashes the game's 2.51 list holds (per the port session's measurement
+  of the PR's 126 hashes; the plugin's own list is checked below).
+- **Open state of the PR** as read on 15 Dec 2026: OPEN, unmerged, changes requested by the maintainer, and the
+  maintainer asked whether to revert the new handler signature to `int64_t`. The commit is therefore pinned, never the PR
+  or a branch; a later head can differ. The diff was read before use (no network, process or file
+  additions).
+- **Handler signature**: at the pin, `ScriptingFunction_t` is a deprecated alias of `NativeFunction<T>`, whose last
+  parameter is `const rtti::IType*` (it was `int64_t`). The three natives and `Register` in `native/plugin/Main.cpp`
+  follow; the bodies are unchanged and the fourth parameter was never used.
+- **Runtime** stays the literal file version 3.0.88.65183 (patch 2.51), as in 1.2.0; the SDK defines the same value as
+  `RED4EXT_V1_RUNTIME_VERSION_2_51`, which `tests/test_plugin_build.py` compares.
+- **Hash check** (lesson of load test 24): `tests/plugin_address_hashes.txt` names every SDK address hash the plugin needs;
+  `tests/test_plugin_address_hashes.py` checks the names against `AddressHashes.hpp`, `tests/test_plugin_build.py` checks
+  that every hash constant found in the built DLL is listed, and with `CT_ADDRESSES_JSON` set to the 2.51 game's
+  `cyberpunk2077_addresses.json` the test checks each hash against it. That last check is skipped when the variable is
+  unset, so it has not yet run on a real list: the load test of 1.2.1 on 2.51 is still needed.
+- **Not known until then**: whether the game's 2.51 dispatch honours the handler index the SDK now registers (the
+  PR writes the handler into the game's handler table), and whether the save structures the plugin reads are unchanged.
