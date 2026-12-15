@@ -63,3 +63,14 @@ What of this mod fits:
 So a mod.io edition is a new, smaller mod (the journal tab only, counting the loaded save), not a repackaging.
 Whether its scripts compile under the official compiler can only be learned by running REDmod's
 `validate-mod-scripts` on them.
+
+## How 2.51 support ships (D65 (a), D67 (a), 15 Dec 2026)
+
+- Separate files on the Nexus page: the 2.51 build (1.2.0) becomes the main file, and 1.1.2 stays as an optional file
+  for 2.5. Each is load tested on its own game version.
+- Rejected: one download with a version-independent loader plugin that loads a per-build plugin (the pattern AudioXL,
+  Mod Configuration Menu and others use, measured on the port session's install). It works, but adds a second plugin
+  and a version check of our own.
+- Blocker: RedData 0.11.1 and RedFileSystem 0.16.1 declare the 2.5 exe (3.0.88.46235), so RED4ext 1.32.0 refuses
+  them, and `SidecarStore.reds` imports both. RED4ext's 2.51 release is from 14 Dec 2026; both dependencies last
+  released on 4 Dec. If they stall, the plugin could take over the sidecar reads and writes instead.
