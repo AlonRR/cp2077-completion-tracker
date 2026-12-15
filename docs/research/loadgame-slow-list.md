@@ -42,3 +42,98 @@ left for a later change as it needs a refresh rule when saves are added or delet
 
 Spinner time at first open with many saves; no read at all before a key is pressed; held Down moves at the speed of 1.2.0; the
 panel shows figures about 0.3-0.4 s plus one read after the highlight rests; the worker's background mode does not starve the read.
+
+## Second pass: what the game thread runs, and what can block or multiply it (branch `loadgame-diag`, 15 Dec 2026)
+
+The first pass (above) is partly disproved by the load tests of `loadgame-debounce`: 4 of 17 opens with the plugin build were
+slow (30 s to 2 min 45 s, spinner on, blank placeholders, the whole menu UI lagging, the pause menu too) against 0 of 12 on
+1.2.0; the plugin worker had used 0 s of CPU during a slow open, disk I/O was low, and rows with sidecars (no read at all)
+scrolled just as slowly. So the save read is not the cost. This pass lists every path into our code on the game thread.
+"Checked" means read in the code at the lines given; "inferred" means a reading of how the engine behaves, not shown.
+
+### Paths the game thread takes into our code on the Load Game screen
+
+| Path | Where | Cost | Status |
+|---|---|---|---|
+| menu open: `OnInitialize` wrap: `Reload`, panel build, `SetPanel` | `LoadScreen.reds` 16-39; `SidecarStore.reds` `Reload` 207-: reads every sidecar file (up to 400) with `ReadAsJson` | one burst per open, same in 1.2.0 | checked |
+| row fill: `SetMetadata` wrap -> `CTUpdateRow` | `LoadScreen.reds` 44-79, 109-114: `Lookup` (3 passes over the sidecars), 1-2 `Diag` string builds, `CTDumpOnce` | per row fill, same in 1.2.0 | checked |
+| Hover and button state -> `ShowFor` | `LoadScreen.reds` 173-205; `SidecarStore.reds` `ShowFor` 340-: `Lookup` again, panel text | per highlight event, same in 1.2.0 except the request | checked |
+| the 0.1 s fade chain: `CTStartPoll` / `OnCTPoll` -> `PollTick` -> `Poll` | `LoadScreen.reds` 120-160; `SidecarStore.reds` `Poll` 416- | exists only while a read is wanted or in flight | checked |
+| `CTPlugin.Request`, `.Take` (via `Reflection.GetGlobalFunction` + `Call`) | `Plugin.reds`; called from `Poll` only (`SidecarStore.reds` 430, 445) | a script-to-native hop each | checked |
+| natives `RequestScan`, `TakeResult`, `PluginVersion` | `native/plugin/Main.cpp` 188-245 | see below | checked |
+
+### Natives: no lock held across a read, no wait on the game thread (checked)
+
+- `gMutex` (`Main.cpp` 42) guards the queue only. The worker takes it twice per job and for microseconds: to pop (136-143) and
+  to store the result (163-165). The read itself, `Work` (116-128) and the `FindSaveFolder` / decompress inside it, runs with the
+  lock released. `RequestScan` (213) and `TakeResult` (238) take it for a push or a map lookup. So a native can wait on the
+  worker for at most the length of one pop or finish; a worker that is idle (0 s of CPU) holds nothing.
+- `gWake` is waited on in two places only: the worker's own idle wait (137) and `Unload`'s 2 s `wait_for` (354). Nothing on the
+  game thread waits on it; `Unload` runs at game exit, not at menu open. The 2 s wait is not in the slow-open path.
+- One cost on the game thread, once per session: the first `RequestScan` starts the worker (217) while holding `gMutex`.
+  Starting a thread makes Windows call every loaded DLL's thread-attach entry under the loader lock. Inferred: if the engine or
+  an anti-virus filter holds that lock, that one call waits. It happens only at the first request, so it cannot explain a slow
+  open that follows 8 fast ones.
+- `THREAD_MODE_BACKGROUND_BEGIN` (132) affects the worker thread only (its CPU, I/O and memory priority); the CRT is static, so
+  the worker's allocations use the plugin's own heap, not the game's.
+
+### What exists only in the slow build (`git diff v1.2.0 loadgame-debounce -- mod native`)
+
+- **In 1.2.0 without the DLL, the fade chain never ran.** `CTPlugin.Request` returned 0 at once, and `ShowFor` returned before
+  `CTStartPoll` (v1.2.0 `SidecarStore.reds` 306-318). With the DLL, every first highlighted row without a sidecar starts a chain
+  of `inkAnimProxy` fades on the panel, registered with `RegisterToCallback(... OnFinish ...)`, one every 0.1 s for as long as a
+  read is wanted or in flight (at most about 10.5 s per row). So the 0/12 group is also the group with no per-0.1 s UI animation
+  from us. Checked as code; whether those fades cost the menu is inferred.
+- The plugin DLL is loaded: three registered natives, an RTTI registration pass at start, three `Reflection` lookups per call.
+  Inferred: the UI lag of a slow open is global (the pause menu lags too), which fits a UI or engine cost more than a script
+  cost of ours, but nothing here shows which.
+- Rows with sidecars never request and never start a chain (`ShowFor` 348-355 returns first). That slow opens still happen with
+  such rows means either the chain of an earlier unread row was still running (at most 10.5 s of the 30 s - 2:45) or the cause
+  is not the chain. Inferred.
+
+### Stacking paths found
+
+1. **A closed menu's chain could tick the shared store beside the new menu's chain (fixed in `e13c137`).** `Reload` (every open)
+   sets `m_polling = false` (`SidecarStore.reds` 211). If the old menu's fade was still in flight, the next `ShowFor` started a
+   second chain; both called `PollTick` on the one store, and whichever ended cleared `m_polling` under the other, so a third could
+   start. Checked in the code; not shown to happen in a load test (it needs the engine to deliver `OnFinish` to a controller
+   after the menu closed, which is unknown). The fix: `OnCTPoll` ends the chain unless `store.IsCurrentMenu(this)`.
+2. **The diagnostic ring is built and shifted on every row fill even when nobody reads it.** `Diag` (`SidecarStore.reds` 75-81)
+   builds its string in the caller (`CTUpdateRow`, `LoadScreen.reds` 70-73, about ten concatenations) and, once the 300-line ring
+   is full, `ArrayErase(this.m_diag, 0)` shifts all 300 strings on every call. In a release nothing drains the ring, so it is
+   always full. Checked; it is the same in 1.2.0 (0/12 slow), so it is a cost, not the difference. Left as is: a change here
+   needs its own load test.
+3. Nothing else multiplies per open: `Reload` clears the cache and the tried lists (207-), the panel is built once per open and
+   dies with the menu, and a ticket is dropped when the highlight moves (`ShowFor` 372-378).
+
+### Not found
+
+No concrete blocking bug in the natives and no path that stacks work per open beyond item 1. The cause of the slow opens is not
+identified by reading; the diagnostics below are to tell the suspects apart in one load test.
+
+### Diagnostic build (off in every commit)
+
+Switches: `scripts/build_mod.py --diag` writes `diag.lua` with `M.ENABLED = true` into the zip only (the file in git stays
+`false`), and `scripts/build_plugin.ps1 -Diag` defines `CT_PLUGIN_DIAG` for the DLL (`kDiag`, `Main.cpp`). A normal build has
+neither: tests check the committed defaults and that a release DLL holds no diagnostic string.
+
+Where the lines land (paths relative to the game folder):
+
+- **CET side, `bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/ct_diag.log`**: the existing log, with the redscript
+  lines drained into it as `[CT] hh:mm:ss f<frame> [rs] #<n> <text>`. New lines, only while the Load Game screen is open or on
+  its open and close:
+  - `[rs] #n screen open #<open>, chains <live>` and `[rs] #n screen close #<open>, chains <live>`
+  - `[rs] #n tick open <open>, chains live <c>, chains started <s>, showfor calls <n>, row fills <n>, request calls <n>, take calls <n>, wanted '<key>', ticket <t>, polling <bool>, entries <n>, diag lines kept <n>`, once a second.
+    `chains live` is the number of fades started minus fades finished (a chain that never ends, or two chains, shows as 2 or
+    more, or a count that does not return to 0 after the screen closes).
+- **Plugin side, `red4ext/plugins/CompletionTracker/ct_plugin_diag.log`**: one line per `open`, `close` and `tick` (the same
+  once-a-second trigger, so the two logs line up by time):
+  `[CTP] hh:mm:ss.mmm <kind> open=<n> queued=<q> running=<0|1> results=<r> jobs=<j> worker_busy_us=<us> worker_max_us=<us> | RequestScan calls=<n> max_us=<us> win_max_us=<us> total_us=<us> lock_max_us=<us> lock_total_us=<us> | TakeResult ... | PluginVersion ... | log_us=<us>`.
+  `calls`, `max_us`, `total_us` and `lock_*` are totals since the game started; `win_max_us` is the longest call since the
+  previous line; `lock_*` is the part of a call spent waiting for `gMutex`; `queued` and `running` are the waiting and running
+  scan jobs; `results` is finished jobs not yet taken.
+
+Reading it: slow open with `win_max_us` small and `running=0`, `queued=0`, `jobs` flat: not our natives or worker. `chains live`
+above 1, or not 0 after `screen close`: chains stack. `showfor calls` / `row fills` jumping by thousands a second: our per-event
+work. No `tick` lines at all while the screen is open: the CET frame loop (and so the game's script thread) is not running, which
+points at the engine.
