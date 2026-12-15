@@ -133,3 +133,10 @@ vehicle offers in the total, Count mod quests in the total.
   as an update of the 1.0.0 main file, which was archived, with the "New in 1.1.1" lines as its changelog; the gallery is
   `v111-load-game` (thumbnail), `v111-journal-overview` and `v111-journal-tab`, and the three 1.0.0 images were deleted
   (their files stay in `out/nexus-shots/`).
+- **Published 15 Dec 2026 (A64):** 1.1.2 is live on mod 40732 as file 191662 (main, primary): the mod version and this
+  page's description saved (New in 1.1.2, the Patch 2.51 line under Compatibility, the "If it doesn't work" section);
+  the zip (`CompletionTracker-1.1.2.zip`, sha256 0bda5943...75f8, built at 627e978, tag `v1.1.2` at 30886fc) uploaded
+  as an update of the 1.1.1 file, which was archived, with the two "New in 1.1.2" lines as its changelog; the gallery is
+  `v112-load-game` (thumbnail) and `v112-journal-tab`, and the three 1.1.1 images were deleted (their files stay in
+  `out/nexus-shots/`). The first 1.1.2 candidate (f22be61) was held back under D47: its release shot showed the tab's
+  tick icon over the percentage (fixed in 627e978, load test 22b).
