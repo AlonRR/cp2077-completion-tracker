@@ -8,8 +8,8 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.1.3 (the plugin reports 1.1.3 to RED4ext)
-- **Game version:** 2.5
+- **Version:** 1.2.0 (the plugin reports 1.2.0 to RED4ext)
+- **Game version:** 2.51 (1.2.0); 2.5 (1.1.3, kept as a second main file, D65 (a))
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
 - **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the
@@ -37,6 +37,10 @@ the Load Game screen.
 - On the Load Game screen: "Completion" and the percentage in every save's info line, and a framed panel with the full
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
+
+**New in 1.2.0**
+
+- Works on game version 2.51. Still on 2.5? Use 1.1.3 from the Files tab.
 
 **New in 1.1.3**
 
@@ -72,11 +76,12 @@ your saves. Without the plugin those saves show a dash until loaded and saved on
 
 **Compatibility**
 
-- Built and tested on game version 2.5 with Phantom Liberty.
-- The RED4ext plugin is built for 2.5 only. After a game patch RED4ext skips it until an update is out; the rest of the
-  mod keeps working.
-- Patch 2.51: not yet. RED4ext 1.32.0 and Codeware 1.22.0 need 2.51, and RedFileSystem and RedData have no 2.51 release
-  yet. On 2.5, keep RED4ext 1.31.1 and Codeware 1.21.6.
+- 1.2.0 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
+  RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
+- 1.1.3 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
+  main files on the Files tab; pick the one for your game version.
+- The RED4ext plugin is built for one game version. After a game patch RED4ext skips it until an update is out; the rest
+  of the mod keeps working.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
 **Install**
