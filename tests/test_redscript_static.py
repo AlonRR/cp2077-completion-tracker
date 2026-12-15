@@ -710,3 +710,13 @@ def test_the_tab_percentage_starts_right_of_the_icon_in_a_wider_button():
     assert "SetAnchor(inkEAnchor.CenterLeft)" in place
     assert "SetAnchorPoint(new Vector2(0.0, 0.5))" in place
     assert "SetMargin(new inkMargin(84.0, 0.0, 0.0, 0.0))" in place
+
+
+def test_the_panel_message_wraps_inside_the_panel():
+    # Load test 25 (15 Dec 2026): at 2560x1440 "No completion figures for this save" ran past the Load Game panel's right
+    # edge; the message wraps at the panel's inner width over the two lines its box has room for.
+    dp = strip_comments(reds("DetailsPanel.reds"))
+    show = func_body(dp, "ShowMessage")
+    assert "this.m_message.SetWrapping(true, this.m_width - 2.0 * pad)" in show
+    assert show.index("SetWrapping") < show.index("this.m_message.SetText(text)")
+    assert "m_message.SetOverflowPolicy" not in func_body(dp, "Init")

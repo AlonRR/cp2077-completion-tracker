@@ -101,7 +101,6 @@ public class CTDetailsView {
     this.m_pct = CTStyle.Label(root, n"pct", bigSize, n"MainColors.Blue", textHorizontalAlignment.Left);
     this.m_of = CTStyle.Label(root, n"of", Cast<Int32>(this.m_row * 0.65), n"MainColors.MildBlue", textHorizontalAlignment.Left);
     this.m_message = CTStyle.Label(root, n"message", rowSize, n"MainColors.Blue", textHorizontalAlignment.Left);
-    this.m_message.SetOverflowPolicy(textOverflowPolicy.AdjustToSize);
     let names = CompletionFormat.CategoryNames();
     let i = 0;
     while i < ArraySize(names) {
@@ -171,6 +170,8 @@ public class CTDetailsView {
     this.m_of.SetVisible(false);
     this.HideRowsFrom(0);
     CTStyle.Place(this.m_title, pad, 14.0, this.m_width - 2.0 * pad, this.m_row * 1.3);
+    // wraps at the panel's inner width (load test 25: a one-line message ran past the right edge at 2560x1440)
+    this.m_message.SetWrapping(true, this.m_width - 2.0 * pad);
     this.m_message.SetText(text);
     this.m_message.SetVisible(true);
     CTStyle.Place(this.m_message, pad, 14.0 + this.m_row * 1.9, this.m_width - 2.0 * pad, this.m_row * 3.2);
