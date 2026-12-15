@@ -50,18 +50,11 @@ def sdk_hashes():
 
 
 def game_keys(path):
+    """The hashes in the game's address file: "Addresses" is a list of entries whose "hash" is a decimal string (2.51)."""
     data = json.loads(Path(path).read_text(encoding="utf-8"))
-    if isinstance(data, dict) and isinstance(data.get("Addresses"), dict):
-        data = data["Addresses"]
-    assert isinstance(data, dict), "the address list is not a JSON object"
-    keys = set()
-    for k in data:
-        for base in (10, 16):
-            try:
-                keys.add(int(k, base))
-                break
-            except ValueError:
-                continue
+    entries = data.get("Addresses") if isinstance(data, dict) else None
+    assert isinstance(entries, list), "the address file has no \"Addresses\" list"
+    keys = {int(e["hash"], 10) for e in entries if isinstance(e, dict) and "hash" in e}
     assert keys, "no hash keys read from the address list"
     return keys
 
@@ -90,3 +83,19 @@ def test_every_listed_hash_is_in_the_games_address_list():
     keys = game_keys(os.environ["CT_ADDRESSES_JSON"])
     missing = {n: hex(v) for n, v in listed_values(sdk).items() if v not in keys}
     assert missing == {}, f"hashes the game's address list lacks: {missing}"
+
+
+def test_game_keys_reads_the_list_form_of_the_address_file(tmp_path):
+    # Load test 27, step 0 (15 Dec 2026): 2.51's file holds "Addresses" as a list of entries whose "hash" is a decimal
+    # string; reading it as an object found no keys. Shape of the real file, made-up symbols and offsets.
+    f = tmp_path / "addresses.json"
+    f.write_text(json.dumps({
+        "Linker map timestamp": "0",
+        "Addresses": [
+            {"hash": str(0xC81F0AAB), "secondary hash": "0", "symbol": "a", "offset": "0001:00000010"},
+            {"hash": "240386859", "secondary hash": "0", "symbol": "b", "offset": "0001:00000020"},
+        ],
+    }), encoding="utf-8")
+    keys = game_keys(f)
+    assert keys == {0xC81F0AAB, 240386859}
+    assert 0xFA6B24D0 not in keys  # a hash 2.51 lacks (load test 24) reads as missing
