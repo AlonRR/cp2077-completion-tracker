@@ -338,16 +338,18 @@ def queue(cli, commands):
 
 
 def test_queue_tickets_take_once(cli):
-    out = queue(cli, ["req a p 1", "req b p 2", "take 1", "work", "take 1", "take 1", "take 2", "work", "take 2"])
-    assert out == ["1", "2", "-", "done:1", "-", "-", "done:2"]
+    out = queue(cli, ["req a p 1", "take 1", "work", "take 1", "take 1", "req b p 2", "work", "take 2"])
+    assert out == ["1", "-", "done:1", "-", "2", "done:2"]
 
 
-def test_queue_supersedes_beyond_four(cli):
-    out = queue(cli, [f"req n p {i}" for i in range(6)] + ["take 1", "take 2", "take 3", "work", "take 3"])
-    assert out[:6] == ["1", "2", "3", "4", "5", "6"]
-    # the two oldest were dropped unrun (the CLI prints results with spaces removed)
-    assert out[6:8] == ['{"ok":false,"error":"superseded"}'] * 2
-    assert out[8:] == ["-", "done:3"]
+def test_queue_keeps_only_the_newest_request(cli):
+    # one row is highlighted at a time: a waiting request is stale the moment a newer one arrives (load test 1.2.1, 15 Dec 2026:
+    # four stale reads ahead of the wanted one made the panel wait and the disk stay busy)
+    out = queue(cli, [f"req n p {i}" for i in range(4)] + ["take 1", "take 2", "take 3", "take 4", "work", "take 4"])
+    assert out[:4] == ["1", "2", "3", "4"]
+    # the three older ones were dropped unrun (the CLI prints results with spaces removed)
+    assert out[4:7] == ['{"ok":false,"error":"superseded"}'] * 3
+    assert out[7:] == ["-", "done:4"]
 
 
 def test_queue_unknown_ticket_and_result_cap(cli):

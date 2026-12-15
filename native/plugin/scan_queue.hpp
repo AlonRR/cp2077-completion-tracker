@@ -19,10 +19,10 @@ struct ScanJob {
 
 class ScanQueue {
 public:
-    static constexpr size_t kMaxQueued = 4;     // fast scrolling: only the newest few requests are kept
+    static constexpr size_t kMaxQueued = 1;     // one row is highlighted at a time: only the newest waiting request is kept
     static constexpr size_t kMaxResults = 256;  // finished results not yet taken: the oldest go first
 
-    // A new ticket (from 1). Past kMaxQueued waiting jobs, the oldest is dropped and answered "superseded".
+    // A new ticket (from 1). Past kMaxQueued waiting jobs, the oldest are dropped and answered "superseded".
     int32_t Push(const SaveQuery& query);
     // The oldest waiting job, if any.
     bool Pop(ScanJob& out);

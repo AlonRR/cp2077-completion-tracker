@@ -342,7 +342,7 @@ def test_every_reflection_call_checks_its_status():
 
 def test_sidecar_first_plugin_only_on_a_miss():
     body = func_body(strip_comments(reds("SidecarStore.reds")), "ShowFor")
-    assert body.index("this.Lookup(") < body.index("CTPlugin.Request(")
+    assert body.index("this.Lookup(") < body.index("this.m_wantKey = key")  # a hit never queues a read
     assert "ShowOnLoadScreen" in body or "m_showOnLoadScreen" in body
 
 
@@ -448,7 +448,8 @@ def test_a_row_follows_figures_that_arrive_after_it_was_filled():
     assert "row.CTUpdateRow()" in func_body(store, "ShowFor")
     fin = func_body(store, "FinishScan")
     assert "m_pendingRow" in fin and "row.CTUpdateRow()" in fin
-    assert "this.m_pendingRow = row" in func_body(store, "ShowFor")
+    assert "this.m_wantRow = row" in func_body(store, "ShowFor")
+    assert "this.m_pendingRow = row" in func_body(store, "Poll")
 
 
 def test_details_panel_is_a_framed_native_panel_clear_of_the_scroll_rule():
@@ -720,3 +721,47 @@ def test_the_panel_message_wraps_inside_the_panel():
     assert "this.m_message.SetWrapping(true, this.m_width - 2.0 * pad)" in show
     assert show.index("SetWrapping") < show.index("this.m_message.SetText(text)")
     assert "m_message.SetOverflowPolicy" not in func_body(dp, "Init")
+
+
+# --- the load-screen debounce (loadgame-debounce): no read at list open, none until the highlight rests ----------------------
+
+def test_show_for_never_requests_a_read_itself():
+    store = strip_comments(reds("SidecarStore.reds"))
+    assert "CTPlugin.Request(" not in func_body(store, "ShowFor")
+    assert "CTPlugin.Request(" in func_body(store, "Poll")  # only the settled highlight reaches the plugin
+    assert len(re.findall(r"CTPlugin\.Request\(", store)) == 1
+
+
+def test_a_read_waits_until_the_highlight_has_rested_about_300_ms():
+    store = strip_comments(reds("SidecarStore.reds"))
+    ls = strip_comments(reds("LoadScreen.reds"))
+    ticks = int(re.search(r"m_settle\s*<\s*(\d+)", func_body(store, "Poll")).group(1))
+    tick = float(re.search(r"SetDuration\(([\d.]+)\)", func_body(ls, "CTStartPoll")).group(1))
+    # a move lands between two ticks: the read starts after (ticks - 1) to ticks tick lengths
+    assert (ticks - 1) * tick >= 0.3 - 1e-9 and ticks * tick <= 0.45, (ticks, tick)
+
+
+def test_moving_on_forgets_the_in_flight_read_and_restarts_the_wait():
+    show = func_body(strip_comments(reds("SidecarStore.reds")), "ShowFor")
+    assert re.search(r"if this\.m_ticket != 0 \{[^}]*this\.m_ticket = 0;", show)
+    assert "m_settle = 0" in show and "m_wantKey" in show
+    # the second event of one move (hover and button state) must not restart the wait
+    assert re.search(r"Equals\(this\.m_wantKey, key\)", show)
+
+
+def test_reload_forgets_the_wanted_read():
+    body = func_body(strip_comments(reds("SidecarStore.reds")), "Reload")
+    assert 'this.m_wantKey = ""' in body and "this.m_wantMeta = null" in body
+
+
+def test_the_row_fill_and_menu_open_never_start_a_read():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    assert "CTPlugin" not in ls and "Request(" not in ls
+    assert "ShowFor(" in func_body(strip_comments(reds("SidecarStore.reds")), "SetPanel")  # with null: nothing to read
+
+
+def test_the_plugin_worker_runs_at_background_priority():
+    # the disk and CPU of a save read must yield to the game's own menu loading (load test 1.2.1: a 73 s spinner)
+    main = strip_comments((ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8"))
+    start = main.index("void WorkerLoop()")
+    assert "THREAD_MODE_BACKGROUND_BEGIN" in main[start:start + 400]

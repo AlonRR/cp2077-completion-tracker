@@ -72,6 +72,8 @@ std::string Work(const ctsave::SaveQuery& q) {
 }
 
 void WorkerLoop() {
+    // The read yields CPU and disk to the game's own menu loading (load test 1.2.1: a spinner that ran 73 s). Failure is ignored.
+    SetThreadPriority(GetCurrentThread(), THREAD_MODE_BACKGROUND_BEGIN);
     for (;;) {
         ctsave::ScanJob r;
         {

@@ -33,6 +33,11 @@ public class SidecarStore extends ScriptableService {
   private let m_pendingKey: String;
   private let m_pendingMeta: ref<SaveMetadataInfo>;
   private let m_pendingRow: wref<LoadListItem>;  // the row whose scan is in flight: its "Completion" text follows the result
+  // the highlighted row that wants a read, until it has rested long enough (Poll counts m_settle ticks since the last move)
+  private let m_wantKey: String;
+  private let m_wantMeta: ref<SaveMetadataInfo>;
+  private let m_wantRow: wref<LoadListItem>;
+  private let m_settle: Int32;
   private let m_shownKey: String;
   private let m_polls: Int32;
   private let m_polling: Bool;  // one fade chain at most (LoadScreen.reds CTStartPoll / OnCTPoll)
@@ -156,6 +161,10 @@ public class SidecarStore extends ScriptableService {
     this.m_pendingKey = "";
     this.m_pendingMeta = null;
     this.m_pendingRow = null;
+    this.m_wantKey = "";
+    this.m_wantMeta = null;
+    this.m_wantRow = null;
+    this.m_settle = 0;
     this.m_shownKey = "";
     this.m_polls = 0;
     this.m_loaded = true;
@@ -284,6 +293,7 @@ public class SidecarStore extends ScriptableService {
     let found = this.Lookup(metadata);  // may Reload, which clears the scan state: the key is recorded after it
     this.m_shownKey = key;
     if IsDefined(found) {
+      this.ClearWant();
       this.m_panel.ShowFigures(found.figures);
       if IsDefined(row) {
         row.CTUpdateRow();
@@ -292,10 +302,12 @@ public class SidecarStore extends ScriptableService {
     }
     let tried = ArrayFindFirst(this.m_tried, key);
     if tried >= 0 {
+      this.ClearWant();
       this.m_panel.ShowMessage(this.m_triedWhy[tried]);
       return;
     }
     if !IsDefined(metadata) || !this.m_showOnLoadScreen {
+      this.ClearWant();
       this.m_panel.ShowMessage("No completion figures for this save");
       return;
     }
@@ -303,20 +315,34 @@ public class SidecarStore extends ScriptableService {
       this.m_panel.ShowMessage("Reading this save...");  // hover and button state both fire for one move
       return;
     }
-    let ticket = CTPlugin.Request(metadata);
-    if ticket == 0 {
-      this.m_panel.ShowMessage("No completion figures for this save");
-      return;
+    if this.m_ticket != 0 {
+      // The highlight moved on from a row still being read: forget that ticket (its result is never taken; the plugin keeps
+      // only the newest waiting request, so nothing queues up behind it).
+      this.m_ticket = 0;
+      this.m_pendingKey = "";
+      this.m_pendingMeta = null;
+      this.m_pendingRow = null;
     }
-    this.m_ticket = ticket;
-    this.m_pendingKey = key;
-    this.m_pendingMeta = metadata;
-    this.m_pendingRow = row;
-    this.m_polls = 0;
     this.m_panel.ShowMessage("Reading this save...");
+    if Equals(this.m_wantKey, key) {
+      return;  // the second event of one move (hover and button state): the wait is not restarted
+    }
+    // No read yet: Poll asks the plugin once this row has stayed highlighted for about 300 ms (4 ticks of 0.1 s, a move
+    // landing between two ticks), so scrolling past rows, and opening the list, read nothing but the row that rests.
+    this.m_wantKey = key;
+    this.m_wantMeta = metadata;
+    this.m_wantRow = row;
+    this.m_settle = 0;
     if !this.m_polling {
       this.m_polling = IsDefined(this.m_menu) && this.m_menu.CTStartPoll();
     }
+  }
+
+  private func ClearWant() {
+    this.m_wantKey = "";
+    this.m_wantMeta = null;
+    this.m_wantRow = null;
+    this.m_settle = 0;
   }
 
   // One step of the single fade chain (LoadScreen.reds OnCTPoll). True: fade and ask again.
@@ -333,15 +359,38 @@ public class SidecarStore extends ScriptableService {
     this.m_polling = false;
   }
 
-  // About four times a second while a scan is in flight. True: poll again.
+  // Ten times a second while a read is wanted or in flight. True: poll again.
   private func Poll() -> Bool {
     if this.m_ticket == 0 {
-      return false;
+      if Equals(this.m_wantKey, "") {
+        return false;
+      }
+      this.m_settle += 1;
+      if this.m_settle < 4 {
+        return true;  // the highlight has not rested long enough yet
+      }
+      let meta = this.m_wantMeta;
+      let key = this.m_wantKey;
+      let row = this.m_wantRow;
+      this.ClearWant();
+      let ticket = CTPlugin.Request(meta);
+      if ticket == 0 {
+        if Equals(this.m_shownKey, key) && IsDefined(this.m_panel) {
+          this.m_panel.ShowMessage("No completion figures for this save");
+        }
+        return false;
+      }
+      this.m_ticket = ticket;
+      this.m_pendingKey = key;
+      this.m_pendingMeta = meta;
+      this.m_pendingRow = row;
+      this.m_polls = 0;
+      return true;
     }
     let text = CTPlugin.Take(this.m_ticket);
     if Equals(text, "") {
       this.m_polls += 1;
-      if this.m_polls > 40 {  // ten seconds: give up on this row for this menu open
+      if this.m_polls > 100 {  // ten seconds: give up on this row for this menu open
         this.FinishScan(null, "the save reader did not answer in 10 s");
         return false;
       }

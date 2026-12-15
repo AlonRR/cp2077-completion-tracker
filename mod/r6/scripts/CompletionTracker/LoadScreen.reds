@@ -123,8 +123,8 @@ public func CTStartPoll() -> Bool {
   let def = new inkAnimDef();
   let fade = new inkAnimTransparency();
   fade.SetStartTransparency(1.0);
-  fade.SetEndTransparency(0.55);
-  fade.SetDuration(0.25);
+  fade.SetEndTransparency(0.75);
+  fade.SetDuration(0.1);
   def.AddInterpolator(fade);
   let proxy = panel.PlayAnimation(def);
   if !IsDefined(proxy) {
