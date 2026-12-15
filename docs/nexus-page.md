@@ -8,7 +8,7 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.1.3 (the plugin reports 1.1.3 to RED4ext)
+- **Version:** 1.1.4 (the plugin reports 1.1.4 to RED4ext)
 - **Game version:** 2.5
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
@@ -37,6 +37,11 @@ the Load Game screen.
 - On the Load Game screen: "Completion" and the percentage in every save's info line, and a framed panel with the full
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
+
+**New in 1.1.4**
+
+- On the Load Game screen, a message such as "No completion figures for this save" now wraps inside the panel
+  instead of running past its edge at some resolutions.
 
 **New in 1.1.3**
 
