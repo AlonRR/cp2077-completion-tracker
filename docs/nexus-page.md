@@ -150,3 +150,7 @@ vehicle offers in the total, Count mod quests in the total.
   PowerShell inline. 1.1.1 shipped the same DLL and passed, so the script file type is the likely trigger. Nexus asks
   that a quarantined file is not deleted (it breaks version history); a review is asked for by email to Nexus support
   with the mod link and, for compiled code, the source link and build steps. Fix decided under D70.
+- **1.1.3 checked by comparison, not a load test (D73 (a), 15 Dec 2026):** the game install moved to 2.51 that day, so
+  1.1.3 (312dc0e) could not be load tested on 2.5. It was compared byte by byte with rc2 (627e978, load test 22b pass):
+  the mod zip lacks only the report `.bat`; every redscript and Lua file is identical; the DLL differs in 7 bytes, its
+  semver constant and two build timestamps. Not covered: RED4ext reporting the new version in its log.
