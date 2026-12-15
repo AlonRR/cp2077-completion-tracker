@@ -183,3 +183,8 @@ vehicle offers in the total, Count mod quests in the total.
   description gained New in 1.2.0, the Old saves paragraph and the 2.51/2.5 Compatibility lines; the 2.51 Load Game
   shot was added to the gallery. 1.2.1 is held: load test 27 passed every check but the Load Game list was slow on
   first open with the plugin reading saves (a fix is in progress).
+- **Report script 1.2.0 uploaded (D86 (a), 15 Dec 2026):** the optional file "Completion Tracker report script" was
+  updated to 1.2.0 (`CompletionTracker-report-script-1.2.0.zip`, sha256 39df41f7...8012, main 27d7ac6), archiving the
+  quarantined 1.1.3 copy. The script now sits at the zip's top level and asks for the game folder's path when it is not
+  inside it; the live "If it doesn't work" text says so. The review asked of Nexus support on 15 Dec covered the 1.1.3
+  copy, so the user sends support a follow-up naming the replacement.
