@@ -41,6 +41,7 @@ the Load Game screen.
 **New in 1.2.0**
 
 - Works on game version 2.51. Still on 2.5? Use 1.1.3 from the Files tab.
+- 1.2.0 does not include the RED4ext plugin yet (see "Old saves"); it returns in 1.2.1.
 
 **New in 1.1.3**
 
@@ -74,13 +75,17 @@ Every save made with the mod installed carries its figures. Saves made before yo
 RED4ext plugin when you select them on the Load Game screen: read only, in well under a second, and nothing is written to
 your saves. Without the plugin those saves show a dash until loaded and saved once.
 
+1.2.0, for game 2.51, does not include the plugin yet: the plugin's toolkit has no 2.51 support released. Until
+1.2.1, a save made before you installed the mod shows its figures once you have loaded it and saved again. The journal
+tab and every save made with the mod installed work as usual.
+
 **Compatibility**
 
 - 1.2.0 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
   RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
 - 1.1.3 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
   main files on the Files tab; pick the one for your game version.
-- The RED4ext plugin is built for one game version. After a game patch RED4ext skips it until an update is out; the rest
+- The RED4ext plugin is built for one game version (1.1.3 includes it; 1.2.0 does not yet). After a game patch RED4ext skips it until an update is out; the rest
   of the mod keeps working.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
