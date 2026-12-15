@@ -8,6 +8,8 @@ Writes out/completion_tracker_cet.zip with the layouts
   red4ext/plugins/CompletionTracker/CompletionTracker.dll           (with --plugin: the optional RED4ext plugin, D9 (b),
                                                                      built first by scripts/build_plugin.ps1 into out/plugin)
   red4ext/plugins/CompletionTracker/THIRD_PARTY_LICENSE-RED4ext.SDK.md   (with --plugin: the SDK's MIT notice)
+and out/completion_tracker_report.zip with only the support report script, at the same install path. The script is kept
+out of the mod zip (D70 (a), 15 Dec 2026): Nexus quarantined 1.1.2 for carrying it, so it is a separate optional file.
 """
 import sys
 import zipfile
@@ -24,7 +26,8 @@ PLUGIN_DEST = "red4ext/plugins/CompletionTracker/CompletionTracker.dll"
 # time, never tracked here: the notice names its author.
 SDK_LICENCE = ROOT / "out" / "third_party" / "red4ext-sdk" / "LICENSE.md"
 SDK_LICENCE_DEST = "red4ext/plugins/CompletionTracker/THIRD_PARTY_LICENSE-RED4ext.SDK.md"
-SKIP_SUFFIXES = (".json", ".pyc", ".log", ".tsv")
+REPORT = "CompletionTracker-report.bat"
+SKIP_SUFFIXES = (".json", ".pyc", ".log", ".tsv", ".bat")
 
 
 def build(out_dir=None, plugin=None, sdk_licence=SDK_LICENCE):
@@ -47,6 +50,16 @@ def build(out_dir=None, plugin=None, sdk_licence=SDK_LICENCE):
     return out
 
 
+def build_report(out_dir=None):
+    out_dir = Path(out_dir) if out_dir else ROOT / "out"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out = out_dir / "completion_tracker_report.zip"
+    with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
+        z.write(SRC / REPORT, f"{DEST}/{REPORT}")
+    return out
+
+
 if __name__ == "__main__":
     print(build(plugin=PLUGIN_BUILT if "--plugin" in sys.argv[1:] else None))
+    print(build_report())
     sys.exit(0)
