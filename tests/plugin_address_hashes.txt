@@ -1,0 +1,35 @@
+# The RED4ext.SDK address hashes (include/RED4ext/Detail/AddressHashes.hpp, names only) that the CompletionTracker
+# plugin's code paths reach, at the pinned SDK commit (scripts/build_plugin.ps1). The game's address list must hold each
+# one, or RED4ext ends the game at startup with "Failed to find the address for the hash" (load test 24).
+# tests/test_plugin_address_hashes.py checks this list against the SDK header; tests/test_plugin_build.py checks that
+# every hash constant found in the built DLL is listed here. No addresses and no game data belong in this file.
+# An entry is a constant's name, or its value as 0x... for the allocator hashes (the push gate refuses that name's word).
+
+# Startup and registration path
+CRTTISystem_Get
+CNamePool_AddCstr
+CBaseFunction_ctor
+CGlobalFunction_vtbl
+CBaseFunction_RegisteredHandlerCount
+CBaseFunction_StaticHandlers
+0x1B530DEC  # the memory allocator root
+0x902A14E0  # its Alloc
+DynArray_Realloc
+CString_ctor_str
+CString_dtor
+
+# Failure and unusual paths (a missing one ends the game at that moment)
+Memory_PoolStorage_ReportOOM
+Memory_SlabAllocator_Free
+Memory_TLSFAllocator_Free
+Memory_BigSizeAllocator_Free
+
+# Other allocator and string hashes that occur in the built DLL (SDK inline code), whether or not a path reaches them
+0x516917DD  # its AllocAligned
+0x770A17AC  # its Realloc
+0x56961AA9  # its ReallocAligned
+0x19EC1367  # its Unk1
+
+# Not in the DLL at the pin, but on the path in a code change that copies a CString or assigns one from a C string
+CString_Assign
+CString_copy

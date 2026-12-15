@@ -17,10 +17,11 @@ function Fail([string]$msg, [int]$code) { Write-Host "build_plugin: $msg"; exit 
 $root = Resolve-Path (Join-Path $PSScriptRoot '..')
 Set-Location $root
 if (-not (Test-Path (Join-Path $Sdk 'include/RED4ext/RED4ext.hpp'))) { Fail "SDK headers not found under $Sdk" 2 }
-# The pinned SDK commit: master of 13 Nov 2026, after "Add support for patch 2.5" (0f5eba4). Tag 1.0.0 (Mar 2026) has the
-# 2.31 layouts of CBaseFunction and the CRTTISystem vtable; built against it, the plugin crashed game 2.50 at start
-# (load test 7, 5 Dec 2026). Checked out with: git -C out/third_party/red4ext-sdk checkout <this sha>
-$SdkCommit = 'a34f0ad0a9e4f37cbe1fe001e4ff68c2949d0665'
+# The pinned SDK commit: the head of RED4ext.SDK pull request 241 ("Initial Patch 2.51 compatibility", open, unmerged) as of
+# 15 Dec 2026. Game 2.51 lacks three address hashes that master (a34f0ad, 13 Nov) and tag 1.0.0 use, and the game ends at
+# startup (load test 24); this commit has none of them. The PR may still move, so the exact commit is pinned. Fetch it with:
+#   git -C out/third_party/red4ext-sdk fetch origin refs/pull/241/head && git -C out/third_party/red4ext-sdk checkout <this sha>
+$SdkCommit = 'b7dcc7406965258dcf65539e6a753c4b910b94e6'
 $head = (git -C $Sdk rev-parse HEAD 2>$null)
 if ($head -ne $SdkCommit) { Fail "the SDK at $Sdk is at '$head', not the pinned $SdkCommit" 2 }
 $dirty = (git -C $Sdk status --porcelain 2>$null)

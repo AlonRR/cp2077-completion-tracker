@@ -118,12 +118,12 @@ void FindPaths() {
 
 // ---- natives ------------------------------------------------------------------------------------------------------
 
-void PluginVersion(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut, int64_t) {
+void PluginVersion(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut, const RED4ext::rtti::IType*) {
     aFrame->code++;  // ParamEnd
     if (aOut) *aOut = kPluginVersion;
 }
 
-void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut, int64_t) {
+void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut, const RED4ext::rtti::IType*) {
     RED4ext::CString internalName;
     RED4ext::CString playthroughID;
     int64_t playTimeSeconds = 0;
@@ -155,7 +155,8 @@ void RequestScan(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* a
     if (aOut) *aOut = ticket;
 }
 
-void TakeResult(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, RED4ext::CString* aOut, int64_t) {
+void TakeResult(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, RED4ext::CString* aOut,
+                const RED4ext::rtti::IType*) {
     int32_t ticket = 0;
     RED4ext::GetParameter(aFrame, &ticket);
     aFrame->code++;  // ParamEnd
@@ -170,7 +171,7 @@ void TakeResult(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, RED4ext::CS
 }
 
 template <typename T>
-void Register(RED4ext::CRTTISystem* rtti, const char* name, RED4ext::ScriptingFunction_t<T> fn, const char* ret,
+void Register(RED4ext::CRTTISystem* rtti, const char* name, RED4ext::NativeFunction<T> fn, const char* ret,
               std::initializer_list<std::pair<const char*, const char*>> params) {
     auto func = RED4ext::CGlobalFunction::Create(name, name, fn);
     func->flags = {.isNative = true, .isStatic = true};
@@ -228,9 +229,10 @@ RED4EXT_C_EXPORT void RED4EXT_CALL Query(RED4ext::v1::PluginInfo* aInfo) {
     aInfo->name = L"CompletionTracker";
     aInfo->author = L"cp2077-completion-tracker";
     aInfo->version = RED4EXT_V1_SEMVER(1, 2, 0);
-    // Pinned to patch 2.51's exe (RED4ext 1.32.0's minimum; the SDK has no named constant for it yet). After a game
-    // patch the loader skips the plugin and the mod falls back to sidecars, rather than running with layouts that may
-    // have moved. Whether 2.51 kept the layouts the SDK headers hold is shown only by a load test.
+    // Pinned to patch 2.51's exe (RED4ext 1.32.0's minimum), written as the file version so a later SDK head that
+    // renames its constant cannot change it. After a game patch the loader skips the plugin and the mod falls back to
+    // sidecars, rather than running with layouts that may have moved. Whether 2.51 kept the layouts the SDK headers
+    // hold is shown only by a load test.
     aInfo->runtime = RED4EXT_V1_FILEVER(3, 0, 88, 65183);
     aInfo->sdk = RED4EXT_V1_SDK_VERSION_CURRENT;
 }

@@ -93,8 +93,8 @@ def test_no_build_output_left_in_the_repo_root(dll):
     assert not [p.name for p in ROOT.iterdir() if p.suffix.lower() in (".exp", ".lib", ".obj")]
 
 
-# The game build the port session runs (its red4ext log, 5 Dec 2026): "Product version: 2.50", file version 3.0.88.46235.
-GAME_FILEVER = (3, 0, 88, 46235)
+# The game build the plugin targets: patch 2.51, file version 3.0.88.65183 (load test 24, 15 Dec 2026).
+GAME_FILEVER = (3, 0, 88, 65183)
 
 
 def test_the_sdk_headers_know_the_game_build_and_the_plugin_targets_it():
@@ -102,8 +102,24 @@ def test_the_sdk_headers_know_the_game_build_and_the_plugin_targets_it():
     # (load test 7). So the SDK must define the game's build, and the plugin must pin itself to it, not "independent".
     import re
     runtime = (SDK / "include" / "RED4ext" / "Api" / "v1" / "Runtime.hpp").read_text(encoding="utf-8")
-    m = re.search(r"#define RED4EXT_V1_RUNTIME_VERSION_2_50 RED4EXT_V1_FILEVER\((\d+), (\d+), (\d+), (\d+)\)", runtime)
-    assert m, "the SDK at out/third_party/red4ext-sdk has no 2.50 runtime: wrong commit"
+    m = re.search(r"#define RED4EXT_V1_RUNTIME_VERSION_2_51 RED4EXT_V1_FILEVER\((\d+), (\d+), (\d+), (\d+)\)", runtime)
+    assert m, "the SDK at out/third_party/red4ext-sdk has no 2.51 runtime: wrong commit"
     assert tuple(int(x) for x in m.groups()) == GAME_FILEVER
     main = (ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8")
-    assert "aInfo->runtime = RED4EXT_V1_RUNTIME_VERSION_2_50;" in main
+    assert re.search(r"aInfo->runtime = (RED4EXT_V1_RUNTIME_VERSION_2_51|RED4EXT_V1_FILEVER\(3, 0, 88, 65183\));", main)
+
+
+def test_every_sdk_address_hash_in_the_dll_is_in_the_committed_list(dll):
+    # Each hash constant of AddressHashes.hpp that occurs in the DLL (as a 32-bit immediate) is looked up in the game's
+    # address list at run time; a missing one ends the game (load test 24). tests/plugin_address_hashes.txt names them.
+    import re
+    header = (SDK / "include" / "RED4ext" / "Detail" / "AddressHashes.hpp").read_text(encoding="utf-8")
+    sdk = {n: int(v, 0) for n, v in re.findall(r"constexpr std::uint32_t (\w+) = (0x[0-9A-Fa-f]+|\d+)U?L?;", header)}
+    assert len(sdk) > 100
+    data = dll.read_bytes()
+    in_dll = sorted(n for n, v in sdk.items() if struct.pack("<I", v) in data)
+    entries = {l.split("#", 1)[0].strip() for l in (ROOT / "tests" / "plugin_address_hashes.txt").read_text(
+        encoding="utf-8").splitlines()} - {""}
+    listed = {sdk[e] if e in sdk else int(e, 16) for e in entries}  # an entry is a name or a 0x... value
+    assert in_dll, "no hash found in the DLL: the scan did not examine it"
+    assert [n for n in in_dll if sdk[n] not in listed] == []
