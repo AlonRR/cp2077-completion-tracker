@@ -8,7 +8,7 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.1.2 (the plugin reports 1.1.2 to RED4ext)
+- **Version:** 1.1.3 (the plugin reports 1.1.3 to RED4ext)
 - **Game version:** 2.5
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
@@ -38,12 +38,14 @@ the Load Game screen.
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
 
-**New in 1.1.2**
+**New in 1.1.3**
 
-- A support report script: if the mod doesn't work for you, double-click it and paste the file it writes (see "If it
-  doesn't work" below).
 - The journal tab's percentage no longer runs under its tick icon: the tab is a little wider and the figure starts after
   the icon.
+- A support report script, as its own optional download on the Files tab: if the mod doesn't work for you, it writes one
+  file to paste into a post (see "If it doesn't work" below).
+- 1.1.2 had the same changes but was never downloadable: Nexus's file check held it because the script was inside the
+  mod's zip. The mod and the script are now separate files.
 
 **New in 1.1.1**
 
@@ -84,7 +86,9 @@ Install with a mod manager, or extract into the game folder. Uninstall by removi
 
 **If it doesn't work**
 
-Run `bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/CompletionTracker-report.bat` (double-click it; it is
+Download the optional file "Completion Tracker report script" from the Files tab and install it like the mod (or take
+the same file from the GitHub repository, `mod/completion_tracker/CompletionTracker-report.bat`). Then run
+`bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/CompletionTracker-report.bat` (double-click it; it is
 plain text, so you can read it first). It reads version numbers and log tails, changes nothing, and writes one file,
 `CompletionTracker-report.txt`, on your Desktop. Paste that file into a post or bug report. Your user name, computer name
 and profile path are replaced by placeholders.
