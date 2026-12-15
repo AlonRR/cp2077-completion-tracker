@@ -159,3 +159,6 @@ vehicle offers in the total, Count mod quests in the total.
   tag `v1.1.3`) uploaded as an update of the quarantined 1.1.2 file, which was archived, as Main and primary;
   `CompletionTracker-report-script-1.1.3.zip` (sha256 7141524f...a649) added as the Optional file "Completion Tracker
   report script". Both files were in Nexus's virus scan when uploaded.
+- **Scan result (15 Dec 2026, 15:07):** the 1.1.3 main file passed Nexus's scan and is downloadable as file id 191707;
+  the optional report-script file was quarantined, as the bare `.bat` was expected to be. A review is asked of Nexus
+  support by email (T75); until then the page's GitHub link is the script's source.
