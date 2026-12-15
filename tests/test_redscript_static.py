@@ -694,3 +694,19 @@ def test_tab_button_layout_is_dumped_once_when_the_tab_is_shown():
     assert 'DumpTree("tabdump", this.m_ctTabCtrl.CTCounterWidget())' in show
     assert re.search(r"public func DumpTree\(tag: String, widget: ref<inkWidget>\)", strip_comments(reds("SidecarStore.reds")))
     assert re.search(r"m_ctTabDumped", text), "dumped once per journal, not on every show"
+
+
+def test_the_tab_percentage_starts_right_of_the_icon_in_a_wider_button():
+    # D62 (a), load test 22a (15 Dec 2026): the button is a 177-wide canvas; the icon is centred at 40 (64 wide, so it ends
+    # at 72); the game centres its counter at 112, so "23.9%" (110 wide) began at 57, over the icon. Ours starts the text at
+    # 84 and is 50 wider, so "100.0%" (about 132) ends near 216, inside 227.
+    text = strip_comments(reds("JournalTab.reds"))
+    spawned = text[text.index("protected cb func OnCTTabSpawned("):]
+    spawned = spawned[:spawned.index("\n}\n")]
+    assert "widget.SetWidth(227.0);" in spawned
+    assert "ctrl.CTPlaceCounter();" in spawned
+    place = text[text.index("public func CTPlaceCounter()"):]
+    place = place[:place.index("\n}\n")]
+    assert "SetAnchor(inkEAnchor.CenterLeft)" in place
+    assert "SetAnchorPoint(new Vector2(0.0, 0.5))" in place
+    assert "SetMargin(new inkMargin(84.0, 0.0, 0.0, 0.0))" in place
