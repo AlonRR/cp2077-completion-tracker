@@ -9,7 +9,7 @@ published by this repo.
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
 - **Version:** 1.2.0 (the plugin reports 1.2.0 to RED4ext)
-- **Game version:** 2.51 (1.2.0); 2.5 (1.1.3, kept as a second main file, D65 (a))
+- **Game version:** 2.51 (1.2.0); 2.5 (1.1.4, kept as a second main file, D65 (a))
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
 - **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the
@@ -40,8 +40,10 @@ the Load Game screen.
 
 **New in 1.2.0**
 
-- Works on game version 2.51. Still on 2.5? Use 1.1.3 from the Files tab.
+- Works on game version 2.51. Still on 2.5? Use 1.1.4 from the Files tab.
 - 1.2.0 does not include the RED4ext plugin yet (see "Old saves"); it returns in 1.2.1.
+- On the Load Game screen, a message such as "No completion figures for this save" now wraps inside the panel
+  instead of running past its edge at some resolutions. 1.1.4 brings the same fix to game 2.5.
 
 **New in 1.1.3**
 
@@ -83,9 +85,9 @@ tab and every save made with the mod installed work as usual.
 
 - 1.2.0 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
   RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
-- 1.1.3 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
+- 1.1.4 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
   main files on the Files tab; pick the one for your game version.
-- The RED4ext plugin is built for one game version (1.1.3 includes it; 1.2.0 does not yet). After a game patch RED4ext skips it until an update is out; the rest
+- The RED4ext plugin is built for one game version (1.1.4 includes it; 1.2.0 does not yet). After a game patch RED4ext skips it until an update is out; the rest
   of the mod keeps working.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
