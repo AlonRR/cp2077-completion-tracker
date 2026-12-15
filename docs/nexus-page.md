@@ -176,3 +176,9 @@ vehicle offers in the total, Count mod quests in the total.
   support by email (T75); until then the page's GitHub link is the script's source.
 - **Review asked (T75, 15 Dec 2026, 13:33 UTC):** the email to Nexus support asking for a review of the quarantined
   report-script file was sent with the drafted text. D77 (a): nothing on the page changes while it waits.
+- **1.2.0 and 1.1.4 uploaded (A82, 15 Dec 2026):** after load test 26 passed at 2560x1440. 1.2.0 is a new main file,
+  "Completion Tracker (game 2.51)", primary (zip sha256 c53964ac...0eec5, tag v1.2.0 at f5de74d). 1.1.4 updates the 2.5
+  main file, renamed "Completion Tracker (game 2.5)", archiving 1.1.3 (tag v1.1.4 at f0fa3c5). Mod version 1.2.0; the
+  description gained New in 1.2.0, the Old saves paragraph and the 2.51/2.5 Compatibility lines; the 2.51 Load Game
+  shot was added to the gallery. 1.2.1 is held: load test 27 passed every check but the Load Game list was slow on
+  first open with the plugin reading saves (a fix is in progress).
