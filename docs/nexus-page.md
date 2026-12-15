@@ -98,10 +98,11 @@ Install with a mod manager, or extract into the game folder. Uninstall by removi
 
 **If it doesn't work**
 
-Download the optional file "Completion Tracker report script" from the Files tab and install it like the mod (or take
-the same file from the GitHub repository, `mod/completion_tracker/CompletionTracker-report.bat`). Then run
-`bin/x64/plugins/cyber_engine_tweaks/mods/completion_tracker/CompletionTracker-report.bat` (double-click it; it is
-plain text, so you can read it first). It reads version numbers and log tails, changes nothing, and writes one file,
+Download the optional file "Completion Tracker report script" from the Files tab and extract
+`CompletionTracker-report.bat` anywhere, your Desktop for example (or take the same file from the GitHub repository,
+`mod/completion_tracker/CompletionTracker-report.bat`). Double-click it; it is plain text, so you can read it first. It
+asks for your game folder: paste the folder's path and press Enter (in Steam: right-click the game, Manage, Browse
+local files, then copy the address bar). It reads version numbers and log tails, changes nothing, and writes one file,
 `CompletionTracker-report.txt`, on your Desktop. Paste that file into a post or bug report. Your user name, computer name
 and profile path are replaced by placeholders.
 

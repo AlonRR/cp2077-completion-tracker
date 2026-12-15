@@ -55,7 +55,7 @@ def build_report(out_dir=None):
     out_dir.mkdir(parents=True, exist_ok=True)
     out = out_dir / "completion_tracker_report.zip"
     with zipfile.ZipFile(out, "w", zipfile.ZIP_DEFLATED) as z:
-        z.write(SRC / REPORT, f"{DEST}/{REPORT}")
+        z.write(SRC / REPORT, REPORT)  # top level: it runs from anywhere and asks for the game folder
     return out
 
 

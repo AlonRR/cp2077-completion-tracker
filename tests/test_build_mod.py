@@ -107,9 +107,9 @@ def test_the_mod_zip_holds_no_script_file_types(tmp_path):
         assert not [n for n in z.namelist() if n.lower().endswith(SCRIPT_TYPES)]
 
 
-def test_the_report_zip_holds_only_the_report_script_at_its_install_path(tmp_path):
+def test_the_report_zip_holds_only_the_report_script_at_its_top_level(tmp_path):
     out = bm.build_report(tmp_path / "out")
     assert out.name == "completion_tracker_report.zip"
     with zipfile.ZipFile(out) as z:
-        assert z.namelist() == [PREFIX + REPORT]
-        assert z.read(PREFIX + REPORT) == open(os.path.join(ROOT, "mod", "completion_tracker", REPORT), "rb").read()
+        assert z.namelist() == [REPORT]
+        assert z.read(REPORT) == open(os.path.join(ROOT, "mod", "completion_tracker", REPORT), "rb").read()

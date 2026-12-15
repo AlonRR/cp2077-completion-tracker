@@ -39,8 +39,12 @@ def spam(profile, n=300):
 LATE_ERROR = "[error] LATEERRORLINE a plugin failed\n" + "".join(f"quiet line {i}\n" for i in range(100))
 
 
-def run_report(tmp_path, with_desktop=True, with_exe=True, script_elsewhere=False, log_extra=None):
-    """Fake game tree plus a fake user profile; returns (report text, game root, profile, CompletedProcess)."""
+def run_report(tmp_path, with_desktop=True, with_exe=True, log_extra=None, elsewhere=None):
+    """Fake game tree plus a fake user profile; returns (report text, game root, profile, CompletedProcess).
+
+    elsewhere: None runs the script from our mod folder; "argument" runs it from another folder with the game root as
+    its argument; a function (game, tmp_path) -> str runs it from another folder and answers its prompt with that text.
+    """
     game = tmp_path / "Game (x86)"  # a space and parentheses, as Steam paths have
     profile = tmp_path / "profile"
     profile.mkdir()
@@ -72,14 +76,18 @@ def run_report(tmp_path, with_desktop=True, with_exe=True, script_elsewhere=Fals
         f"by {os.environ['USERNAME']}\n")
     put(game / MOD_REL / "completion_tracker.log", "mod log line\n")
     bat = game / MOD_REL / NAME
-    if script_elsewhere:
+    if elsewhere is not None:
         bat = tmp_path / "elsewhere" / NAME
         bat.parent.mkdir()
     shutil.copy(SRC, bat)
     env = {k: v for k, v in os.environ.items() if k.upper() not in ("ONEDRIVE", "ONEDRIVECONSUMER", "ONEDRIVECOMMERCIAL")}
     env["USERPROFILE"] = str(profile)
-    args = [str(game)] if script_elsewhere else []
-    r = subprocess.run(["cmd", "/c", str(bat), *args], input=b"\r\n", capture_output=True, env=env, timeout=180)
+    args = [str(game)] if elsewhere == "argument" else []
+    answers = elsewhere(game, tmp_path).encode("utf-8") if callable(elsewhere) else b""
+    # from a file, not a pipe: set /p reads a pipe in one block and drops every line after the first
+    put(tmp_path / "answers.txt", answers + b"\r\n")
+    with open(tmp_path / "answers.txt", "rb") as stdin:
+        r = subprocess.run(["cmd", "/c", str(bat), *args], stdin=stdin, capture_output=True, env=env, timeout=180)
     report = profile / "Desktop" / "CompletionTracker-report.txt"
     fallback = bat.parent / "CompletionTracker-report.txt"
     path = report if report.exists() else fallback
@@ -134,11 +142,13 @@ def test_report_survives_a_missing_game_and_a_missing_desktop(tmp_path):
     assert "Press any key" in r.stdout.decode(errors="replace")
 
 
-def test_report_zip_ships_the_script_inside_our_mod_folder(tmp_path):
-    # D70 (a), 15 Dec 2026: the script left the mod zip (Nexus quarantined 1.1.2 for it) for its own optional download,
-    # which installs it at the same path.
+def test_report_zip_holds_the_script_at_its_top_level(tmp_path):
+    # D70 (a), 15 Dec 2026: the script left the mod zip (Nexus quarantined 1.1.2 for it) for its own optional download.
+    # 15 Dec 2026, the user: the install path was too complicated; the script asks for the game folder instead, so the
+    # zip holds it at the top, to extract and run anywhere.
     with zipfile.ZipFile(bm.build_report(tmp_path / "out")) as z:
-        assert z.read(f"{MOD_REL}/{NAME}") == open(SRC, "rb").read()
+        assert z.namelist() == [NAME]
+        assert z.read(NAME) == open(SRC, "rb").read()
 
 
 def test_script_names_every_file_the_zip_packs(tmp_path):
@@ -175,7 +185,7 @@ def test_plugin_lines_are_capped_at_80_and_redacted(tmp_path):
 
 @needs_windows
 def test_game_root_argument_overrides_the_walk_up(tmp_path):
-    text, game, profile, r, path = run_report(tmp_path, script_elsewhere=True)
+    text, game, profile, r, path = run_report(tmp_path, elsewhere="argument")
     assert text is not None, r.stdout.decode(errors="replace")
     assert "Game folder found from: argument" in text
     assert re.search(r"Game exe: Notepad, FileVersion \d+\.\d+\.\d+\.\d+", text)
@@ -187,3 +197,29 @@ def test_late_errors_survive_the_cap(tmp_path):
     # Port session, 14 Dec 2026: a real log had 112 matching lines, so an error after the first 80 was dropped.
     text, game, profile, r, path = run_report(tmp_path, log_extra=lambda p: spam(p) + LATE_ERROR)
     assert "LATEERRORLINE" in text
+
+
+@needs_windows
+def test_a_pasted_game_folder_is_used(tmp_path):
+    # 15 Dec 2026, the user: run the script from anywhere, paste the game folder path, and it runs. Explorer's
+    # "Copy as path" gives the path in quotes.
+    text, game, profile, r, path = run_report(tmp_path, elsewhere=lambda g, t: f'"{g}"\r\n')
+    out = r.stdout.decode(errors="replace")
+    assert text is not None, out
+    assert "Paste your Cyberpunk 2077 game folder" in out
+    assert "Game folder found from: pasted path" in text
+    assert re.search(r"Game exe: Notepad, FileVersion \d+\.\d+\.\d+\.\d+", text)
+    assert re.search(r"init\.lua.*present", text)
+    assert str(game).lower() not in text.lower()
+
+
+@needs_windows
+def test_a_wrong_paste_is_asked_again_and_a_path_inside_the_game_works(tmp_path):
+    text, game, profile, r, path = run_report(
+        tmp_path,
+        elsewhere=lambda g, t: f"{t}\\nowhere\r\n{g}\\bin\\x64\\Cyberpunk2077.exe\r\n")
+    out = r.stdout.decode(errors="replace")
+    assert text is not None, out
+    assert "No Cyberpunk2077.exe found" in out
+    assert "Game folder found from: pasted path" in text
+    assert re.search(r"Game exe: Notepad, FileVersion \d+\.\d+\.\d+\.\d+", text)

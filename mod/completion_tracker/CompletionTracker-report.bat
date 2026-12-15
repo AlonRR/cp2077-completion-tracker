@@ -1,5 +1,6 @@
 @echo off
 rem Completion Tracker support report. Double-click it, then paste the text file it makes (or attach it) to your bug report.
+rem It can sit anywhere: if it is not inside the game folder, it asks you to paste the game folder's path.
 rem
 rem What it does: reads version numbers and the ends of a few log files, and writes ONE file,
 rem CompletionTracker-report.txt, on your Desktop (or in this folder if there is no Desktop).
@@ -11,7 +12,8 @@ set "HERE=%~dp0"
 set "PS=powershell -NoProfile -ExecutionPolicy Bypass -Command"
 
 rem --- Find the game folder: the first argument if given (CompletionTracker-report.bat "<game folder>"),
-rem     else walk up from this script until bin\x64\Cyberpunk2077.exe is there.
+rem     else walk up from this script until bin\x64\Cyberpunk2077.exe is there,
+rem     else ask for the game folder's path to be pasted (a path inside it, such as the exe's, works too).
 if "%~1"=="" goto walk
 set "GAME=%~1"
 set "FROM=argument"
@@ -19,13 +21,36 @@ goto found
 :walk
 set "FROM=script location"
 set "GAME=%HERE:~0,-1%"
+set "ONFAIL=ask"
 :up
 if exist "%GAME%\bin\x64\Cyberpunk2077.exe" goto found
 for %%I in ("%GAME%\..") do set "PARENT=%%~fI"
-if /i "%PARENT%"=="%GAME%" goto notfound
+if /i "%PARENT%"=="%GAME%" goto %ONFAIL%
 set "GAME=%PARENT%"
 goto up
+:ask
+echo.
+echo Paste your Cyberpunk 2077 game folder and press Enter (the folder with bin and r6 in it).
+echo   Steam: right-click the game, Manage, Browse local files, then copy the address bar.
+echo   GOG Galaxy: the game's settings button, Manage installation, Show folder.
+echo   Press Enter on an empty line to write the report without the game folder.
+set "TYPED="
+set /p "TYPED=Game folder: "
+if not defined TYPED goto notfound
+set "TYPED=%TYPED:"=%"
+if not defined TYPED goto notfound
+if "%TYPED:~-1%"=="\" set "TYPED=%TYPED:~0,-1%"
+set "GAME=%TYPED%"
+if not exist "%GAME%\" for %%I in ("%GAME%") do set "GAME=%%~dpI"
+if "%GAME:~-1%"=="\" set "GAME=%GAME:~0,-1%"
+set "FROM=pasted path"
+set "ONFAIL=retry"
+goto up
+:retry
+echo No Cyberpunk2077.exe found in or above that folder. Try again.
+goto ask
 :notfound
+set "FROM=not found"
 set "GAME=%HERE:~0,-1%"
 set "NOGAME=1"
 :found
@@ -43,7 +68,7 @@ if exist "%OUT%" del "%OUT%"
 >>"%OUT%" ver
 >>"%OUT%" echo Game folder found from: %FROM%
 if not exist "%GAME%\bin\x64\Cyberpunk2077.exe" if not defined NOGAME >>"%OUT%" echo NOTE: no bin\x64\Cyberpunk2077.exe in that folder, so everything below reads missing.
-if defined NOGAME >>"%OUT%" echo NOTE: no bin\x64\Cyberpunk2077.exe above this script, so everything below reads missing.
+if defined NOGAME >>"%OUT%" echo NOTE: no game folder above this script and none pasted, so everything below reads missing.
 >>"%OUT%" echo.
 
 >>"%OUT%" echo == Versions ==
