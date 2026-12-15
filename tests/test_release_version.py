@@ -7,7 +7,7 @@ import re
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent.parent
-RELEASE = "1.2.0"
+RELEASE = "1.2.1"
 
 
 def plugin_semver():

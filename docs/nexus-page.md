@@ -8,8 +8,8 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.2.0 (the plugin reports 1.2.0 to RED4ext)
-- **Game version:** 2.51 (1.2.0); 2.5 (1.1.4, kept as a second main file, D65 (a))
+- **Version:** 1.2.1 (the plugin reports 1.2.1 to RED4ext)
+- **Game version:** 2.51 (1.2.1); 2.5 (1.1.4, kept as a second main file, D65 (a))
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
 - **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the
@@ -38,10 +38,15 @@ the Load Game screen.
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
 
+**New in 1.2.1**
+
+- The RED4ext plugin is back for game version 2.51: saves made before you installed the mod show their figures on the
+  Load Game screen again.
+
 **New in 1.2.0**
 
 - Works on game version 2.51. Still on 2.5? Use 1.1.4 from the Files tab.
-- 1.2.0 does not include the RED4ext plugin yet (see "Old saves"); it returns in 1.2.1.
+- 1.2.0 did not include the RED4ext plugin yet; it returned in 1.2.1.
 - On the Load Game screen, a message such as "No completion figures for this save" now wraps inside the panel
   instead of running past its edge at some resolutions. 1.1.4 brings the same fix to game 2.5.
 
@@ -75,20 +80,17 @@ the Load Game screen.
 
 Every save made with the mod installed carries its figures. Saves made before you installed it are read by the included
 RED4ext plugin when you select them on the Load Game screen: read only, in well under a second, and nothing is written to
-your saves. Without the plugin those saves show a dash until loaded and saved once.
-
-1.2.0, for game 2.51, does not include the plugin yet: the plugin's toolkit has no 2.51 support released. Until
-1.2.1, a save made before you installed the mod shows its figures once you have loaded it and saved again. The journal
-tab and every save made with the mod installed work as usual.
+your saves. Without the plugin (for example when RED4ext skips it after a game patch) those saves show a dash until
+loaded and saved once.
 
 **Compatibility**
 
-- 1.2.0 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
+- 1.2.1 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
   RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
 - 1.1.4 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
   main files on the Files tab; pick the one for your game version.
-- The RED4ext plugin is built for one game version (1.1.4 includes it; 1.2.0 does not yet). After a game patch RED4ext skips it until an update is out; the rest
-  of the mod keeps working.
+- The RED4ext plugin is built for one game version (1.1.4 for game 2.5, 1.2.1 for game 2.51). After a game patch RED4ext skips it until an update is out; the rest of the
+  mod keeps working.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
 **Install**
