@@ -36,7 +36,16 @@ public func CTSetText(text: String) {
   inkTextRef.SetText(this.m_counter, text);
 }
 
-// D62 (a): the tick icon covers the start of the percentage; SidecarStore.DumpTree logs the layout around this widget.
+// D62 (a): the counter's text starts at 84, clear of the icon, and grows to the right (anchored by its left edge).
+@addMethod(QuestListFilterButtonController)
+public func CTPlaceCounter() {
+  let counter = inkWidgetRef.Get(this.m_counter);
+  counter.SetAnchor(inkEAnchor.CenterLeft);
+  counter.SetAnchorPoint(new Vector2(0.0, 0.5));
+  counter.SetMargin(new inkMargin(84.0, 0.0, 0.0, 0.0));
+}
+
+// D62 (a): the tick icon covered the start of the percentage; SidecarStore.DumpTree logs the layout around this widget.
 @addMethod(QuestListFilterButtonController)
 public func CTCounterWidget() -> ref<inkWidget> {
   return inkWidgetRef.Get(this.m_counter);
@@ -93,6 +102,10 @@ protected cb func OnCTTabSpawned(widget: ref<inkWidget>, userData: ref<IScriptab
   widget.RegisterToCallback(n"OnRelease", this, n"OnFilterReleased");
   ctrl.SetData(QuestListItemType.Finished);  // the icon of the completed-quests filter
   ctrl.SetCounter(1);
+  // D62 (a): room for "100.0%" right of the tick icon. The game's button is 177 wide with its counter centred at 112, so a
+  // percentage ran over the icon (which ends at 72); ours is 50 wider and starts the text at 84 (load test 22a layout).
+  widget.SetWidth(227.0);
+  ctrl.CTPlaceCounter();
   ctrl.m_filterType = this.CTTabListFilter();
   this.m_ctTabCtrl = ctrl;
   this.m_ctTabWidget = widget;
