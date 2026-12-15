@@ -683,3 +683,14 @@ def test_the_load_row_logs_what_it_wrote_and_what_the_game_left_there():
     assert "CTDumpOnce(this)" in body              # the ink layout around m_type, once
     dump = func_body(ls, "CTDumpStructure")
     assert "GetParentWidget()" in dump and "GetNumChildren()" in dump and "GetWidgetByIndex(" in dump
+
+
+def test_tab_button_layout_is_dumped_once_when_the_tab_is_shown():
+    # D62 (a), 15 Dec 2026: the tick icon covers the tab's percentage; the fix needs the button's measured layout first.
+    text = strip_comments(reds("JournalTab.reds"))
+    assert re.search(r"@addMethod\(QuestListFilterButtonController\)\s*public func CTCounterWidget\(\)", text)
+    show = text[text.index("private func CTShow("):]
+    show = show[:show.index("\n}\n")]
+    assert 'DumpTree("tabdump", this.m_ctTabCtrl.CTCounterWidget())' in show
+    assert re.search(r"public func DumpTree\(tag: String, widget: ref<inkWidget>\)", strip_comments(reds("SidecarStore.reds")))
+    assert re.search(r"m_ctTabDumped", text), "dumped once per journal, not on every show"
