@@ -42,6 +42,8 @@ the Load Game screen.
 
 - A support report script: if the mod doesn't work for you, double-click it and paste the file it writes (see "If it
   doesn't work" below).
+- The journal tab's percentage no longer runs under its tick icon: the tab is a little wider and the figure starts after
+  the icon.
 
 **New in 1.1.1**
 
