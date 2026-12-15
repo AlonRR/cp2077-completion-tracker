@@ -137,6 +137,9 @@ public func CTStartPoll() -> Bool {
 @addMethod(LoadGameMenuGameController)
 protected cb func OnCTPoll(proxy: ref<inkAnimProxy>) -> Bool {
   let store = SidecarStore.Get();
+  if IsDefined(store) && !store.IsCurrentMenu(this) {
+    return true;  // a closed menu's fade: its chain ends here, the open menu's chain is the store's only one
+  }
   if IsDefined(store) && store.PollTick() {
     if !this.CTStartPoll() {
       store.StopPolling();

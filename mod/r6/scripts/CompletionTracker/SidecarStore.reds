@@ -144,6 +144,12 @@ public class SidecarStore extends ScriptableService {
     this.ShowFor(null, null);
   }
 
+  // The menu whose chain may poll: Reload clears m_polling at each open, so an older menu's fade still in flight must not
+  // tick the shared state or restart itself beside the new menu's chain.
+  public func IsCurrentMenu(menu: ref<LoadGameMenuGameController>) -> Bool {
+    return IsDefined(this.m_menu) && this.m_menu == menu;
+  }
+
   private func RefreshPanelVisibility() {
     if IsDefined(this.m_panel) {
       this.m_panel.Root().SetVisible(this.m_showOnLoadScreen);

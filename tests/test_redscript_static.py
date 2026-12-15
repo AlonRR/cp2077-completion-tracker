@@ -765,3 +765,17 @@ def test_the_plugin_worker_runs_at_background_priority():
     main = strip_comments((ROOT / "native" / "plugin" / "Main.cpp").read_text(encoding="utf-8"))
     start = main.index("void WorkerLoop()")
     assert "THREAD_MODE_BACKGROUND_BEGIN" in main[start:start + 400]
+
+
+# ---- a poll chain of a closed menu must end, not run beside the new menu's chain (docs/research/loadgame-slow-list.md) ----
+
+def test_a_stale_menus_poll_chain_ends_and_leaves_the_store_alone():
+    # Reload (every menu open) clears m_polling, so a new chain may start while an old menu's chain still has a fade in
+    # flight; the old chain then ticked the shared store too, and its end cleared m_polling under the live chain. The chain
+    # carries its menu: only the store's current menu may tick or restart it.
+    ls = strip_comments(reds("LoadScreen.reds"))
+    store = strip_comments(reds("SidecarStore.reds"))
+    poll = func_body(ls, "OnCTPoll")
+    assert "IsCurrentMenu(this)" in poll
+    assert poll.index("IsCurrentMenu(this)") < poll.index("PollTick(")
+    assert re.search(r"public func IsCurrentMenu\(menu: ref<LoadGameMenuGameController>\) -> Bool", store)
