@@ -154,3 +154,8 @@ vehicle offers in the total, Count mod quests in the total.
   1.1.3 (312dc0e) could not be load tested on 2.5. It was compared byte by byte with rc2 (627e978, load test 22b pass):
   the mod zip lacks only the report `.bat`; every redscript and Lua file is identical; the DLL differs in 7 bytes, its
   semver constant and two build timestamps. Not covered: RED4ext reporting the new version in its log.
+- **Uploaded 15 Dec 2026 (A71):** the mod's version and description saved as 1.1.3 (New in 1.1.3, the "If it doesn't
+  work" section pointing to the optional file); `CompletionTracker-1.1.3.zip` (sha256 d4ba88f1...0b23, built at 312dc0e,
+  tag `v1.1.3`) uploaded as an update of the quarantined 1.1.2 file, which was archived, as Main and primary;
+  `CompletionTracker-report-script-1.1.3.zip` (sha256 7141524f...a649) added as the Optional file "Completion Tracker
+  report script". Both files were in Nexus's virus scan when uploaded.
