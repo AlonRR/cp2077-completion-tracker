@@ -137,3 +137,15 @@ Reading it: slow open with `win_max_us` small and `running=0`, `queued=0`, `jobs
 above 1, or not 0 after `screen close`: chains stack. `showfor calls` / `row fills` jumping by thousands a second: our per-event
 work. No `tick` lines at all while the screen is open: the CET frame loop (and so the game's script thread) is not running, which
 points at the engine.
+
+## Load test 29: the slow opens were not ours (15 Dec 2026)
+
+The diagnostic build (diag1, branch `loadgame-diag` at 1e797ed) ran 27 opens in two sessions. Session 21: 24 opens, 0
+slow; chains live never above 1 and 0 after each close; the longest native call 781 us, the longest lock wait 1 us.
+Session 22: opens 2 and 3 were slow, because the whole game had dropped from about 130 to 2 fps 22 s into open 1,
+with no key pressed, and stayed there until it closed. Every one of that session's 194 plugin log lines shows 0
+RequestScan calls, 0 jobs, 0 queued and 0 worker time, and chains live stays at 0 (checked in the trimmed logs). The
+test install's own frame log has spells of 2 fps lasting 30 s or more on 15 days back to 27 Oct, before the plugin
+existed (5 Dec), and in exactly today's slow sessions. So the slow list of load tests 27 and 28 was the install's
+older whole-game slowdown, cause unknown, not the plugin or the scripts. The settle delay, the dropping of stale reads
+and the poll chain ending with its menu stay in 1.2.1: each stops real extra work, though none was the cause here.
