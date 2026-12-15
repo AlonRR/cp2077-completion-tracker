@@ -140,3 +140,9 @@ vehicle offers in the total, Count mod quests in the total.
   `v112-load-game` (thumbnail) and `v112-journal-tab`, and the three 1.1.1 images were deleted (their files stay in
   `out/nexus-shots/`). The first 1.1.2 candidate (f22be61) was held back under D47: its release shot showed the tab's
   tick icon over the percentage (fixed in 627e978, load test 22b).
+- **1.1.2 quarantined (15 Dec 2026):** Nexus's automated safety check quarantined file 191662 (API file id 8535594)
+  right after upload, so it cannot be downloaded until a moderator reviews it. VirusTotal: 0 of 66 engines flag the
+  zip; its behaviour tags (macro-powershell, obfuscated, calls-wmi) come from `CompletionTracker-report.bat`, which runs
+  PowerShell inline. 1.1.1 shipped the same DLL and passed, so the script file type is the likely trigger. Nexus asks
+  that a quarantined file is not deleted (it breaks version history); a review is asked for by email to Nexus support
+  with the mod link and, for compiled code, the source link and build steps. Fix decided under D70.
