@@ -74,3 +74,20 @@ Whether its scripts compile under the official compiler can only be learned by r
 - Blocker: RedData 0.11.1 and RedFileSystem 0.16.1 declare the 2.5 exe (3.0.88.46235), so RED4ext 1.32.0 refuses
   them, and `SidecarStore.reds` imports both. RED4ext's 2.51 release is from 14 Dec 2026; both dependencies last
   released on 4 Dec. If they stall, the plugin could take over the sidecar reads and writes instead.
+
+## Load test 24: the 2.51 plugin ends the game at startup (15 Dec 2026)
+
+1.2.0 (b54789a, branch `release-1.2.0`) loaded on 2.51 with RedData 0.12.0 and RedFileSystem 0.17.0, then the game
+closed before the menu: "CompletionTracker: Address Resolver - Failed to find the address for the hash (4201325776)".
+Measured by the port session:
+
+- The hash is `CGlobalFunction_ctor` (0xFA6B24D0) from the RED4ext.SDK's `AddressHashes.hpp` at our pin a34f0ad
+  (13 Nov). It is in 2.5's `bin/x64/cyberpunk2077_addresses.json` and not in 2.51's. Two more SDK hashes in the DLL are
+  gone too: the memory-free function at hash 0x33421332 and `Memory_PoolStorage_OOM` (0xD54F163A). None comes from our code.
+- SDK main (73092eaa, 1.1.0) and the head of PR 246 still lack them. PR 241 (open), commit b7dcc740, has all 126 hashes
+  present in 2.51's file; RedData 0.12.0 was built on it. It also changes JobQueue, DynArray, CString, Handle and the
+  allocators, and is an unmerged outside contribution, so its diff is read before building on it.
+- Not yet known: whether the save structures the plugin reads changed in 2.51.
+
+Lesson: declaring the new runtime is not enough. Before a plugin build goes to a load test, every SDK address hash that
+occurs in the DLL must be a key in the target game's `cyberpunk2077_addresses.json`.
