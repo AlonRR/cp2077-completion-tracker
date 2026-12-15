@@ -30,6 +30,9 @@ protected cb func OnInitialize() -> Bool {
     root.Reparent(this.GetRootCompoundWidget());
     this.m_ctPanel = panel;
     store.SetPanel(panel, this);
+    if inkWidgetRef.IsValid(this.m_gogButtonWidgetRef) {
+      inkWidgetRef.RegisterToCallback(this.m_gogButtonWidgetRef, n"OnHoverOver", this, n"OnCTGogHover");
+    }
   }
   return result;
 }
@@ -191,11 +194,26 @@ public func CTMetadata() -> ref<SaveMetadataInfo> {
 protected cb func OnButtonStateChanged(controller: wref<inkButtonController>, oldState: inkEButtonState, newState: inkEButtonState) -> Bool {
   let result = wrappedMethod(controller, oldState, newState);
   let item = this as LoadListItem;
-  if IsDefined(item) && Equals(newState, inkEButtonState.Hover) {
+  if Equals(newState, inkEButtonState.Hover) {
     let store = SidecarStore.Get();
     if IsDefined(store) {
-      store.ShowFor(item.CTMetadata(), item);
+      if IsDefined(item) {
+        store.ShowFor(item.CTMetadata(), item);
+      } else {
+        // A lifepath group header (LoadListGroup) is no save: the panel empties as at open, not keeping the last save's figures.
+        store.ShowFor(null, null);
+      }
     }
   }
   return result;
+}
+
+// The Cross Progression button is no list row at all: hovering it empties the panel the same way.
+@addMethod(LoadGameMenuGameController)
+protected cb func OnCTGogHover(evt: ref<inkPointerEvent>) -> Bool {
+  let store = SidecarStore.Get();
+  if IsDefined(store) {
+    store.ShowFor(null, null);
+  }
+  return false;
 }

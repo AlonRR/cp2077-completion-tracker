@@ -803,3 +803,23 @@ def test_the_screen_open_close_and_chain_counts_are_wired():
     poll = func_body(ls, "OnCTPoll")
     assert poll.index("DiagChain(-1)") < poll.index("IsCurrentMenu(")  # a stale chain's end is counted too
     assert "DiagRow()" in func_body(ls, "CTUpdateRow")
+
+
+# --- load test 30 of 1.2.1 rc3: the panel on rows that are not saves ----------------------------------------------------
+
+def test_a_highlighted_row_that_is_not_a_save_clears_the_panel():
+    # a lifepath group header (LoadListGroup) is an AnimatedListItemController but not a LoadListItem: its highlight must
+    # empty the panel, as at open (ShowFor(null, null)), not leave the previous save's figures
+    ls = strip_comments(reds("LoadScreen.reds"))
+    body = func_body(ls, "OnButtonStateChanged")
+    assert "this as LoadListItem" in body
+    assert re.search(r"Equals\(newState, inkEButtonState\.Hover\)[^}]*\}\s*else\s*\{[^}]*ShowFor\(null, null\)", body, re.S) or \
+        re.search(r"!IsDefined\(item\)[^}]*ShowFor\(null, null\)", body, re.S), body
+
+
+def test_the_cross_progression_button_clears_the_panel_when_hovered():
+    ls = strip_comments(reds("LoadScreen.reds"))
+    init = func_body(ls, "OnInitialize")
+    assert "m_gogButtonWidgetRef" in init and 'n"OnHoverOver"' in init
+    assert "ShowFor(null, null)" in func_body(ls, "OnCTGogHover")
+
