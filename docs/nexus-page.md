@@ -162,3 +162,5 @@ vehicle offers in the total, Count mod quests in the total.
 - **Scan result (15 Dec 2026, 15:07):** the 1.1.3 main file passed Nexus's scan and is downloadable as file id 191707;
   the optional report-script file was quarantined, as the bare `.bat` was expected to be. A review is asked of Nexus
   support by email (T75); until then the page's GitHub link is the script's source.
+- **Review asked (T75, 15 Dec 2026, 13:33 UTC):** the email to Nexus support asking for a review of the quarantined
+  report-script file was sent with the drafted text. D77 (a): nothing on the page changes while it waits.
