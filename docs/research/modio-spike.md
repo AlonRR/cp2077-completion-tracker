@@ -103,3 +103,17 @@ both `r6/scripts/` and `scripts/` layouts. It writes no `r6/cache` and no log be
 nothing. The install's `engine/tools/scc.exe` sits beside `scc_lib.dll`, redscript's replacement, so running it would
 only repeat the redscript check. The only remaining check of the official compiler is mod.io's cloud compile on upload.
 The game folder was unchanged (file lists and mtimes compared before and after).
+
+## mod.io cloud cook (D52, uploaded 14 Dec 2026, read 16 Dec 2026)
+
+The edition went up as a private test mod, "Completion Tracker (test build)", source file
+`completiontracker-modio-test-0-laun.zip` (0.1.0, 13.79 KB). Cloud Cooking reported "Successful" on all five
+platforms (Windows, Mac, PlayStation 5, XBOX Series X/S, Nintendo Switch 2), each with a cook time of 1-2 s and a
+total job time of 8-11 s. "View details" shows only timings: no compiler output, warnings or log. The cooks had finished
+by 15 Dec; the admin page's "5 platforms pending" next to "Mod status: Pending" is the mod's review state, not the cook,
+and the hourly check read it as "still queued" for a day until a mod.io notification ("processed 5 times") showed
+otherwise.
+
+What it proves is open: REDmod's local `validate-mod-scripts` also reported success on a deliberately broken copy, and a
+1 s cook with no output does not show that the scripts were compiled. Only a control can tell: the same upload with a
+deliberate compile error, which should fail if the cloud compiles scripts.
