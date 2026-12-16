@@ -241,3 +241,10 @@ compile ("Could not find valid function 'wrappedMethod'"), and published mod.io 
 own name inside `@wrapMethod`, as this edition does; that it runs the original is still to be seen in game. Open for
 the load test: whether `-LoadScriptMods` works (the string is not in the exe in plain text), and how a patch compiled
 against the game's blob behaves on an install running redscript's modded blob.
+
+Local load test 1 (port session, 16 Dec 2026, one launch): the two compiled files in `r6/c77`, the Nexus edition set
+aside, `-skipStartScreen -LoadScriptMods`. No crash, but no Completion tab either: the journal showed the game's four
+filters only, so nothing shows the patch was loaded, and the wrapper question stays open. The 2.51 exe holds
+`skipStartScreen` and `scriptsBlobPath` in plain text but not `LoadScriptMods` or a `c77` path; it does hold a loader
+for mod.io script blobs. Two candidates, not yet separated: 2.51 ignores the option, or the patch is dropped because
+RED4ext points the game at redscript's modded blob. Next: one launch without the mod loaders.
