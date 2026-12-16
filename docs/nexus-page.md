@@ -204,8 +204,11 @@ vehicle offers in the total, Count mod quests in the total.
   256b9c5 (rebased onto main later with page-doc changes only). Passed: the address check, loading (19 plugins,
   redscript 0 errors, journal 82 of 343), reads becoming row figures (about 1.1 s), figures kept on reopening, a
   lifepath header and the Cross Progression button emptying the panel (by mouse and keyboard), a save's figures coming
-  back after a header, a count switch dropping the kept reads, and rc3's opening speed and held-Down scrolling. Not
-  run: pad focus on Cross Progression (no gamepad in an automated run). A save overwritten in play (D90 (a)) passed
+  back after a header, a count switch dropping the kept reads, and rc3's opening speed and held-Down scrolling. Pad
+  focus (D91 (b), the user on an Xbox 360 pad, 16 Dec): a row, Cross Progression, a row again and both lifepath
+  headers all behave as by mouse, and the pad reaches the button and the headers. The game's "Logged in" box stayed
+  open after the button step; that is the GOG popup, which the game opens and closes only on a press
+  (`GogLogin` in loadGameMenu.script), and our hover callback never touches it. A save overwritten in play (D90 (a)) passed
   on a throwaway save the port session made: the row and panel showed the new figures from the first frame. A
   plugin read is matched on play time, row key and the save's write time together, so an overwritten slot reads
   again (static test).
