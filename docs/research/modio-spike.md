@@ -233,3 +233,11 @@ same compile has to be run once against the real install (the port session) befo
 Unchanged by the port: the Load Game panel, the settings, the live update, the per-category bars and the failed line
 (see "Lost or approximated" above). Added by the port: nothing is lost; `private` on added fields and `abstract` on
 helper classes are gone, which only widens what other mods could reach.
+
+Real-install compile (port session, 16 Dec 2026): fe195bd compiles clean against the 2.51 install's own blob with
+`validate-mod-scripts` (exit 0, no "illegal use of function", no errors or warnings; final.redscripts 61103 bytes,
+sha256 e1da5bc0...19d7). The control with a stray `}}}` in Count.script exits 32. `wrappedMethod(...)` does not
+compile ("Could not find valid function 'wrappedMethod'"), and published mod.io mods call the original by the method's
+own name inside `@wrapMethod`, as this edition does; that it runs the original is still to be seen in game. Open for
+the load test: whether `-LoadScriptMods` works (the string is not in the exe in plain text), and how a patch compiled
+against the game's blob behaves on an install running redscript's modded blob.
