@@ -200,3 +200,10 @@ vehicle offers in the total, Count mod quests in the total.
   `<game>`, and no user or machine name was in the report. It also showed a fault: the report went to
   `%USERPROFILE%\Desktop`, not the Desktop Explorer shows (the personal OneDrive's), because a signed-in work OneDrive
   set `%OneDrive%` to a folder with no Desktop. Fixed the same day: the script asks Windows for its Desktop folder.
+- **Load test 31 (1.2.1 rc4, 16 Dec 2026):** zip `CompletionTracker-1.2.1.zip` sha256 8957b2de...fd98f, 17 files, at
+  256b9c5 (rebased onto main later with page-doc changes only). Passed: the address check, loading (19 plugins,
+  redscript 0 errors, journal 82 of 343), reads becoming row figures (about 1.1 s), figures kept on reopening, a
+  lifepath header and the Cross Progression button emptying the panel (by mouse and keyboard), a save's figures coming
+  back after a header, a count switch dropping the kept reads, and rc3's opening speed and held-Down scrolling. Not
+  run: pad focus on Cross Progression (no gamepad in an automated run) and a save overwritten in play (it would
+  overwrite one of the user's saves).
