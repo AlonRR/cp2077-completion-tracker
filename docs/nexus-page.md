@@ -192,3 +192,7 @@ vehicle offers in the total, Count mod quests in the total.
   quarantined file puts a warning on the whole mod's page, so the optional Nexus file was taken off and "If it doesn't
   work" links to `mod/completion_tracker/CompletionTracker-report.bat` on GitHub instead. The support review (D77) and its
   follow-up were dropped with it.
+- **Report script run on a real install (T87, 16 Dec 2026):** copied to a Desktop outside the game folder, it asked for
+  the folder, took the pasted path ("Game folder found from: pasted path") and read every version, all 15 mod files
+  (the RED4ext plugin missing, as 1.2.0 ships without it) and the RED4ext, redscript and CET logs. Game paths showed as
+  `<game>`, and no user or machine name was in the report.
