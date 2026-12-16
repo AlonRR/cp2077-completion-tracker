@@ -42,6 +42,9 @@ the Load Game screen.
 
 - The RED4ext plugin is back for game version 2.51: saves made before you installed the mod show their figures on the
   Load Game screen again.
+- On the Load Game screen, a lifepath heading or the Cross Progression button now empties the panel instead of leaving
+  the last save's figures.
+- Changing the vehicle offers setting now updates the Load Game screen's figures too.
 
 **New in 1.2.0**
 
@@ -212,3 +215,8 @@ vehicle offers in the total, Count mod quests in the total.
   on a throwaway save the port session made: the row and panel showed the new figures from the first frame. A
   plugin read is matched on play time, row key and the save's write time together, so an overwritten slot reads
   again (static test).
+- **1.2.1 uploaded (A89, 16 Dec 2026):** the load-tested zip (sha256 8957b2de...fd98f) went up as file 192099, an update
+  of "Completion Tracker (game 2.51)" 1.2.0 (191750, archived), still the primary main file, with the mod version
+  set to 1.2.1. File description and changelog are the "New in 1.2.1" lines above; the live description got the same
+  section, "1.2.0 did not" in its 1.2.0 notes, the plugin line in Compatibility, and lost the 1.2.0 paragraph under
+  "Old saves". The page read "Safe to use" afterwards.
