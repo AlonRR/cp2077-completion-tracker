@@ -177,11 +177,10 @@ private function CTLBuild()
 	{
 		return;
 	}
-	list = CTLCategoryList.Create( 1420.0 );
+	list = CTLCategoryList.Create( root, 1420.0 );
 	listRoot = list.Root();
 	listRoot.SetAnchor( inkEAnchor.TopLeft );
 	listRoot.SetMargin( inkMargin( 351.0, 420.0, 0.0, 0.0 ) );
-	listRoot.Reparent( root );
 	hits = list.Hits();
 	i = 0;
 	while( i < hits.Size() )
@@ -191,11 +190,10 @@ private function CTLBuild()
 		hits[ i ].RegisterToCallback( 'OnRelease', this, 'OnCTLRowRelease' );
 		i += 1;
 	}
-	view = CTLDetailsView.Create( 1605.0 );
+	view = CTLDetailsView.Create( root, 1605.0 );
 	viewRoot = view.Root();
 	viewRoot.SetAnchor( inkEAnchor.TopLeft );
 	viewRoot.SetMargin( inkMargin( 1965.0, 300.0, 0.0, 0.0 ) );
-	viewRoot.Reparent( root );
 	m_ctlList = list;
 	m_ctlView = view;
 }

@@ -253,7 +253,8 @@ def test_the_fields_are_declared_with_let_under_addfield():
 
 def test_wrapped_methods_carry_no_modifier_and_call_the_original_by_name():
     """After @wrapMethod the official compiler takes `function` or `event` with no `private` or `protected`, and has no
-    `wrappedMethod`: the wrapper calls the method by its own name."""
+    `wrappedMethod`, so the wrapper calls the method by its own name. That it compiles is measured; that the game then runs
+    the original there, and does not re-enter the wrapper, is NOT: the load test must show it (docs/research/modio-spike.md)."""
     code = edition_code()
     wraps = re.findall(r"^@wrapMethod\(\s*\w+\s*\)\n(\w+)\s+(\w+)\(([^)]*)\)\s*\n\{\n(.*?)\n\}", code, re.M | re.S)
     assert len(wraps) >= 5, wraps
@@ -267,3 +268,15 @@ def test_names_the_compiler_reserves_are_not_used_as_identifiers():
     code = edition_code()
     assert not re.search(r"\b(var|,|\()\s*(quest|name)\s*:", code), "reserved identifier used"
     assert not re.search(r"\bvar\s+(quest|name)\b", code)
+
+
+def test_every_new_widget_is_given_a_parent_where_it_is_made():
+    """The game's syntax refuses a strong handle to a widget in a field, so a field holds it weak: a widget made with `new`
+    and only held by a local is freed when its function returns. Each is reparented in the function that makes it."""
+    code = edition_code()
+    made = list(re.finditer(r"(\w+)\s*=\s*new\s+ink(Canvas|Rectangle|Text)\s*;", code))
+    assert len(made) >= 4, "no widgets made: a check on nothing proves nothing"
+    for m in made:
+        rest = code[m.end():]
+        body = rest.split("\n\t}\n", 1)[0]
+        assert re.search(r"\b" + m.group(1) + r"\.Reparent\(", body), "%s is never reparented where it is made" % m.group(1)

@@ -34,7 +34,7 @@ class CTLStyle
 		var t : inkText;
 		t = new inkText;
 		t.SetName( widgetName );
-		t.SetFontFamily( "base/gameplay/gui/fonts/raj/raj.inkfontfamily" );
+		t.SetFontFamily( "base\gameplay\gui\fonts\raj\raj.inkfontfamily" );
 		t.SetFontStyle( 'Medium' );
 		t.SetFontSize( size );
 		t.SetAnchor( inkEAnchor.TopLeft );
@@ -59,11 +59,11 @@ class CTLCategoryList
 	private var m_selected : Int32;
 	private var m_hovered : Int32;
 
-	public static function Create( width : Float ) : CTLCategoryList
+	public static function Create( parent : inkCompoundWidget, width : Float ) : CTLCategoryList
 	{
 		var list : CTLCategoryList;
 		list = new CTLCategoryList;
-		list.Init( width );
+		list.Init( parent, width );
 		return list;
 	}
 
@@ -77,7 +77,7 @@ class CTLCategoryList
 		return m_hits;
 	}
 
-	private function Init( width : Float )
+	private function Init( parent : inkCompoundWidget, width : Float )
 	{
 		var root : inkCanvas;
 		var names : array< String >;
@@ -94,6 +94,7 @@ class CTLCategoryList
 		root = new inkCanvas;
 		root.SetName( 'ctlCategoryList' );
 		m_root = root;
+		root.Reparent( parent );	// the parent holds the canvas: a field may only hold a widget weak
 		names = CTLCount.CategoryNames();
 		i = 0;
 		while( i < names.Size() )
@@ -268,11 +269,11 @@ class CTLDetailsView
 	private var m_bar : weak< inkRectangle >;
 	private var m_width : Float;
 
-	public static function Create( width : Float ) : CTLDetailsView
+	public static function Create( parent : inkCompoundWidget, width : Float ) : CTLDetailsView
 	{
 		var view : CTLDetailsView;
 		view = new CTLDetailsView;
-		view.Init( width );
+		view.Init( parent, width );
 		return view;
 	}
 
@@ -281,7 +282,7 @@ class CTLDetailsView
 		return m_root;
 	}
 
-	private function Init( width : Float )
+	private function Init( parent : inkCompoundWidget, width : Float )
 	{
 		var root : inkCanvas;
 		var h : Float;
@@ -292,6 +293,7 @@ class CTLDetailsView
 		root = new inkCanvas;
 		root.SetName( 'ctlDetails' );
 		m_root = root;
+		root.Reparent( parent );	// the parent holds the canvas: a field may only hold a widget weak
 		h = 520.0;
 		root.SetSize( Vector2( width, h ) );
 		fill = CTLStyle.Rect( root, 'fill', 'MainColors.FaintBlue', 1.0 );
