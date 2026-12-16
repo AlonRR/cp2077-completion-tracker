@@ -134,3 +134,12 @@ The next block is approval: subscribing on the website fails with error 15020 ("
 all five platform files (0.1.0) show "Pending approval", virus scans passed, Publish is greyed out. mod.io's docs say
 only the game's admins change a mod's status, so an in-game test of the cooked build waits for CD PROJEKT RED's
 approval (measured by the port session, signed in as the owner).
+
+REDmod compiles only `.script` files (port session, 16 Dec 2026). With `validate-mod-scripts`, a `.reds` mod, good or
+broken, exits 0 with nothing compiled. Renamed to `.script`, both copies fail with 10 errors from REDmod's own compiler
+(REDscript Compiler v1.2.2): `ref<...>` types, `public static func`, `@addField` followed by `private let`. Two
+published mod.io mods compile clean and write `r6/cache/final.redscripts` and `.h64`. Their syntax is the game's own
+(`function`, `let x: weak<T>;` under `@addField`, `@wrapMethod(Class) function Name( a : T )`), as in
+`tools/redmod/scripts`. So the uploaded 0.1.0 (only `.reds`) most likely compiled nothing, and its approval would
+install nothing that runs: the edition needs a port to `.script` syntax first. A compiled port can be load tested
+without approval (the official guide: compiled files in `<game>/r6/c77`, game started with `-LoadScriptMods`).
