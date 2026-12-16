@@ -7,15 +7,15 @@ compiler accepts it is **not known** until REDmod runs it (the port session has 
 
 ## What it is
 
-`modio/CompletionTracker/` mirrors a REDmod mod: `info.json` and `r6/scripts/CompletionTrackerLite/*.reds`.
+`modio/CompletionTracker/` mirrors a REDmod mod: `info.json` and `r6/scripts/CompletionTrackerLite/*.script` (written first as `.reds`, ported to the game's own `.script` syntax on 16 Dec 2026: see the last section).
 
 | File | Job |
 |---|---|
-| `Count.reds` | Walks the journal's `quests` and `ep1/quests` folders with `GameInstance.GetJournalManager`, classifies each quest by path with `count.lua`'s rules, in the same order, and adds it up. |
-| `Vanilla.reds` | The 418 vanilla quest paths as string arrays (generated from `vanilla_quests.lua` by `scripts/build_modio_vanilla.py`). |
-| `Format.reds` | Figures and text (percent, `done/total`, "x of y (n failed)"), cut down from the Nexus edition. |
-| `View.reds` | Category rows and one pane, from vanilla `ink*` widgets bound to the game's colour theme. |
-| `Tab.reds` | The hooks on `questLogGameController` and `QuestListFilterButtonController` (the game's own scripts): the tab in the filter row, A/D and click selection, mouse hover, up/down. |
+| `Count.script` | Walks the journal's `quests` and `ep1/quests` folders with `GameInstance.GetJournalManager`, classifies each quest by path with `count.lua`'s rules, in the same order, and adds it up. |
+| `Vanilla.script` | The 418 vanilla quest paths as strings of paths between "|" bars (generated from `vanilla_quests.lua` by `scripts/build_modio_vanilla.py`). |
+| `Format.script` | Figures and text (percent, `done/total`, "x of y (n failed)"), cut down from the Nexus edition. |
+| `View.script` | Category rows and one pane, from vanilla `ink*` widgets bound to the game's colour theme. |
+| `Tab.script` | The hooks on `questLogGameController` and `QuestListFilterButtonController` (the game's own scripts): the tab in the filter row, A/D and click selection, mouse hover, up/down. |
 
 Nothing is stored: no settings file, sidecar, storage or JSON. The count is taken when the tab is spawned and each
 time it is selected.
@@ -143,3 +143,93 @@ published mod.io mods compile clean and write `r6/cache/final.redscripts` and `.
 `tools/redmod/scripts`. So the uploaded 0.1.0 (only `.reds`) most likely compiled nothing, and its approval would
 install nothing that runs: the edition needs a port to `.script` syntax first. A compiled port can be load tested
 without approval (the official guide: compiled files in `<game>/r6/c77`, game started with `-LoadScriptMods`).
+
+## The port to `.script` (16 Dec 2026)
+
+The five files are now `.script` and compile with REDmod's own compiler (REDscript Compiler v1.2.2) to exit 0, 0 errors,
+writing `r6/cache/final.redscripts` and `final.redscripts.h64` in the mod folder; the same folder with one stray `}`
+exits 32 with a syntax error (the control, run after every compile). What this does **not** show is in "Not shown" below.
+
+### How it was compiled, with no game folder
+
+A copy of the game's REDmod tools (`<tools>/redmod/{bin,scripts,tweaks}`, the game's own `.script` sources under
+`scripts/`) in a fake root, `<root>/tools/redmod/...`, is not enough: with it `validate-mod-scripts` prints "No Base Game
+blobs found within root path or Executable directory", **fails the compile and still exits 0**. It needs a base blob at
+`<root>/r6/cache/final.redscripts`. One was built with the same tools from the shipped sources, in a scratch copy:
+
+    <root>/tools/redmod/bin/scc.exe -compile <scratch>/scripts <root>/r6/cache/final.redscripts
+
+The shipped sources do not compile as they are (5 errors in three files, none of them ours: `tarot_main.script` line 175
+and `inventoryItemMode.script` line 733 call `inkCompoundRef.Get`, which does not exist; `minimapMappins.script` line 618
+has no final `return`). In the scratch copy the two calls were replaced by `= NULL;` and a `return 'Civilian';` was added.
+Then, from any directory but the repository's (REDmod writes `REDmodLog.txt` and `modioErrorLog.json` into the current
+directory):
+
+    <root>/tools/redmod/bin/redMod.exe validate-mod-scripts -root "<root>" -compile -directory "<scratch>/CompletionTracker"
+
+Space-separated values, as before. The blob is a stand-in: it carries the types and functions of the shipped sources, not
+the retail blob's native-only functions or flags (see "Not shown").
+
+### Syntax rules learnt (`.reds` to `.script`)
+
+| `.reds` (redscript) | `.script` (game's own) |
+|---|---|
+| `public static func F(a: Int32) -> Bool {` | `public static function F( a : Int32 ) : Bool` then `{` on its own line |
+| `let x = 1;` anywhere | `var x : Int32;` at the top of the function, then `x = 1;` (`let` only for a field under `@addField`) |
+| `ref<T>` field, `array<ref<T>>` | the plain class name (`T`, `array< T >`); a **widget** field must be `weak< inkCanvas >`: a strong handle to an `inkWidget` is an error, so the widget needs a parent that holds it (reparent where it is made) |
+| `[a, b]` array literal | none: build it with `PushBack`, or keep one string of paths between `\|` bars and use `StrContains` (the vanilla list) |
+| `ArrayPush(a, x)`, `ArraySize(a)`, `ArrayPop(a)`, `ArrayContains`, `ArrayFindFirst` | `a.PushBack( x )`, `a.Size()`, `a.PopBack()`, `a.Contains( x )`, `a.FindFirst( x )`, `a.Clear()` |
+| `IsDefined(x)` | not a function here: `if( x )`, `!( x )`, `x && y` |
+| `Equals(a, b)` | `a == b` (strings, enums, names) |
+| `x as T`, `Cast<Float>(i)` | `( ( T )( x ) )`, `( ( Float )( i ) )` |
+| `n"name"`, `r"path"` | `'name'`, `R"path"` (forward slashes in `R"..."`, as the game writes it) |
+| `"base\\gameplay\\x"` | `"base\gameplay\x"`: a string has no escapes, a backslash is a backslash |
+| `new T(a, b)` for a struct, `new inkMargin(a, b, c, d)` | `inkMargin( a, b, c, d )`, `Vector2( x, y )`; a class is `new T;` |
+| `c ? a : b` | the game's sources use `( c ) ? ( a ) : ( b )`; not tried here, `if` / `else` was used |
+| `@wrapMethod(C) protected cb func OnX(e: T) -> Bool { let r = wrappedMethod(e); ... }` | `@wrapMethod( C )` then `event OnX( e : T )` **with no `private`/`protected`**, and `OnX( e );` for the original (there is no `wrappedMethod`) |
+| `@addMethod(C) private func F()` and `protected cb func OnX` | `@addMethod( C )` then `private function F()` / `protected event OnX( e : T )`: modifiers are accepted here |
+| `@addField(C) private let m_x: T;` | `@addField( C )` then `let m_x : T;` (no `private`) |
+| a field of the class used bare in a wrapper | `this.m_x` in a `@wrapMethod` body (a bare private field is "Invalid identifier in global scope"); bare names work in `@addMethod` bodies and for fields the mod added |
+| a parameter or local named `quest` or `name` | a syntax error (both are keywords or types): `questEntry`, `widgetName` |
+| `public abstract class X {` | `class X` then `{` on its own line (`abstract` dropped) |
+| `module CompletionTrackerLite` | none (names carry a `CTL` prefix) |
+
+An event added or wrapped returns nothing visible (it is `Bool` implicitly), so the `-> Bool` and `return result` of the
+`.reds` hooks are gone.
+
+### Blacklist hits
+
+**None seen, and none could be seen.** The "illegal use of function" message is in neither `redMod.exe` nor `scc.exe`;
+the list apparently lives in the game's own blob, which the copy does not have and which was not read. So the list of
+possibly blacklisted calls above (journal manager, string functions, `AsyncSpawnFromLocal`, `RegisterToCallback`,
+`BindProperty`, `SetStyle`, `Reparent`, `SetFontFamily`, `inkWidgetRef.*`, `GetPlayerControlledObject`) stays open: the
+same compile has to be run once against the real install (the port session) before it counts as passed.
+
+### Changes against the `.reds` edition (nothing else changed in behaviour)
+
+- Vanilla list: 7 string chunks and `StrContains` on `|path|` instead of 7 arrays and `ArrayContains` (same 418 paths,
+  same test); `scripts/build_modio_vanilla.py` writes it.
+- `abstract` dropped; the helpers that were `private static` (`Ep1`, `Other`, `Mods`, `IsGig`, `Add`) are public.
+- The hook events return nothing (see above); a handle test replaces `IsDefined`.
+- The two root canvases are weak fields, reparented to the screen's root inside `Create` (the strong handle was refused).
+- `kids` is cleared per folder (it was a fresh local per iteration).
+- Added fields are no longer `private`.
+
+### Not shown
+
+- **Whether the wrapper reaches the original.** The compiler accepts `OnX( e );` inside `@wrapMethod` and the decompiled
+  output keeps it as a plain call; nothing shows that the game runs the original there rather than re-entering the
+  wrapper (which would recurse the moment the journal opens). Strings in the compiler (`Only Wrap Methods allowed here`,
+  beside the prefix and postfix checks) suggest the runtime handles a wrapped call apart, but that is a reading, not a
+  measurement. First thing to see in the load test. Fallback, not switched to: `@prefix( C )` and `@postfix( C )` also
+  parse (probe), and all six hooks are pure "before" or "after" code.
+- **The blacklist** (above), and **behaviour in game**: nothing was loaded; the compile only shows that the syntax and
+  the types hold against the shipped sources.
+- The compiled blob passed `scc.exe -CheckBlob` against the stand-in base ("Blob Is Valid and usable"); that does not
+  involve the retail blob either.
+
+### Lost against the Nexus edition
+
+Unchanged by the port: the Load Game panel, the settings, the live update, the per-category bars and the failed line
+(see "Lost or approximated" above). Added by the port: nothing is lost; `private` on added fields and `abstract` on
+helper classes are gone, which only widens what other mods could reach.
