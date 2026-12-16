@@ -117,3 +117,8 @@ otherwise.
 What it proves is open: REDmod's local `validate-mod-scripts` also reported success on a deliberately broken copy, and a
 1 s cook with no output does not show that the scripts were compiled. Only a control can tell: the same upload with a
 deliberate compile error, which should fail if the cloud compiles scripts.
+
+Decided (D94 (b), 16 Dec 2026): the "Successful" cook is taken as it stands, with the compile unproven; no control
+upload. Next: a PC load test of the cooked build, installed from the private test mod through the game's Mods menu,
+with the Nexus edition's tab out of the way (the port session's call), queued behind the port session's own hold on
+launches.
