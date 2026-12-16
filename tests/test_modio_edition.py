@@ -1,6 +1,7 @@
-"""Static checks of the mod.io edition (modio/, D50 (a)): script-only, vanilla game APIs only, so CDPR's official script
-compiler (REDmod validate-mod-scripts) can take it. The compiler itself is not run here; these checks keep out what its
-guides rule out and tie the count rules to the Nexus edition's (count.lua, vanilla_quests.lua)."""
+"""Static checks of the mod.io edition (modio/, D50 (a)): script-only, vanilla game APIs only, written in the game's own
+`.script` syntax, so CDPR's official script compiler (REDmod validate-mod-scripts, which compiles only `.script` files) can
+take it. The compiler itself is not run here (it needs the game's tools); these checks keep out what its guides rule out,
+keep out the redscript-only forms it refuses, and tie the count rules to the Nexus edition's (count.lua, vanilla_quests.lua)."""
 
 import json
 import re
@@ -21,7 +22,7 @@ def strip_comments(text):
 
 
 def edition_files():
-    return sorted(SCRIPTS.glob("*.reds"))
+    return sorted(SCRIPTS.glob("*.script"))
 
 
 def edition_code():
@@ -34,12 +35,13 @@ def test_the_edition_has_scripts():
     assert len(edition_files()) >= 3
 
 
-def test_only_info_json_and_reds_files_ship():
-    """No settings file, no sidecar, nothing persisted: the folder holds the manifest and the scripts only."""
+def test_only_info_json_and_script_files_ship():
+    """No settings file, no sidecar, nothing persisted: the folder holds the manifest and the `.script` files only (a
+    `.reds` file would be ignored by REDmod's compiler, and a compiled cache must never be committed)."""
     files = sorted(p.relative_to(MOD_DIR).as_posix() for p in MOD_DIR.rglob("*") if p.is_file())
     assert "info.json" in files
     others = [f for f in files if f != "info.json"]
-    assert others and all(f.startswith("r6/scripts/CompletionTrackerLite/") and f.endswith(".reds") for f in others), others
+    assert others and all(f.startswith("r6/scripts/CompletionTrackerLite/") and f.endswith(".script") for f in others), others
 
 
 def test_info_json_is_valid():
@@ -108,7 +110,7 @@ def test_annotations_are_the_four_supported_ones_on_script_classes():
     allowed_kinds = {"wrapMethod", "addMethod", "replaceMethod", "addField"}
     kinds = set(re.findall(r"^@(\w+)\(", code, re.M))
     assert kinds and kinds <= allowed_kinds, kinds
-    targets = set(re.findall(r"^@\w+\((\w+)\)", code, re.M))
+    targets = set(re.findall(r"^@\w+\(\s*(\w+)\s*\)", code, re.M))
     # classes whose source is in the game's scripts (questLog.script), not native-only
     assert targets <= {"questLogGameController", "QuestListFilterButtonController"}, targets
     assert "questLogGameController" in targets
@@ -131,9 +133,9 @@ def test_category_names_match_count_lua():
     cats = lua_categories()
     assert cats[0] == "main" and cats[-1] == "mods" and len(cats) == 8
     code = edition_code()
-    m = re.search(r"CategoryNames\(\)\s*->\s*array<String>\s*\{\s*return\s*\[([^\]]*)\]", code)
+    m = re.search(r"function\s+CategoryNames\(\)\s*:\s*array<\s*String\s*>\s*\{(.*?)\n\t\}", code, re.S)
     assert m, "no CategoryNames() in the edition"
-    assert re.findall(r'"(\w+)"', m.group(1)) == cats
+    assert re.findall(r'PushBack\(\s*"(\w+)"\s*\)', m.group(1)) == cats
 
 
 def test_every_literal_of_every_rule_is_in_the_scripts():
@@ -151,11 +153,12 @@ def test_every_literal_of_every_rule_is_in_the_scripts():
 
 
 def reds_vanilla_all():
-    """All string literals of every function that returns the vanilla list in chunks."""
+    """The paths of every function that returns one chunk of the vanilla list: a string of paths between "|" bars (the
+    game's script syntax has no array literals)."""
     code = edition_code()
     out = []
-    for m in re.finditer(r"func\s+VanillaPaths\w*\(\)\s*->\s*array<String>\s*\{(.*?)\n\s*\}", code, re.S):
-        out += re.findall(r'"([^"]+)"', m.group(1))
+    for m in re.finditer(r"function\s+VanillaPaths\w*\(\)\s*:\s*String\s*\{\s*return\s*\"\|([^\"]*)\|\";", code):
+        out += m.group(1).split("|")
     return out
 
 
@@ -174,5 +177,93 @@ def test_the_vanilla_total_list_is_the_nexus_editions():
 def test_defaults_are_the_nexus_defaults():
     """Fixed settings: vehicle offers and mod quests out of the total, as count.lua's defaults."""
     code = edition_code()
-    assert re.search(r"CountVehicleOffers\(\)\s*->\s*Bool\s*\{\s*return false;", code)
-    assert re.search(r"CountModQuests\(\)\s*->\s*Bool\s*\{\s*return false;", code)
+    assert re.search(r"CountVehicleOffers\(\)\s*:\s*Bool\s*\{\s*return false;", code)
+    assert re.search(r"CountModQuests\(\)\s*:\s*Bool\s*\{\s*return false;", code)
+
+
+# ---- the game's own syntax: what REDmod's compiler (REDscript Compiler v1.2.2) refused or does not know ----
+
+# redscript-only forms, each with the reason the official compiler gives or the form it replaces. A regex on code with
+# comments removed. `let` is allowed only as the field declaration right after an @addField annotation.
+REDSCRIPT_ONLY_FORMS = {
+    r"\bfunc\b": "`func` is `function`",
+    r"->\s*[A-Za-z]": "a return type is `: Type`, not `-> Type`",
+    r"\bcb\s+func\b": "a callback is `event OnName(...)`",
+    r"\bref<": "a strong handle is the plain class name",
+    r"\bwrappedMethod\b": "the wrapped method is called by its own name",
+    r"\bIsDefined\s*\(": "a handle is tested as a Bool: `if( x )`",
+    r"\bEquals\s*\(": "`==`",
+    r"\bArray(Push|Pop|Size|Clear|Contains|FindFirst|Erase|Resize)\s*\(": "the array's own methods (`.PushBack`, `.Size()`)",
+    r"\bn\"": "a CName is `'name'`",
+    r"\br\"": "a resource path is `R\"...\"`",
+    r"\bas\s+[A-Z]": "a cast is `( ( Type )( x ) )`",
+    r"\bnew\s+\w+\s*\(": "`new Type;` takes no argument list",
+    r"\bCast<": "a cast is `( ( Type )( x ) )`",
+    r"^\s*(public|private|protected)?\s*(static\s+)?(abstract\s+)?(final\s+)?class\s+\w+[ \t]*\{": "the brace opens on its own line",
+    r"\bmodule\s+[A-Za-z]": "no module line",
+}
+
+
+def redscript_only_hits(code):
+    hits = []
+    for pattern, why in REDSCRIPT_ONLY_FORMS.items():
+        if re.search(pattern, code, re.M):
+            hits.append((pattern, why))
+    # `let` outside an @addField declaration
+    for m in re.finditer(r"^(.*)\blet\b", code, re.M):
+        prev = code[:m.start()].rstrip().splitlines()
+        if not (prev and prev[-1].startswith("@addField") and m.group(1).strip() == ""):
+            hits.append((r"\blet\b", "a local is `var x : T;` at the top of the function"))
+            break
+    return hits
+
+
+@pytest.mark.parametrize("snippet", [
+    "public static func Create() -> ref<CTLFigures> {",
+    "private func Paint() {",
+    "protected cb func OnInitialize() -> Bool {",
+    "let x = 1;",
+    "if IsDefined(root) { return; }",
+    "if Equals(a, b) { return; }",
+    "ArrayPush(list, item);",
+    "inkText.SetName(n\"title\");",
+    "w.SetStyle(r\"base\\\\gameplay\\\\gui\\\\common\\\\main_colors.inkstyle\");",
+    "let q = entry as JournalQuest;",
+    "let v = Cast<Float>(i);",
+    "let m = new inkMargin(1.0, 2.0, 3.0, 4.0);",
+    "let r = wrappedMethod();",
+    "public abstract class CTLCount {",
+    "module CompletionTrackerLite",
+])
+def test_the_syntax_check_names_every_redscript_only_form(snippet):
+    """The check on the edition must have teeth: each form the official compiler refused is flagged when it appears."""
+    assert redscript_only_hits(strip_comments(snippet)), snippet
+
+
+def test_the_edition_uses_the_games_own_syntax():
+    assert not redscript_only_hits(edition_code())
+
+
+def test_the_fields_are_declared_with_let_under_addfield():
+    """Published mod.io mods declare an added field as `let name : Type;` under @addField (a `private` there is refused)."""
+    code = edition_code()
+    fields = re.findall(r"^@addField\(\s*\w+\s*\)\n(.*)$", code, re.M)
+    assert fields and all(re.fullmatch(r"let\s+\w+\s*:\s*[^;]+;", f.strip()) for f in fields), fields
+
+
+def test_wrapped_methods_carry_no_modifier_and_call_the_original_by_name():
+    """After @wrapMethod the official compiler takes `function` or `event` with no `private` or `protected`, and has no
+    `wrappedMethod`: the wrapper calls the method by its own name."""
+    code = edition_code()
+    wraps = re.findall(r"^@wrapMethod\(\s*\w+\s*\)\n(\w+)\s+(\w+)\(([^)]*)\)\s*\n\{\n(.*?)\n\}", code, re.M | re.S)
+    assert len(wraps) >= 5, wraps
+    for kind, name, params, body in wraps:
+        assert kind in ("function", "event"), (kind, name)
+        assert re.search(r"^\t" + name + r"\(", body, re.M), "%s does not call the original" % name
+
+
+def test_names_the_compiler_reserves_are_not_used_as_identifiers():
+    """`quest` and `name` are keywords or types in the game's syntax (a variable or parameter of that name is a syntax error)."""
+    code = edition_code()
+    assert not re.search(r"\b(var|,|\()\s*(quest|name)\s*:", code), "reserved identifier used"
+    assert not re.search(r"\bvar\s+(quest|name)\b", code)

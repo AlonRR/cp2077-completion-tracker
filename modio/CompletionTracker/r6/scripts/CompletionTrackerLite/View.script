@@ -1,0 +1,356 @@
+// The widgets of the completion tab: the category rows that take the quest list's place, and a pane that takes the details
+// pane's place. Both are the Nexus edition's (CategoryList.reds, DetailsPanel.reds), cut down; every colour is bound to the game's
+// own theme, and everything is plain vanilla ink widgets (no Codeware).
+
+class CTLStyle
+{
+	// Bind the widget's tint to a theme colour (the syntax loadGameMenu.script uses).
+	public static function Theme( w : inkWidget, colour : CName )
+	{
+		w.SetStyle( R"base/gameplay/gui/common/main_colors.inkstyle" );
+		w.BindProperty( 'tintColor', colour );
+	}
+
+	public static function Place( w : inkWidget, x : Float, y : Float, width : Float, height : Float )
+	{
+		w.SetMargin( inkMargin( x, y, 0.0, 0.0 ) );
+		w.SetSize( Vector2( width, height ) );
+	}
+
+	public static function Rect( parent : inkCompoundWidget, widgetName : CName, colour : CName, opacity : Float ) : inkRectangle
+	{
+		var r : inkRectangle;
+		r = new inkRectangle;
+		r.SetName( widgetName );
+		r.SetAnchor( inkEAnchor.TopLeft );
+		r.SetOpacity( opacity );
+		CTLStyle.Theme( r, colour );
+		r.Reparent( parent );
+		return r;
+	}
+
+	public static function Label( parent : inkCompoundWidget, widgetName : CName, size : Int32, colour : CName, align : textHorizontalAlignment ) : inkText
+	{
+		var t : inkText;
+		t = new inkText;
+		t.SetName( widgetName );
+		t.SetFontFamily( "base/gameplay/gui/fonts/raj/raj.inkfontfamily" );
+		t.SetFontStyle( 'Medium' );
+		t.SetFontSize( size );
+		t.SetAnchor( inkEAnchor.TopLeft );
+		t.SetHorizontalAlignment( align );
+		t.SetInteractive( false );
+		CTLStyle.Theme( t, colour );
+		t.Reparent( parent );
+		return t;
+	}
+}
+
+// One row per category with quests, in the fixed category order ("Main 27/41"). A row is one hit rectangle with two texts over it.
+class CTLCategoryList
+{
+	private var m_root : weak< inkCanvas >;
+	private var m_width : Float;
+	private var m_hits : array< weak< inkWidget > >;
+	private var m_marks : array< weak< inkRectangle > >;
+	private var m_labels : array< weak< inkText > >;
+	private var m_counts : array< weak< inkText > >;
+	private var m_cats : array< Int32 >;	// the category index each row shows, -1 for an unused row
+	private var m_selected : Int32;
+	private var m_hovered : Int32;
+
+	public static function Create( width : Float ) : CTLCategoryList
+	{
+		var list : CTLCategoryList;
+		list = new CTLCategoryList;
+		list.Init( width );
+		return list;
+	}
+
+	public function Root() : weak< inkCanvas >
+	{
+		return m_root;
+	}
+
+	public function Hits() : array< weak< inkWidget > >
+	{
+		return m_hits;
+	}
+
+	private function Init( width : Float )
+	{
+		var root : inkCanvas;
+		var names : array< String >;
+		var i : Int32;
+		var y : Float;
+		var back : inkRectangle;
+		var hit : inkRectangle;
+		var mark : inkRectangle;
+		var label : inkText;
+		var count : inkText;
+		m_width = width;
+		m_selected = -1;
+		m_hovered = -1;
+		root = new inkCanvas;
+		root.SetName( 'ctlCategoryList' );
+		m_root = root;
+		names = CTLCount.CategoryNames();
+		i = 0;
+		while( i < names.Size() )
+		{
+			y = ( ( Float )( i ) ) * 171.0;
+			back = CTLStyle.Rect( root, 'ctlRowBg', 'MainColors.Fullscreen_PrimaryBackgroundDarkest', 0.6 );
+			CTLStyle.Place( back, 0.0, y, width, 160.0 );
+			hit = CTLStyle.Rect( root, 'ctlRow', 'MainColors.FaintBlue', 0.01 );
+			CTLStyle.Place( hit, 0.0, y, width, 160.0 );
+			hit.SetInteractive( true );
+			mark = CTLStyle.Rect( root, 'ctlMark', 'MainColors.Red', 1.0 );
+			CTLStyle.Place( mark, 0.0, y, 6.0, 160.0 );
+			label = CTLStyle.Label( root, 'ctlLabel', 44, 'MainColors.Blue', textHorizontalAlignment.Left );
+			CTLStyle.Place( label, 48.0, y + 48.0, width * 0.55, 64.0 );
+			count = CTLStyle.Label( root, 'ctlCount', 44, 'MainColors.MildBlue', textHorizontalAlignment.Right );
+			CTLStyle.Place( count, width - 48.0 - 300.0, y + 48.0, 300.0, 64.0 );
+			m_hits.PushBack( hit );
+			m_marks.PushBack( mark );
+			m_labels.PushBack( label );
+			m_counts.PushBack( count );
+			m_cats.PushBack( -1 );
+			i += 1;
+		}
+		Paint();
+	}
+
+	// The row an event's target is, or -1.
+	public function RowOf( target : weak< inkWidget > ) : Int32
+	{
+		return m_hits.FindFirst( target );
+	}
+
+	public function CategoryOf( row : Int32 ) : Int32
+	{
+		if( row < 0 || row >= m_cats.Size() )
+		{
+			return -1;
+		}
+		return m_cats[ row ];
+	}
+
+	public function SetHovered( row : Int32 )
+	{
+		m_hovered = row;
+		Paint();
+	}
+
+	public function SetSelected( row : Int32 )
+	{
+		m_selected = row;
+		Paint();
+	}
+
+	// Keyboard and pad: up or down moves the selection one used row, stopping at the ends.
+	public function Move( delta : Int32 )
+	{
+		var used : Int32;
+		var row : Int32;
+		used = UsedRows();
+		if( used <= 0 )
+		{
+			return;
+		}
+		row = m_selected;
+		if( row < 0 )
+		{
+			if( delta > 0 )
+			{
+				row = 0;
+			}
+			else
+			{
+				row = used - 1;
+			}
+		}
+		else
+		{
+			row += delta;
+		}
+		if( row < 0 ) { row = 0; }
+		if( row > used - 1 ) { row = used - 1; }
+		SetSelected( row );
+	}
+
+	public function UsedRows() : Int32
+	{
+		var used : Int32;
+		used = 0;
+		while( used < m_cats.Size() && m_cats[ used ] >= 0 )
+		{
+			used += 1;
+		}
+		return used;
+	}
+
+	public function Selected() : Int32
+	{
+		return m_selected;
+	}
+
+	public function Hovered() : Int32
+	{
+		return m_hovered;
+	}
+
+	public function Show( f : CTLFigures )
+	{
+		var names : array< String >;
+		var shown : Int32;
+		var i : Int32;
+		var b : CTLBucket;
+		names = CTLCount.CategoryNames();
+		shown = 0;
+		i = 0;
+		while( i < names.Size() )
+		{
+			b = f.cats[ i ];
+			if( b.total > 0 )
+			{
+				m_labels[ shown ].SetText( CTLFormat.CategoryLabel( names[ i ] ) );
+				m_counts[ shown ].SetText( CTLFormat.CountText( b ) );
+				m_cats[ shown ] = i;
+				shown += 1;
+			}
+			i += 1;
+		}
+		while( shown < m_cats.Size() )
+		{
+			m_cats[ shown ] = -1;
+			shown += 1;
+		}
+		m_root.SetSize( Vector2( m_width, 171.0 * ( ( Float )( m_cats.Size() ) ) ) );
+		Paint();
+	}
+
+	private function Paint()
+	{
+		var i : Int32;
+		var used : Bool;
+		var lit : Bool;
+		i = 0;
+		while( i < m_cats.Size() )
+		{
+			used = m_cats[ i ] >= 0;
+			lit = used && ( i == m_hovered || i == m_selected );
+			m_hits[ i ].SetVisible( used );
+			if( lit )
+			{
+				m_hits[ i ].SetOpacity( 1.0 );
+			}
+			else
+			{
+				m_hits[ i ].SetOpacity( 0.01 );
+			}
+			m_marks[ i ].SetVisible( used && i == m_selected );
+			m_labels[ i ].SetVisible( used );
+			m_counts[ i ].SetVisible( used );
+			i += 1;
+		}
+	}
+}
+
+// The pane: a title, the % large with "x of y (n failed)" beside it, and one bar. Shows the overall figures, or one category's.
+class CTLDetailsView
+{
+	private var m_root : weak< inkCanvas >;
+	private var m_title : weak< inkText >;
+	private var m_pct : weak< inkText >;
+	private var m_of : weak< inkText >;
+	private var m_message : weak< inkText >;
+	private var m_barBg : weak< inkRectangle >;
+	private var m_bar : weak< inkRectangle >;
+	private var m_width : Float;
+
+	public static function Create( width : Float ) : CTLDetailsView
+	{
+		var view : CTLDetailsView;
+		view = new CTLDetailsView;
+		view.Init( width );
+		return view;
+	}
+
+	public function Root() : weak< inkCanvas >
+	{
+		return m_root;
+	}
+
+	private function Init( width : Float )
+	{
+		var root : inkCanvas;
+		var h : Float;
+		var fill : inkRectangle;
+		var top : inkRectangle;
+		var bottom : inkRectangle;
+		m_width = width;
+		root = new inkCanvas;
+		root.SetName( 'ctlDetails' );
+		m_root = root;
+		h = 520.0;
+		root.SetSize( Vector2( width, h ) );
+		fill = CTLStyle.Rect( root, 'fill', 'MainColors.FaintBlue', 1.0 );
+		CTLStyle.Place( fill, 0.0, 0.0, width, h );
+		top = CTLStyle.Rect( root, 'edgeTop', 'MainColors.Blue', 1.0 );
+		CTLStyle.Place( top, 0.0, 0.0, width, 2.0 );
+		bottom = CTLStyle.Rect( root, 'edgeBottom', 'MainColors.Blue', 1.0 );
+		CTLStyle.Place( bottom, 0.0, h - 2.0, width, 2.0 );
+		m_title = CTLStyle.Label( root, 'title', 38, 'MainColors.Red', textHorizontalAlignment.Left );
+		m_title.SetLetterCase( textLetterCase.UpperCase );
+		CTLStyle.Place( m_title, 21.0, 14.0, width - 42.0, 60.0 );
+		m_pct = CTLStyle.Label( root, 'pct', 96, 'MainColors.Blue', textHorizontalAlignment.Left );
+		CTLStyle.Place( m_pct, 21.0, 90.0, 96.0 * 3.4, 130.0 );
+		m_of = CTLStyle.Label( root, 'of', 27, 'MainColors.MildBlue', textHorizontalAlignment.Left );
+		CTLStyle.Place( m_of, 21.0 + 96.0 * 3.4, 140.0, width - 42.0 - 96.0 * 3.4, 50.0 );
+		m_message = CTLStyle.Label( root, 'message', 42, 'MainColors.Blue', textHorizontalAlignment.Left );
+		CTLStyle.Place( m_message, 21.0, 100.0, width - 42.0, 130.0 );
+		m_barBg = CTLStyle.Rect( root, 'barBg', 'MainColors.MildBlue', 0.35 );
+		CTLStyle.Place( m_barBg, 21.0, 240.0, width - 42.0, 4.0 );
+		m_bar = CTLStyle.Rect( root, 'bar', 'MainColors.Blue', 1.0 );
+		CTLStyle.Place( m_bar, 21.0, 240.0, 0.0, 4.0 );
+		ShowMessage( "" );
+	}
+
+	public function ShowMessage( text : String )
+	{
+		m_title.SetText( "COMPLETION" );
+		m_pct.SetVisible( false );
+		m_of.SetVisible( false );
+		m_barBg.SetVisible( false );
+		m_bar.SetVisible( false );
+		m_message.SetText( text );
+		m_message.SetVisible( true );
+	}
+
+	// index -1: the overall figures; otherwise that category's.
+	public function Show( f : CTLFigures, index : Int32 )
+	{
+		var b : CTLBucket;
+		var title : String;
+		var names : array< String >;
+		var pct10 : Int32;
+		b = f.overall;
+		title = "Completion";
+		names = CTLCount.CategoryNames();
+		if( index >= 0 && index < names.Size() )
+		{
+			b = f.cats[ index ];
+			title = CTLFormat.CategoryLabel( names[ index ] );
+		}
+		pct10 = CTLFormat.Pct10( b );
+		m_title.SetText( title );
+		m_message.SetVisible( false );
+		m_pct.SetText( CTLFormat.PercentText( pct10 ) );
+		m_of.SetText( CTLFormat.OfText( b ) );
+		m_pct.SetVisible( true );
+		m_of.SetVisible( true );
+		m_barBg.SetVisible( true );
+		m_bar.SetVisible( true );
+		CTLStyle.Place( m_bar, 21.0, 240.0, ( m_width - 42.0 ) * CTLFormat.BarFraction( pct10 ), 4.0 );
+	}
+}
