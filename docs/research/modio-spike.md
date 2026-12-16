@@ -122,3 +122,9 @@ Decided (D94 (b), 16 Dec 2026): the "Successful" cook is taken as it stands, wit
 upload. Next: a PC load test of the cooked build, installed from the private test mod through the game's Mods menu,
 with the Nexus edition's tab out of the way (the port session's call), queued behind the port session's own hold on
 launches.
+
+PC load test, first try (port session, 16 Dec 2026): blocked before the mod loaded. The game signs in to mod.io
+through the CD PROJEKT RED account, a different mod.io account from the one that uploaded the test build (signed in by
+email), and the test build is private, so the game's sync updated the user's other mods but never received it. Ways
+on: one account (mod.io support can merge two on a ticket naming both), or giving the game's account access to the
+private mod. The user's call.
