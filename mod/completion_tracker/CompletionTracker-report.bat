@@ -60,6 +60,9 @@ rem --- Where the report goes.
 set "OUTDIR=%HERE%"
 if exist "%USERPROFILE%\Desktop\" set "OUTDIR=%USERPROFILE%\Desktop\"
 if defined OneDrive if exist "%OneDrive%\Desktop\" set "OUTDIR=%OneDrive%\Desktop\"
+rem Windows' own Desktop wins: with a work OneDrive signed in too, %OneDrive% can name one with no Desktop while the
+rem Desktop shown is the personal OneDrive one. Only a folder inside the profile is taken.
+for /f "usebackq delims=" %%D in (`%PS% "$d=[Environment]::GetFolderPath('Desktop'); if($d -and (Test-Path -LiteralPath $d) -and $d.StartsWith($env:USERPROFILE+'\',[StringComparison]::OrdinalIgnoreCase)){$d}"`) do set "OUTDIR=%%D\"
 set "OUT=%OUTDIR%CompletionTracker-report.txt"
 if exist "%OUT%" del "%OUT%"
 

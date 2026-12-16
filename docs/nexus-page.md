@@ -195,4 +195,6 @@ vehicle offers in the total, Count mod quests in the total.
 - **Report script run on a real install (T87, 16 Dec 2026):** copied to a Desktop outside the game folder, it asked for
   the folder, took the pasted path ("Game folder found from: pasted path") and read every version, all 15 mod files
   (the RED4ext plugin missing, as 1.2.0 ships without it) and the RED4ext, redscript and CET logs. Game paths showed as
-  `<game>`, and no user or machine name was in the report.
+  `<game>`, and no user or machine name was in the report. It also showed a fault: the report went to
+  `%USERPROFILE%\Desktop`, not the Desktop Explorer shows (the personal OneDrive's), because a signed-in work OneDrive
+  set `%OneDrive%` to a folder with no Desktop. Fixed the same day: the script asks Windows for its Desktop folder.

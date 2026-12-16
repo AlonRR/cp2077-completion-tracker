@@ -223,3 +223,16 @@ def test_a_wrong_paste_is_asked_again_and_a_path_inside_the_game_works(tmp_path)
     assert "No Cyberpunk2077.exe found" in out
     assert "Game folder found from: pasted path" in text
     assert re.search(r"Game exe: Notepad, FileVersion \d+\.\d+\.\d+\.\d+", text)
+
+
+def test_the_report_goes_to_the_desktop_windows_shows():
+    """A second (work) OneDrive sets %OneDrive% to a folder with no Desktop while the shown Desktop is the personal
+    OneDrive one (seen 16 Dec 2026), so the report landed in a Desktop folder Explorer does not show. The script asks
+    Windows for the Desktop (the Desktop known folder) and uses it when it lies inside the user profile, which also keeps
+    the tests' fake profile from reaching the real Desktop. Static: a test cannot redirect the known folder."""
+    bat = open(SRC, encoding="utf-8").read()
+    where = bat.index("rem --- Where the report goes.")
+    block = bat[where:bat.index('set "OUT=', where)]
+    assert "GetFolderPath('Desktop')" in block
+    assert "$env:USERPROFILE" in block
+    assert block.index("GetFolderPath('Desktop')") > block.index('"%OneDrive%\\Desktop\\"')  # the known folder wins
