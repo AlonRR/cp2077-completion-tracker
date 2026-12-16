@@ -128,3 +128,9 @@ through the CD PROJEKT RED account, a different mod.io account from the one that
 email), and the test build is private, so the game's sync updated the user's other mods but never received it. Ways
 on: one account (mod.io support can merge two on a ticket naming both), or giving the game's account access to the
 private mod. The user's call.
+
+Accounts merged by the user (16 Dec 2026): one mod.io account now holds the CD PROJEKT RED login and the test build.
+The next block is approval: subscribing on the website fails with error 15020 ("no modfile has been published yet");
+all five platform files (0.1.0) show "Pending approval", virus scans passed, Publish is greyed out. mod.io's docs say
+only the game's admins change a mod's status, so an in-game test of the cooked build waits for CD PROJEKT RED's
+approval (measured by the port session, signed in as the owner).
