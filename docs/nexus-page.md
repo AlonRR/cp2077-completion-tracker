@@ -230,4 +230,7 @@ vehicle offers in the total, Count mod quests in the total.
   no, and 12 saves searched with nothing of the mod in them. The live "What counts" list got the NCPD line above.
 - **RED4ext 1.32.1 warning added (A101 (a), 19 Dec 2026).** The live Compatibility list got the REDmod and mod.io line above.
   Basis: RED4ext 1.32.2's release notes (pull request 177) and players' reports of script mods gone on 1.32.1. Not tested here:
-  1.32.1 loaded the test install's script mods, which has no REDmods, and 1.32.2 has not been run yet.
+  1.32.1 loaded the test install's script mods, which has no REDmods, and 1.32.2 had not been run yet.
+- **1.2.1 on RED4ext 1.32.2 (port session, 19 Dec 2026, one load test on 2.51):** 22 plugins loaded, ours included, 0 RED4ext
+  and 0 redscript errors, no crash, and the journal tab reads 6.7%. Not looked at: the Load Game figures. Not tested: the
+  REDmod and mod.io fix itself, since nothing from mod.io was loaded.
