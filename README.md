@@ -13,6 +13,8 @@ with a breakdown by category: main jobs, side jobs, gigs, NCPD scanner hustles, 
 
 - Every quest the journal lists counts toward 100%: main jobs, side jobs, gigs, NCPD hustles, cyberpsychos, apartment offers
   and the rest (shown as Other).
+- **NCPD** counts the 46 hustles that have a journal entry, such as "Reported Crime: ...". The journal has no entry for an
+  "Assault in Progress" on the map, so those are not counted.
 - **Failed or missed jobs count as resolved**, since they cannot be redone. The panel shows how many failed.
 - **Phantom Liberty** counts when your game has the DLC, and has its own line. A setting takes it out of the overall figure.
 - **Vehicle offers** (one per car, about 36) are left out by default: the game never completes them, even with every car
@@ -46,7 +48,7 @@ adds:
 ## Saves made before installing
 
 When the game saves, the mod writes that save's figures to a small file in `r6/storages/CompletionTracker/`; the Load Game
-screen reads it. It never writes to the saves folder.
+screen reads it. It never writes to the saves folder, and leaves nothing of its own inside the saves the game makes.
 
 A save made before the mod was installed has no such file. The RED4ext plugin
 (`red4ext/plugins/CompletionTracker/CompletionTracker.dll`) reads that save itself, read only, when you select its row, in

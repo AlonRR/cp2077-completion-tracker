@@ -88,6 +88,16 @@ itself is not counted. Default is "quest" for every category.
 
 - **NCPD unit.** Settled by probe v2: the 46 hustles are quests under `<district>/<sub>/`, so unit "quest" is the default.
   Objective mode stays available per category.
+- **NCPD scope (19 Dec 2026, after a Nexus comment: 1.1.4 on game 2.5 shows 0/46 with hustles done).** The four finished
+  entries in our two journal dumps are all titled "Reported Crime: ...", and the dumps hold no entry for an "Assault in
+  Progress". A 2020 guide (PowerPyx) counts 156 hustles: 112 assaults, 27 reported crimes, 17 organized crimes; the last two
+  make 44, near our 46. Inferred: the 46 are the reported and organized crimes. Counting does work on both
+  versions (3/46 on 2.5, 1/46 on 2.51), so the likely reading is that the player did assaults only; not confirmed until
+  they say which kind they finished.
+- **What the mod leaves in a save: nothing found (measured 19 Dec 2026).** The 12 newest saves on the test machine were
+  decompressed (10.9 to 11.5 MB each) and searched for `CompletionTracker` as ASCII and UTF-16, and for the system's
+  name hash: 0 hits in 12 of 12. Control: another mod's script system is found in 12 of 12. The mod was running: its own
+  figure files carry the same times as the five saves compared.
 - **Mod-added quests (D15, 5 Dec 2026)** are told apart by the vanilla list (see below): the name rules are gone from
   `count.lua`. Not yet checked in game: that the journal's paths equal the list's paths for every vanilla quest (a path that
   differs would show a vanilla quest under Mods); the port session's load test shows it as a Mods line far from 27.
