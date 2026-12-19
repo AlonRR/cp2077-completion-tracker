@@ -92,6 +92,8 @@ loaded and saved once.
 
 - 1.2.1 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
   RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
+- If you also use REDmod or mod.io mods, skip RED4ext 1.32.1: it can stop redscript mods like this one from loading.
+  RED4ext 1.32.2 fixes that.
 - 1.1.4 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
   main files on the Files tab; pick the one for your game version.
 - The RED4ext plugin is built for one game version (1.1.4 for game 2.5, 1.2.1 for game 2.51). After a game patch RED4ext skips it until an update is out; the rest of the
@@ -226,3 +228,6 @@ vehicle offers in the total, Count mod quests in the total.
   46 hustles with a journal entry count, and a question back about which kind was finished (`docs/counting.md`, NCPD
   scope); a finished "Reported Crime: ..." with the counter still at 0 would be a bug. To "does it alter the save file":
   no, and 12 saves searched with nothing of the mod in them. The live "What counts" list got the NCPD line above.
+- **RED4ext 1.32.1 warning added (A101 (a), 19 Dec 2026).** The live Compatibility list got the REDmod and mod.io line above.
+  Basis: RED4ext 1.32.2's release notes (pull request 177) and players' reports of script mods gone on 1.32.1. Not tested here:
+  1.32.1 loaded the test install's script mods, which has no REDmods, and 1.32.2 has not been run yet.
