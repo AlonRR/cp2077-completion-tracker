@@ -248,3 +248,17 @@ filters only, so nothing shows the patch was loaded, and the wrapper question st
 `skipStartScreen` and `scriptsBlobPath` in plain text but not `LoadScriptMods` or a `c77` path; it does hold a loader
 for mod.io script blobs. Two candidates, not yet separated: 2.51 ignores the option, or the patch is dropped because
 RED4ext points the game at redscript's modded blob. Next: one launch without the mod loaders.
+
+Local load tests 2 to 5 (port session, 18 Dec 2026; none showed a Completion tab, only the game's four filters):
+
+| Run | Setup | Result |
+|-----|-------|--------|
+| ct-native36 | RED4ext 1.32.1, the two compiled files in `r6/c77`, `-LoadScriptMods` | no tab; `CompletionTrackerLite` occurs 0 times in the game's memory, so the build was never loaded |
+| ct-native37 | the same plus `about.json` | no tab |
+| ct-native38 | RED4ext, CET and redscript's loader files set aside, a modded save | crash while loading; says nothing about the build |
+| ct-native39 | all script loaders and mod archives set aside, `about.json`, an unmodded save | no crash, no tab |
+
+So RED4ext 1.32.0 alone was not the cause (an earlier guess). The edition cannot run as a REDmod either: `redMod
+deploy` ignores `r6/scripts`, and with the files under `scripts/` its compiler stops at `@addField`. Inferred by the port
+session: only mod.io's own delivery can show the `.script` build running. A 1.0.0 source zip built from 1cde767 waits for
+the user's approval there; nothing on mod.io has changed.
