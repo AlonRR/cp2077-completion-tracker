@@ -73,6 +73,8 @@ the Load Game screen.
 
 - Every quest the journal lists: main jobs, side jobs, gigs, NCPD scanner hustles, cyberpsychos, apartment offers and the
   rest.
+- NCPD counts the 46 hustles that have a journal entry, such as "Reported Crime: ...". "Assault in Progress" markers have
+  none, so they aren't counted.
 - Failed or missed jobs count as done (they cannot be redone); the panel shows how many failed.
 - Phantom Liberty counts when you have it, on its own line. You can leave it out of the total.
 - Vehicle offers are left out by default (the game never marks them complete, even with every car bought); a setting
@@ -220,3 +222,7 @@ vehicle offers in the total, Count mod quests in the total.
   set to 1.2.1. File description and changelog are the "New in 1.2.1" lines above; the live description got the same
   section, "1.2.0 did not" in its 1.2.0 notes, the plugin line in Compatibility, and lost the 1.2.0 paragraph under
   "Old saves". The page read "Safe to use" afterwards.
+- **Two comments answered and the NCPD line added (A97, A98, A99, 19 Dec 2026).** To "NCPD stays at 0/46 on 1.1.4": only the
+  46 hustles with a journal entry count, and a question back about which kind was finished (`docs/counting.md`, NCPD
+  scope); a finished "Reported Crime: ..." with the counter still at 0 would be a bug. To "does it alter the save file":
+  no, and 12 saves searched with nothing of the mod in them. The live "What counts" list got the NCPD line above.
