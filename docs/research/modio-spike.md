@@ -262,3 +262,11 @@ So RED4ext 1.32.0 alone was not the cause (an earlier guess). The edition cannot
 deploy` ignores `r6/scripts`, and with the files under `scripts/` its compiler stops at `@addField`. Inferred by the port
 session: only mod.io's own delivery can show the `.script` build running. A 1.0.0 source zip built from 1cde767 waits for
 the user's approval there; nothing on mod.io has changed.
+
+## Landed on main as 1.0.0 (25 Dec 2026)
+
+The branch was merged into `main` and `info.json` went from 0.1.0 to 1.0.0 for the upload the user asked for (the port
+session's D295, 25 Dec 2026: "create the upload as those it will be published not a test version. Test it then upload
+it."). The scripts are the ones of 1cde767. Still not seen: the Completion tab in the game. None of the four local runs
+had a known-good mod.io mod as a control, so they cannot tell "never loaded" from "loaded and did nothing"; the next run
+switches on a published mod.io script mod first. Never run on a console.

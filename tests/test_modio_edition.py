@@ -280,3 +280,10 @@ def test_every_new_widget_is_given_a_parent_where_it_is_made():
         rest = code[m.end():]
         body = rest.split("\n\t}\n", 1)[0]
         assert re.search(r"\b" + m.group(1) + r"\.Reparent\(", body), "%s is never reparented where it is made" % m.group(1)
+
+
+def test_the_version_is_a_release_and_the_readme_names_the_edition():
+    """The first public upload is 1.0.0, and its page links the repository: a reader must find the source from the README."""
+    info = json.loads((MOD_DIR / "info.json").read_text(encoding="utf-8"))
+    assert int(info["version"].split(".")[0]) >= 1, info["version"]
+    assert "modio/CompletionTracker/" in (ROOT / "README.md").read_text(encoding="utf-8")

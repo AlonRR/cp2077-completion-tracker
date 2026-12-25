@@ -69,6 +69,13 @@ With Native Settings UI: Settings > Mods > Completion Tracker.
 | Count vehicle offers in the total | off |
 | Count mod quests in the total | off |
 
+## The mod.io edition
+
+`modio/CompletionTracker/` holds a smaller, script-only edition for mod.io, written in the game's own `.script` language
+and needing no other mod. It has the journal tab only: no Load Game figures and no settings (the defaults above are fixed).
+It is not published yet, and has not been seen running in the game; `docs/research/modio-spike.md` has what is known. On
+PC, use one edition or the other, not both.
+
 ## Development
 
 - **Tests:** `uv run pytest`. The Lua counting runs under LuaJIT through `lupa` against a simulated game; the C++ save reader
