@@ -8,8 +8,8 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.2.1 (the plugin reports 1.2.1 to RED4ext)
-- **Game version:** 2.51 (1.2.1); 2.5 (1.1.4, kept as a second main file, D65 (a))
+- **Version:** 1.2.2 (the plugin reports 1.2.2 to RED4ext)
+- **Game version:** 2.51 (1.2.2); 2.5 (1.1.4, kept as a second main file, D65 (a))
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
 - **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the
@@ -37,6 +37,10 @@ the Load Game screen.
 - On the Load Game screen: "Completion" and the percentage in every save's info line, and a framed panel with the full
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
+
+**New in 1.2.2**
+
+- In the journal's Completion tab, a clicked category now stays selected. Before, it showed only while the mouse was over it.
 
 **New in 1.2.1**
 
@@ -90,13 +94,14 @@ loaded and saved once.
 
 **Compatibility**
 
-- 1.2.1 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
+- 1.2.2 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
   RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
 - If you also use REDmod or mod.io mods, skip RED4ext 1.32.1: it can stop redscript mods like this one from loading.
   RED4ext 1.32.2 fixes that.
 - 1.1.4 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
-  main files on the Files tab; pick the one for your game version.
-- The RED4ext plugin is built for one game version (1.1.4 for game 2.5, 1.2.1 for game 2.51). After a game patch RED4ext skips it until an update is out; the rest of the
+  main files on the Files tab; pick the one for your game version. In 1.1.4 a clicked category in the journal does not stay
+  selected; use the up and down keys instead.
+- The RED4ext plugin is built for one game version (1.1.4 for game 2.5, 1.2.2 for game 2.51). After a game patch RED4ext skips it until an update is out; the rest of the
   mod keeps working.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
