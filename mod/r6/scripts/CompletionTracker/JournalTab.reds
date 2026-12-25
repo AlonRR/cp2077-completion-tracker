@@ -173,6 +173,8 @@ protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
       e.Consume();
       this.m_ctList.Move(-1);
       this.CTShowPane();
+    } else if e.IsAction(n"click") || e.IsAction(n"tap") {
+      this.CTClickRow(this.m_ctList.RowOf(e.GetTarget()));
     }
   }
   return wrappedMethod(e);
@@ -217,7 +219,6 @@ private func CTBuild() {
   while i < ArraySize(hits) {
     hits[i].RegisterToCallback(n"OnHoverOver", this, n"OnCTRowOver");
     hits[i].RegisterToCallback(n"OnHoverOut", this, n"OnCTRowOut");
-    hits[i].RegisterToCallback(n"OnRelease", this, n"OnCTRowRelease");
     i += 1;
   }
   let view = CTDetailsView.Create(1605.0, 42, 96);
@@ -261,6 +262,9 @@ private func CTShow(on: Bool) {
   }
   if IsDefined(this.m_ctList) {
     this.m_ctList.Root().SetVisible(on);
+    if !on {
+      this.m_ctList.SetHovered(-1);  // the mouse is no longer over our rows
+    }
   }
   if IsDefined(this.m_ctView) {
     this.m_ctView.Root().SetVisible(on);
@@ -312,14 +316,18 @@ protected cb func OnCTRowOut(e: ref<inkPointerEvent>) -> Bool {
   return true;
 }
 
+// A click seen by OnReleaseInput. Registered on the row itself it never arrived (load test ct-rowclick121-A2, 25 Dec 2026). row
+// is the event's target; when that is not a row, the one under the mouse counts.
 @addMethod(questLogGameController)
-protected cb func OnCTRowRelease(e: ref<inkPointerEvent>) -> Bool {
-  if IsDefined(this.m_ctList) && (e.IsAction(n"click") || e.IsAction(n"tap")) {
-    let row = this.m_ctList.RowOf(e.GetTarget());
-    this.m_ctList.SetSelected(this.m_ctList.Selected() == row ? -1 : row);  // a second click clears it
-    this.CTShowPane();
+private func CTClickRow(row: Int32) {
+  if row < 0 {
+    row = this.m_ctList.Hovered();
   }
-  return true;
+  if row < 0 {
+    return;
+  }
+  this.m_ctList.SetSelected(this.m_ctList.Selected() == row ? -1 : row);  // a second click clears it
+  this.CTShowPane();
 }
 
 // ---- the figures ----
