@@ -621,10 +621,10 @@ def test_the_mod_never_changes_which_quest_is_tracked():
 def test_category_rows_respond_to_mouse_and_say_what_keyboard_does_not_reach():
     text = jt()
     build = func_body(text, "CTBuild")
-    for ev in ["OnHoverOver", "OnHoverOut", "OnRelease"]:
+    for ev in ["OnHoverOver", "OnHoverOut"]:
         assert f'RegisterToCallback(n"{ev}"' in build, ev
     assert "ArrayFindFirst(" in func_body(strip_comments(reds("CategoryList.reds")), "RowOf")
-    assert "e.IsAction(n\"click\")" in func_body(text, "OnCTRowRelease")
+    # clicks: tests/test_journal_row_click.py (a callback on the row itself never got them, 25 Dec 2026)
 
 
 def test_journal_figures_come_from_the_committed_figures_and_settings():
