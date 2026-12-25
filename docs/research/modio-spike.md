@@ -329,3 +329,11 @@ buttons, so this was real controller input. The user reports all five steps work
 down over the rows, selecting and clearing a row with the cursor, the quest list coming back, and reopening the journal. The
 port session's pictures show the tab, three rows kept with the cursor away, the cleared state and the quest lists; one row
 per press and the reopening rest on the user's word. Not tried: touch, a console.
+
+## Zipping for mod.io: `info.json` at the top (port session, 25 Dec 2026)
+
+mod.io refused the first 1.0.0 upload on every platform because the zip held a `CompletionTracker/` folder. `info.json` and
+`r6/` must be at the top of the zip; the site's "zip the base folder" text misleads. With the extra folder REDmod compiles
+nothing, reports no error and then crashes. `validate-mod-scripts` does not catch it; the port repo's
+`scripts/modio-cloud-check.sh <zip> <game folder>` runs REDmod's `cloud-validation` on the zip and does. The scripts themselves
+were not at fault: the corrected zip holds the same ones and passes for all five platforms.
