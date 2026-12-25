@@ -1,0 +1,88 @@
+// Plain data and pure text functions (the Nexus edition's Format.reds, cut down). A percentage travels as "pct times ten"
+// (625 is 62.5 %), -1 meaning nothing to show. Written in the game's own script syntax (REDmod compiles only .script files).
+
+class CTLBucket
+{
+	var done : Int32;
+	var total : Int32;
+	var failed : Int32;
+}
+
+// One count: the overall line and the categories in the order of CTLCount.CategoryNames().
+class CTLFigures
+{
+	var overall : CTLBucket;
+	var cats : array< CTLBucket >;
+
+	public static function Create() : CTLFigures
+	{
+		var f : CTLFigures;
+		var names : array< String >;
+		var i : Int32;
+		f = new CTLFigures;
+		f.overall = new CTLBucket;
+		names = CTLCount.CategoryNames();
+		i = 0;
+		while( i < names.Size() )
+		{
+			f.cats.PushBack( new CTLBucket );
+			i += 1;
+		}
+		return f;
+	}
+}
+
+class CTLFormat
+{
+	public static function CategoryLabel( categoryName : String ) : String
+	{
+		if( categoryName == "main" ) { return "Main"; }
+		if( categoryName == "side" ) { return "Side"; }
+		if( categoryName == "gigs" ) { return "Gigs"; }
+		if( categoryName == "ncpd" ) { return "NCPD"; }
+		if( categoryName == "cyberpsycho" ) { return "Cyberpsychos"; }
+		if( categoryName == "ep1" ) { return "Phantom Liberty"; }
+		if( categoryName == "mods" ) { return "Mods"; }
+		return "Other";
+	}
+
+	// done/total as pct times ten, rounded half up; -1 when total is 0.
+	public static function Pct10( b : CTLBucket ) : Int32
+	{
+		if( b.total <= 0 ) { return -1; }
+		return ( b.done * 1000 + b.total / 2 ) / b.total;
+	}
+
+	// 625 -> "62.5%", 1000 -> "100.0%", 5 -> "0.5%", -1 -> nothing.
+	public static function PercentText( pct10 : Int32 ) : String
+	{
+		if( pct10 < 0 ) { return ""; }
+		return IntToString( pct10 / 10 ) + "." + IntToString( pct10 % 10 ) + "%";
+	}
+
+	// "26/46"
+	public static function CountText( b : CTLBucket ) : String
+	{
+		return IntToString( b.done ) + "/" + IntToString( b.total );
+	}
+
+	// "82 of 351" and, when some are failed, "82 of 351 (3 failed)".
+	public static function OfText( b : CTLBucket ) : String
+	{
+		var text : String;
+		text = IntToString( b.done ) + " of " + IntToString( b.total );
+		if( b.failed > 0 )
+		{
+			text += " (" + IntToString( b.failed ) + " failed)";
+		}
+		return text;
+	}
+
+	// The bar's fill as 0.0 to 1.0 of its track.
+	public static function BarFraction( pct10 : Int32 ) : Float
+	{
+		if( pct10 <= 0 ) { return 0.0; }
+		if( pct10 >= 1000 ) { return 1.0; }
+		return ( ( Float )( pct10 ) ) / 1000.0;
+	}
+}

@@ -1,0 +1,308 @@
+// A completion tab in the journal's quest filter row, as in the Nexus edition (JournalTab.reds), minus its CompletionSystem: the
+// count is taken here, from the journal, each time the tab is selected. The tab is the game's own 'filterButton' item, spawned
+// into m_filtersList after the four filters and entered in m_filters, so the A/D cycle reaches it and a click selects it like
+// the others. While it is the active filter the quest list and the right-hand pane are replaced by our rows and pane.
+// Nothing here needs Codeware: every call is on a class from the game's own scripts (questLog.script).
+
+@addField( questLogGameController )
+let m_ctlTabCtrl : weak< QuestListFilterButtonController >;
+
+@addField( questLogGameController )
+let m_ctlList : CTLCategoryList;
+
+@addField( questLogGameController )
+let m_ctlView : CTLDetailsView;
+
+@addField( questLogGameController )
+let m_ctlFigures : CTLFigures;
+
+@addField( questLogGameController )
+let m_ctlOn : Bool;
+
+@addField( questLogGameController )
+let m_ctlShown : Bool;
+
+@addField( questLogGameController )
+let m_ctlPaneWas : Bool;
+
+// The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
+@addMethod( QuestListFilterButtonController )
+public function CTLSetText( text : String )
+{
+	inkTextRef.SetText( m_counter, text );
+}
+
+@wrapMethod( questLogGameController )
+event OnInitialize()
+{
+	OnInitialize();
+	// queued after the game's four filter buttons, so it is laid out and cycled after them
+	AsyncSpawnFromLocal( inkWidgetRef.Get( this.m_filtersList ), 'filterButton', this, 'OnCTLTabSpawned' );
+}
+
+// As OnFilterButtonSpawned (questLog.script) does for the game's filters, minus the counting.
+@addMethod( questLogGameController )
+protected event OnCTLTabSpawned( widget : inkWidget, userData : IScriptable )
+{
+	var ctrl : QuestListFilterButtonController;
+	ctrl = ( ( QuestListFilterButtonController )( widget.GetController() ) );
+	if( !( ctrl ) )
+	{
+		return;
+	}
+	m_filters.PushBack( ctrl );
+	widget.SetHAlign( inkEHorizontalAlign.Left );
+	widget.SetVAlign( inkEVerticalAlign.Top );
+	widget.RegisterToCallback( 'OnRelease', this, 'OnFilterReleased' );
+	ctrl.SetData( QuestListItemType.Finished );	// the icon of the completed-quests filter
+	ctrl.SetCounter( 1 );
+	// our tab reports the All type, so the game's own filter code leaves the quest list as the All filter shows it; CTLShow then
+	// hides that list behind our rows
+	ctrl.m_filterType = QuestListItemType.All;
+	m_ctlTabCtrl = ctrl;
+	CTLCountNow();
+}
+
+// ---- noticing which filter is active: after the game's own code has chosen ----
+
+@wrapMethod( questLogGameController )
+event OnFilterReleased( evt : inkPointerEvent )
+{
+	OnFilterReleased( evt );
+	CTLSync();
+}
+
+@wrapMethod( questLogGameController )
+function NavigateCustomFilters( option : ECustomFilterDPadNavigationOption )
+{
+	NavigateCustomFilters( option );
+	CTLSync();
+}
+
+// The game shows the selected quest in its pane whenever a quest is selected or hovered; keep our pane over it.
+@wrapMethod( questLogGameController )
+event OnQuestListItemSelected( e : QuestlListItemSelected )
+{
+	OnQuestListItemSelected( e );
+	if( m_ctlOn )
+	{
+		CTLShow( true );
+	}
+}
+
+@wrapMethod( questLogGameController )
+event OnQuestlListItemDelayedHover( evt : QuestlListItemDelayedHover )
+{
+	OnQuestlListItemDelayedHover( evt );
+	if( m_ctlOn )
+	{
+		CTLShow( true );
+	}
+}
+
+// 'track' would toggle the tracking of a quest that is not on screen; up and down move the highlight over our rows.
+@wrapMethod( questLogGameController )
+event OnReleaseInput( e : inkPointerEvent )
+{
+	if( m_ctlOn )
+	{
+		if( e.IsAction( 'track' ) )
+		{
+			e.Handle();
+		}
+		else if( e.IsAction( 'navigate_down' ) || e.IsAction( 'down_button' ) )
+		{
+			e.Handle();
+			e.Consume();
+			m_ctlList.Move( 1 );
+			CTLShowPane();
+		}
+		else if( e.IsAction( 'navigate_up' ) || e.IsAction( 'up_button' ) )
+		{
+			e.Handle();
+			e.Consume();
+			m_ctlList.Move( -1 );
+			CTLShowPane();
+		}
+	}
+	OnReleaseInput( e );
+}
+
+@addMethod( questLogGameController )
+private function CTLSync()
+{
+	var on : Bool;
+	on = m_ctlTabCtrl && m_activeFilter == m_ctlTabCtrl;
+	if( on && !( m_ctlOn ) )
+	{
+		CTLCountNow();	// the tab was just selected: a fresh count
+	}
+	m_ctlOn = on;
+	CTLShow( on );
+}
+
+// The figures, taken from this game's journal now, and the % on the tab button.
+@addMethod( questLogGameController )
+private function CTLCountNow()
+{
+	var player : GameObject;
+	player = GetPlayerControlledObject();
+	m_ctlFigures = CTLCount.Run( GameInstance.GetJournalManager( player.GetGame() ) );
+	if( m_ctlTabCtrl )
+	{
+		m_ctlTabCtrl.CTLSetText( CTLFormat.PercentText( CTLFormat.Pct10( m_ctlFigures.overall ) ) );
+	}
+}
+
+// ---- our rows and pane, in the places of the game's list and pane ----
+
+// Our rows and pane hang on the screen's root, at the places the game's own list and pane occupy on the 3840 x 2160 canvas:
+// rows 351 from the left, 420 down, 1420 wide; pane 1965 from the left, 300 down, 1605 wide (measured for the Nexus edition).
+@addMethod( questLogGameController )
+private function CTLBuild()
+{
+	var root : inkCompoundWidget;
+	var list : CTLCategoryList;
+	var listRoot : inkCanvas;
+	var hits : array< weak< inkWidget > >;
+	var i : Int32;
+	var view : CTLDetailsView;
+	var viewRoot : inkCanvas;
+	if( m_ctlList && m_ctlView )
+	{
+		return;
+	}
+	root = GetRootCompoundWidget();
+	if( !( root ) )
+	{
+		return;
+	}
+	list = CTLCategoryList.Create( root, 1420.0 );
+	listRoot = list.Root();
+	listRoot.SetAnchor( inkEAnchor.TopLeft );
+	listRoot.SetMargin( inkMargin( 351.0, 420.0, 0.0, 0.0 ) );
+	hits = list.Hits();
+	i = 0;
+	while( i < hits.Size() )
+	{
+		hits[ i ].RegisterToCallback( 'OnHoverOver', this, 'OnCTLRowOver' );
+		hits[ i ].RegisterToCallback( 'OnHoverOut', this, 'OnCTLRowOut' );
+		hits[ i ].RegisterToCallback( 'OnRelease', this, 'OnCTLRowRelease' );
+		i += 1;
+	}
+	view = CTLDetailsView.Create( root, 1605.0 );
+	viewRoot = view.Root();
+	viewRoot.SetAnchor( inkEAnchor.TopLeft );
+	viewRoot.SetMargin( inkMargin( 1965.0, 300.0, 0.0, 0.0 ) );
+	m_ctlList = list;
+	m_ctlView = view;
+}
+
+@addMethod( questLogGameController )
+private function CTLShow( on : Bool )
+{
+	var game : inkWidget;
+	game = inkWidgetRef.Get( m_virtualList );
+	if( on )
+	{
+		CTLBuild();
+		if( !( m_ctlList ) || !( m_ctlView ) )
+		{
+			return;	// the layout was not as expected: leave the game's own list showing
+		}
+		if( !( m_ctlShown ) )
+		{
+			m_ctlPaneWas = inkWidgetRef.IsVisible( m_detailsPanel );
+			m_ctlShown = true;
+		}
+		// transparent, never SetVisible(false): a hidden virtual list lost its items for good (Nexus edition, load test 1)
+		game.SetOpacity( 0.0 );
+		inkWidgetRef.SetVisible( m_detailsPanel, false );
+		m_buttonHintsController.RemoveButtonHint( 'track' );
+	}
+	else if( m_ctlShown )
+	{
+		m_ctlShown = false;
+		game.SetOpacity( 1.0 );
+		inkWidgetRef.SetVisible( m_detailsPanel, m_ctlPaneWas );
+		UpdateTrackingInputHint();
+		SetCursorOverWidget( game );
+	}
+	if( m_ctlList )
+	{
+		m_ctlList.Root().SetVisible( on );
+	}
+	if( m_ctlView )
+	{
+		m_ctlView.Root().SetVisible( on );
+	}
+	if( on )
+	{
+		if( m_ctlList && m_ctlFigures )
+		{
+			m_ctlList.Show( m_ctlFigures );
+		}
+		CTLShowPane();
+	}
+}
+
+@addMethod( questLogGameController )
+private function CTLShowPane()
+{
+	var row : Int32;
+	if( !( m_ctlList ) || !( m_ctlView ) )
+	{
+		return;
+	}
+	if( !( m_ctlFigures ) )
+	{
+		m_ctlView.ShowMessage( "No completion figures yet" );
+		return;
+	}
+	row = m_ctlList.Hovered();
+	if( row < 0 )
+	{
+		row = m_ctlList.Selected();
+	}
+	m_ctlView.Show( m_ctlFigures, m_ctlList.CategoryOf( row ) );
+}
+
+// Mouse: hover shows that category in the pane, a click keeps it selected, a second click clears it.
+@addMethod( questLogGameController )
+protected event OnCTLRowOver( e : inkPointerEvent )
+{
+	if( m_ctlList )
+	{
+		m_ctlList.SetHovered( m_ctlList.RowOf( e.GetTarget() ) );
+		CTLShowPane();
+	}
+}
+
+@addMethod( questLogGameController )
+protected event OnCTLRowOut( e : inkPointerEvent )
+{
+	if( m_ctlList )
+	{
+		m_ctlList.SetHovered( -1 );
+		CTLShowPane();
+	}
+}
+
+@addMethod( questLogGameController )
+protected event OnCTLRowRelease( e : inkPointerEvent )
+{
+	var row : Int32;
+	if( m_ctlList && ( e.IsAction( 'click' ) || e.IsAction( 'tap' ) ) )
+	{
+		row = m_ctlList.RowOf( e.GetTarget() );
+		if( m_ctlList.Selected() == row )
+		{
+			m_ctlList.SetSelected( -1 );
+		}
+		else
+		{
+			m_ctlList.SetSelected( row );
+		}
+		CTLShowPane();
+	}
+}

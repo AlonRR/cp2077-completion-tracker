@@ -1,0 +1,195 @@
+// Counting from the loaded save's journal, in script only. The rules are those of the Nexus edition's count.lua (docs/counting.md),
+// in the same order; what cannot be ported is listed in docs/research/modio-spike.md. Fixed settings: no file to read them from.
+
+class CTLCount
+{
+	// "mods" last, as count.lua's CATEGORIES.
+	public static function CategoryNames() : array< String >
+	{
+		var names : array< String >;
+		names.PushBack( "main" );
+		names.PushBack( "side" );
+		names.PushBack( "gigs" );
+		names.PushBack( "ncpd" );
+		names.PushBack( "cyberpsycho" );
+		names.PushBack( "ep1" );
+		names.PushBack( "other" );
+		names.PushBack( "mods" );
+		return names;
+	}
+
+	// count.lua's defaults: the 36 vehicle offers and the mods' quests stay out of the overall total.
+	public static function CountVehicleOffers() : Bool
+	{
+		return false;
+	}
+
+	public static function CountModQuests() : Bool
+	{
+		return false;
+	}
+
+	// index in CategoryNames()
+	public static function Ep1() : Int32
+	{
+		return 5;
+	}
+
+	public static function Other() : Int32
+	{
+		return 6;
+	}
+
+	public static function Mods() : Int32
+	{
+		return 7;
+	}
+
+	// The container entries that are not quests. s is the path with a leading "ep1/" removed.
+	public static function IsExcluded( s : String ) : Bool
+	{
+		if( StrBeginsWith( s, "quests/game_version_tracking/" ) ) { return true; }
+		if( StrBeginsWith( s, "quests/templates/" ) ) { return true; }
+		if( StrContains( s, "generic_sts_quest" ) ) { return true; }
+		if( StrBeginsWith( s, "quests/meta/" ) ) { return true; }
+		if( StrBeginsWith( s, "quests/street_stories/" ) && StrEndsWith( s, "_reward" ) ) { return true; }
+		if( s == "quests/sandbox_activities/courier_test" ) { return true; }
+		if( StrBeginsWith( s, "quests/street_stories/e3_vm_hack_v2/" ) ) { return true; }
+		return false;
+	}
+
+	// "quests/street_stories/<district>/<giver>/sts_*": a "/sts_" below the folder, at any depth.
+	public static function IsGig( path : String ) : Bool
+	{
+		var head : String;
+		var rest : String;
+		head = "quests/street_stories/";
+		if( !( StrBeginsWith( path, head ) ) ) { return false; }
+		rest = StrMid( path, StrLen( head ) );
+		return StrFindFirst( rest, "/sts_" ) >= 1;
+	}
+
+	// The category index of a quest path (no leading "/"), or -1 when the quest is not counted. count.lua's classify().
+	public static function Classify( path : String, ep1Flag : Bool ) : Int32
+	{
+		var s : String;
+		s = path;
+		if( StrBeginsWith( path, "ep1/" ) )
+		{
+			s = StrMid( path, 4 );
+		}
+		if( CTLCount.IsExcluded( s ) ) { return -1; }
+		if( !( CTLCount.CountVehicleOffers() ) && StrBeginsWith( s, "quests/vehicle_metaquest" ) ) { return -1; }
+		if( !( CTLVanilla.IsVanilla( path ) ) ) { return CTLCount.Mods(); }
+		if( StrBeginsWith( path, "ep1/" ) || ep1Flag ) { return CTLCount.Ep1(); }
+		if( StrBeginsWith( path, "quests/main_quest/" ) ) { return 0; }
+		if( path == "quests/side_quest/sq032_tapeworm" ) { return 0; }
+		if( StrBeginsWith( path, "quests/side_quest/" ) ) { return 1; }
+		if( StrBeginsWith( path, "quests/minor_quest/mq" ) ) { return 1; }
+		if( StrBeginsWith( path, "quests/minor_quest/ma_" ) ) { return 4; }
+		if( CTLCount.IsGig( path ) ) { return 2; }
+		if( StrBeginsWith( path, "quests/minor_activities/" ) ) { return 3; }
+		if( StrBeginsWith( path, "quests/minor_quest/mws_" ) ) { return CTLCount.Other(); }
+		if( StrBeginsWith( path, "quests/minor_quest/ue_" ) ) { return CTLCount.Other(); }
+		if( StrBeginsWith( path, "quests/minor_quest/" ) ) { return 1; }
+		if( StrBeginsWith( path, "quests/vehicle_metaquest" ) ) { return CTLCount.Other(); }
+		if( StrBeginsWith( path, "quests/apartment" ) ) { return CTLCount.Other(); }
+		return CTLCount.Other();
+	}
+
+	public static function Add( b : CTLBucket, done : Bool, failed : Bool )
+	{
+		b.total += 1;
+		if( done ) { b.done += 1; }
+		if( failed ) { b.failed += 1; }
+	}
+
+	// Walks the journal's two quest folders ("quests", "ep1/quests") and counts every quest the journal lists, whatever its state.
+	// One pass, in one frame (a few hundred entries): there is no frame-by-frame update to spread it over here.
+	public static function Run( journal : JournalManager ) : CTLFigures
+	{
+		var f : CTLFigures;
+		var filter : JournalRequestStateFilter;
+		var entries : array< weak< JournalEntry > >;
+		var paths : array< String >;
+		var roots : array< String >;
+		var kids : array< weak< JournalEntry > >;
+		var root : weak< JournalEntry >;
+		var entry : weak< JournalEntry >;
+		var path : String;
+		var questEntry : JournalQuest;
+		var state : gameJournalEntryState;
+		var cat : Int32;
+		var done : Bool;
+		var failed : Bool;
+		var r : Int32;
+		var k : Int32;
+		var steps : Int32;
+		f = CTLFigures.Create();
+		if( !( journal ) )
+		{
+			return f;
+		}
+		filter.inactive = true;
+		filter.active = true;
+		filter.succeeded = true;
+		filter.failed = true;
+		roots.PushBack( "ep1/quests" );
+		roots.PushBack( "quests" );
+		r = 0;
+		while( r < roots.Size() )
+		{
+			root = journal.GetEntryByString( roots[ r ], "gameJournalPrimaryFolderEntry" );
+			if( !( root ) )
+			{
+				root = journal.GetEntryByString( roots[ r ], "gameJournalFolderEntry" );
+			}
+			if( root )
+			{
+				entries.PushBack( root );
+				paths.PushBack( roots[ r ] );
+			}
+			r += 1;
+		}
+		steps = 0;
+		while( entries.Size() > 0 && steps < 50000 )
+		{
+			steps += 1;
+			entry = entries.PopBack();
+			path = paths.PopBack();
+			questEntry = ( ( JournalQuest )( entry ) );
+			if( questEntry )
+			{
+				state = journal.GetEntryState( entry );
+				if( state != gameJournalEntryState.Undefined )
+				{
+					cat = CTLCount.Classify( path, journal.IsEp1Entry( entry ) );
+					if( cat >= 0 )
+					{
+						done = state == gameJournalEntryState.Succeeded || state == gameJournalEntryState.Failed;
+						failed = state == gameJournalEntryState.Failed;
+						CTLCount.Add( f.cats[ cat ], done, failed );
+						if( cat != CTLCount.Mods() || CTLCount.CountModQuests() )
+						{
+							CTLCount.Add( f.overall, done, failed );
+						}
+					}
+				}
+			}
+			else
+			{
+				// a folder (JournalFolderEntry is not a script type here, so anything that is not a quest is asked for its children)
+				kids.Clear();
+				journal.GetChildren( entry, filter, kids );
+				k = 0;
+				while( k < kids.Size() )
+				{
+					entries.PushBack( kids[ k ] );
+					paths.PushBack( path + "/" + kids[ k ].GetId() );
+					k += 1;
+				}
+			}
+		}
+		return f;
+	}
+}
