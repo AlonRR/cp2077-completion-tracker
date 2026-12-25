@@ -288,7 +288,7 @@ failed controller cast.
 the type `Count`, which no filter of the game uses), and the rows report to `OnQuestListPanelEnter` and
 `OnQuestListLeave`, all three wrapped, each calling the original first. Tests hold every callback name to a wrapped event
 of the game. Also fixed: a category with no quests left a dark, empty row. It compiles against the stand-in base (exit
-0; the broken copy exits 32). Not yet seen in the game.
+0; the broken copy exits 32). Seen working in modio-ctl-5, below.
 
 ## Load test modio-ctl-5: the tab works, two faults left (port session, 25 Dec 2026)
 
@@ -298,7 +298,7 @@ the rows, the quest list comes back, and it survives reopening the journal. So t
 with `@addMethod` is not found by name. No Mods row there: that count comes from the journal of a game running without
 its mods, where the save's two mod quests are not listed.
 
-Left, and changed after it (not yet seen in the game):
+Left, and changed after it (f68c13a, seen working in modio-ctl-11, below):
 
 - **A click on a row did nothing.** Its `OnRelease` was registered on the row with the same event as the hover. Why it
   never arrived is not known. The click is now read in `OnReleaseInput`, the journal's global release handler, where the
@@ -306,4 +306,18 @@ Left, and changed after it (not yet seen in the game):
 - **The percentage ran over the tick icon**, as in the Nexus edition before D62 (a): same width and text start now.
 - The pane now ends 40 below its bar, as the Nexus edition's pane for one category; it had an empty lower half.
 
-Not tried: the up key, a controller, touch.
+Not tried in that run: the up key, a controller, touch.
+
+## Load test modio-ctl-11: passes (port session, 25 Dec 2026)
+
+f68c13a on game 2.51, same save, mouse and keyboard, the Nexus loaders and archives set aside. All six checks passed:
+
+- The percentage is clear of the tick, and the D hint sits to its right.
+- A click on a row selects it and it stays selected with the mouse away; a click on another row moves the selection; a
+  second click on the same row clears it, back to 24.2 % and 83 of 343. One click toggles once.
+- Clicking our tab, with the mouse coming from the right, selects no row.
+- The up key with nothing selected goes to the last row (pressed once only).
+- With a row selected, the first filter brings the quest list back, and its quests open as usual.
+
+The "x of y" text beside the big percentage is small; it is about the same share of the screen as in the Nexus edition's
+screenshots. Not tried: a controller, touch, a console.
