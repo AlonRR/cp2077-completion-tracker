@@ -73,9 +73,8 @@ With Native Settings UI: Settings > Mods > Completion Tracker.
 
 `modio/CompletionTracker/` holds a smaller, script-only edition for mod.io, written in the game's own `.script` language
 and needing no other mod. It has the journal tab only: no Load Game figures and no settings (the defaults above are fixed).
-It is not published yet. It has been tested in the game on PC with mouse and keyboard, not with a controller or on a
-console; `docs/research/modio-spike.md` has the tests. On
-PC, use one edition or the other, not both.
+It is not published yet. It has been tested in the game on PC with mouse, keyboard and controller, not on a console;
+`docs/research/modio-spike.md` has the tests. On PC, use one edition or the other, not both.
 
 ## Development
 

@@ -320,4 +320,12 @@ f68c13a on game 2.51, same save, mouse and keyboard, the Nexus loaders and archi
 - With a row selected, the first filter brings the quest list back, and its quests open as usual.
 
 The "x of y" text beside the big percentage is small; it is about the same share of the screen as in the Nexus edition's
-screenshots. Not tried: a controller, touch, a console.
+screenshots. Not tried in that run: a controller, touch, a console.
+
+## Controller try-out modio-ctl-16: passes (the user, 25 Dec 2026)
+
+f68c13a on game 2.51 with a Steam Controller; Steam's log says the layout uses XInput and the hints on screen were controller
+buttons, so this was real controller input. The user reports all five steps working: reaching the tab and leaving it, up and
+down over the rows, selecting and clearing a row with the cursor, the quest list coming back, and reopening the journal. The
+port session's pictures show the tab, three rows kept with the cursor away, the cleared state and the quest lists; one row
+per press and the reopening rest on the user's word. Not tried: touch, a console.
