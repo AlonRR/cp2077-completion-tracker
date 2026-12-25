@@ -35,27 +35,46 @@ public function CTLSetText( text : String )
 @wrapMethod( questLogGameController )
 event OnInitialize()
 {
+	var data : FilterButtonSpawnedData;
 	OnInitialize();
 	// queued after the game's four filter buttons, so it is laid out and cycled after them
-	AsyncSpawnFromLocal( inkWidgetRef.Get( this.m_filtersList ), 'filterButton', this, 'OnCTLTabSpawned' );
+	data = new FilterButtonSpawnedData;
+	data.m_type = CTLTabType();
+	AsyncSpawnFromLocal( inkWidgetRef.Get( this.m_filtersList ), 'filterButton', this, 'OnFilterButtonSpawned', data );
 }
 
-// As OnFilterButtonSpawned (questLog.script) does for the game's filters, minus the counting.
+// Every callback here is an event the game's class already has, wrapped. An event of our own, added with @addMethod, was never
+// called: the button appeared but stayed unfilled (load test modio-ctl-2, 25 Dec 2026).
+
+// The type our button is spawned with, so OnFilterButtonSpawned can tell it apart: no filter of the game uses Count.
 @addMethod( questLogGameController )
-protected event OnCTLTabSpawned( widget : inkWidget, userData : IScriptable )
+private function CTLTabType() : Int32
 {
-	var ctrl : QuestListFilterButtonController;
-	ctrl = ( ( QuestListFilterButtonController )( widget.GetController() ) );
+	return ( ( Int32 )( QuestListItemType.Count ) );
+}
+
+// The game's own code enters the button in m_filters, aligns it and registers its click; what it shows is set here.
+@wrapMethod( questLogGameController )
+event OnFilterButtonSpawned( widget : inkWidget, userData : IScriptable )
+{
+	var data : FilterButtonSpawnedData;
+	OnFilterButtonSpawned( widget, userData );
+	data = ( ( FilterButtonSpawnedData )( userData ) );
+	if( data && data.m_type == CTLTabType() )
+	{
+		CTLSetUpTab( ( ( QuestListFilterButtonController )( widget.GetController() ) ) );
+	}
+}
+
+@addMethod( questLogGameController )
+private function CTLSetUpTab( ctrl : QuestListFilterButtonController )
+{
 	if( !( ctrl ) )
 	{
 		return;
 	}
-	m_filters.PushBack( ctrl );
-	widget.SetHAlign( inkEHorizontalAlign.Left );
-	widget.SetVAlign( inkEVerticalAlign.Top );
-	widget.RegisterToCallback( 'OnRelease', this, 'OnFilterReleased' );
 	ctrl.SetData( QuestListItemType.Finished );	// the icon of the completed-quests filter
-	ctrl.SetCounter( 1 );
+	ctrl.SetCounter( 1 );	// the game's code counted 0 quests of our type and hid the button: show it
 	// our tab reports the All type, so the game's own filter code leaves the quest list as the All filter shows it; CTLShow then
 	// hides that list behind our rows
 	ctrl.m_filterType = QuestListItemType.All;
@@ -185,9 +204,9 @@ private function CTLBuild()
 	i = 0;
 	while( i < hits.Size() )
 	{
-		hits[ i ].RegisterToCallback( 'OnHoverOver', this, 'OnCTLRowOver' );
-		hits[ i ].RegisterToCallback( 'OnHoverOut', this, 'OnCTLRowOut' );
-		hits[ i ].RegisterToCallback( 'OnRelease', this, 'OnCTLRowRelease' );
+		hits[ i ].RegisterToCallback( 'OnHoverOver', this, 'OnQuestListPanelEnter' );
+		hits[ i ].RegisterToCallback( 'OnHoverOut', this, 'OnQuestListLeave' );
+		hits[ i ].RegisterToCallback( 'OnRelease', this, 'OnQuestListPanelEnter' );
 		i += 1;
 	}
 	view = CTLDetailsView.Create( root, 1605.0 );
@@ -268,20 +287,45 @@ private function CTLShowPane()
 }
 
 // Mouse: hover shows that category in the pane, a click keeps it selected, a second click clears it.
+
+// Our row under this event, or -1 when the event belongs to the game's own widgets.
 @addMethod( questLogGameController )
-protected event OnCTLRowOver( e : inkPointerEvent )
+private function CTLRowAt( evt : inkPointerEvent ) : Int32
 {
-	if( m_ctlList )
+	if( !( m_ctlOn ) || !( m_ctlList ) )
 	{
-		m_ctlList.SetHovered( m_ctlList.RowOf( e.GetTarget() ) );
+		return -1;
+	}
+	return m_ctlList.RowOf( evt.GetTarget() );
+}
+
+// Hover and click on a row both come here. The original only notes that the mouse is over the list, which is true of our rows as
+// well. A click must not go to OnFilterReleased: the game's code there takes the target for a filter button.
+@wrapMethod( questLogGameController )
+event OnQuestListPanelEnter( evt : inkPointerEvent )
+{
+	var row : Int32;
+	OnQuestListPanelEnter( evt );
+	row = CTLRowAt( evt );
+	if( row >= 0 )
+	{
+		if( evt.IsAction( 'click' ) || evt.IsAction( 'tap' ) )
+		{
+			CTLToggleRow( row );
+		}
+		else
+		{
+			m_ctlList.SetHovered( row );
+		}
 		CTLShowPane();
 	}
 }
 
-@addMethod( questLogGameController )
-protected event OnCTLRowOut( e : inkPointerEvent )
+@wrapMethod( questLogGameController )
+event OnQuestListLeave( evt : inkPointerEvent )
 {
-	if( m_ctlList )
+	OnQuestListLeave( evt );
+	if( CTLRowAt( evt ) >= 0 )
 	{
 		m_ctlList.SetHovered( -1 );
 		CTLShowPane();
@@ -289,20 +333,14 @@ protected event OnCTLRowOut( e : inkPointerEvent )
 }
 
 @addMethod( questLogGameController )
-protected event OnCTLRowRelease( e : inkPointerEvent )
+private function CTLToggleRow( row : Int32 )
 {
-	var row : Int32;
-	if( m_ctlList && ( e.IsAction( 'click' ) || e.IsAction( 'tap' ) ) )
+	if( m_ctlList.Selected() == row )
 	{
-		row = m_ctlList.RowOf( e.GetTarget() );
-		if( m_ctlList.Selected() == row )
-		{
-			m_ctlList.SetSelected( -1 );
-		}
-		else
-		{
-			m_ctlList.SetSelected( row );
-		}
-		CTLShowPane();
+		m_ctlList.SetSelected( -1 );
+	}
+	else
+	{
+		m_ctlList.SetSelected( row );
 	}
 }

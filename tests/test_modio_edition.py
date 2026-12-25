@@ -287,3 +287,37 @@ def test_the_version_is_a_release_and_the_readme_names_the_edition():
     info = json.loads((MOD_DIR / "info.json").read_text(encoding="utf-8"))
     assert int(info["version"].split(".")[0]) >= 1, info["version"]
     assert "modio/CompletionTracker/" in (ROOT / "README.md").read_text(encoding="utf-8")
+
+
+# ---- callbacks: only events the game's own class has (load test modio-ctl-2, 25 Dec 2026) ----
+
+# questLogGameController's own events, from the game's questLog.script, with the parameters the engine calls them with.
+GAME_EVENTS = {"OnInitialize", "OnFilterButtonSpawned", "OnFilterReleased", "OnQuestListPanelEnter", "OnQuestListLeave",
+               "OnReleaseInput", "OnQuestListItemSelected", "OnQuestlListItemDelayedHover"}
+
+
+def test_no_event_is_added_to_a_game_class():
+    """The tab's button was spawned but the event we had added for it never ran: the button kept the layout's "??"."""
+    added = re.findall(r"@addMethod\([^)]*\)\s*(?:(?:public|protected|private)\s+)?event\s+(\w+)", edition_code())
+    assert added == []
+
+
+def test_every_callback_name_is_a_wrapped_event_of_the_game():
+    code = edition_code()
+    wrapped = set(re.findall(r"@wrapMethod\(\s*questLogGameController\s*\)\s*event\s+(\w+)", code))
+    assert wrapped and wrapped <= GAME_EVENTS, wrapped - GAME_EVENTS
+    names = set(re.findall(r"RegisterToCallback\(\s*'\w+',\s*this,\s*'(\w+)'", code))
+    names |= set(re.findall(r"AsyncSpawnFromLocal\([^;]*?this,\s*'(\w+)'", code))
+    assert names == {"OnFilterButtonSpawned", "OnQuestListPanelEnter", "OnQuestListLeave"}, names
+    assert names <= wrapped, names - wrapped
+
+
+def test_a_row_event_never_reaches_the_games_filter_code():
+    """OnFilterReleased takes the target's button controller; a row has none, so the game's code would clear its active filter."""
+    targets = re.findall(r"hits\[ i \]\.RegisterToCallback\(\s*'(\w+)',\s*this,\s*'(\w+)'", edition_code())
+    assert dict(targets) == {"OnHoverOver": "OnQuestListPanelEnter", "OnHoverOut": "OnQuestListLeave",
+                             "OnRelease": "OnQuestListPanelEnter"}
+
+
+def test_an_unused_row_shows_no_background():
+    assert re.search(r"m_backs\[ i \]\.SetVisible\( used \);", edition_code())

@@ -52,6 +52,7 @@ class CTLCategoryList
 	private var m_root : weak< inkCanvas >;
 	private var m_width : Float;
 	private var m_hits : array< weak< inkWidget > >;
+	private var m_backs : array< weak< inkRectangle > >;
 	private var m_marks : array< weak< inkRectangle > >;
 	private var m_labels : array< weak< inkText > >;
 	private var m_counts : array< weak< inkText > >;
@@ -112,6 +113,7 @@ class CTLCategoryList
 			count = CTLStyle.Label( root, 'ctlCount', 44, 'MainColors.MildBlue', textHorizontalAlignment.Right );
 			CTLStyle.Place( count, width - 48.0 - 300.0, y + 48.0, 300.0, 64.0 );
 			m_hits.PushBack( hit );
+			m_backs.PushBack( back );
 			m_marks.PushBack( mark );
 			m_labels.PushBack( label );
 			m_counts.PushBack( count );
@@ -240,6 +242,7 @@ class CTLCategoryList
 		{
 			used = m_cats[ i ] >= 0;
 			lit = used && ( i == m_hovered || i == m_selected );
+			m_backs[ i ].SetVisible( used );
 			m_hits[ i ].SetVisible( used );
 			if( lit )
 			{

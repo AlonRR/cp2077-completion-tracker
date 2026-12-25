@@ -270,3 +270,22 @@ session's D295, 25 Dec 2026: "create the upload as those it will be published no
 it."). The scripts are the ones of 1cde767. Still not seen: the Completion tab in the game. None of the four local runs
 had a known-good mod.io mod as a control, so they cannot tell "never loaded" from "loaded and did nothing"; the next run
 switches on a published mod.io script mod first. Never run on a console.
+
+## Load test modio-ctl-2: loaded, tab unfilled (port session, 25 Dec 2026)
+
+**How to load a local build:** the game reads `EnabledMods.json` in its saves folder. An entry whose `modPath` is a local
+folder holding `about.json` and `r6/cache/final.redscripts` is loaded, but only once the game has signed in to the CD
+PROJEKT RED account, 2 to 3 minutes after launch. No subscription or approval is needed. This replaces the `r6/c77`
+route, which never loaded anything. A published mod, switched on first, was the control.
+
+**Seen (ca64766, game 2.51, other loaders set aside):** the edition's names are in memory after sign-in and not before;
+the journal opens with no hang or crash, so a wrapped event does reach the game's original. A fifth filter button is
+there, dim, with the layout's own icon and "??", and the filter keys pass it by: `OnCTLTabSpawned`, an event the edition
+had added with `@addMethod`, did not do its work. Likeliest, the engine never found it by name; not proven apart from a
+failed controller cast.
+
+**Fix:** no event is added any more. The button is spawned with the game's own `OnFilterButtonSpawned` (told apart by
+the type `Count`, which no filter of the game uses), and the rows report to `OnQuestListPanelEnter` and
+`OnQuestListLeave`, all three wrapped, each calling the original first. Tests hold every callback name to a wrapped event
+of the game. Also fixed: a category with no quests left a dark, empty row. It compiles against the stand-in base (exit
+0; the broken copy exits 32). Not yet seen in the game.
