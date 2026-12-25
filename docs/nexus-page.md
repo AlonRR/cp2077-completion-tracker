@@ -239,3 +239,12 @@ vehicle offers in the total, Count mod quests in the total.
 - **1.2.1 on RED4ext 1.32.2 (port session, 19 Dec 2026, one load test on 2.51):** 22 plugins loaded, ours included, 0 RED4ext
   and 0 redscript errors, no crash, and the journal tab reads 6.7%. Not looked at: the Load Game figures. Not tested: the
   REDmod and mod.io fix itself, since nothing from mod.io was loaded.
+- **1.2.2 load test and upload (A105, A106, D107 (a), 25 Dec 2026).** In 1.2.1 a clicked category row was never kept (run
+  ct-rowclick121-A2; the cause is in `tests/test_journal_row_click.py`). Zip `CompletionTracker-1.2.2.zip`, sha256
+  319b0ec4...5939f, 17 files, built at 1a3d2b9: `JournalTab.reds` and the plugin's version number are the only changes.
+  Load test ct-rc122-A1 on 2.51 passed 8 of 8: a click selects, moves and clears; the tab clicked with the mouse from the
+  right selects nothing; keys; the first filter; 0 redscript errors; the plugin loads as 1.2.2; an old save's figures; a
+  lifepath heading shows no figures. It went up as file 195610, an update of "Completion Tracker (game 2.51)" 1.2.1
+  (192099, archived), primary, with the mod version set to 1.2.2. The live description got the "New in 1.2.2" section and the
+  two Compatibility changes above.
+  1.1.4 for game 2.5 has the same click code and gets no fix, since a 2.5 build can't be tested here; the page says so.
