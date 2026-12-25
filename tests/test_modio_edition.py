@@ -312,11 +312,25 @@ def test_every_callback_name_is_a_wrapped_event_of_the_game():
     assert names <= wrapped, names - wrapped
 
 
-def test_a_row_event_never_reaches_the_games_filter_code():
-    """OnFilterReleased takes the target's button controller; a row has none, so the game's code would clear its active filter."""
-    targets = re.findall(r"hits\[ i \]\.RegisterToCallback\(\s*'(\w+)',\s*this,\s*'(\w+)'", edition_code())
-    assert dict(targets) == {"OnHoverOver": "OnQuestListPanelEnter", "OnHoverOut": "OnQuestListLeave",
-                             "OnRelease": "OnQuestListPanelEnter"}
+def test_rows_report_hover_only_and_clicks_come_from_the_global_release():
+    """A click registered on a row never arrived (load test modio-ctl-5, 25 Dec 2026). OnReleaseInput, the journal's global
+    release handler, does deliver our keys, and the game's own menus read clicks there (timeSkipPopup.script)."""
+    code = edition_code()
+    targets = re.findall(r"hits\[ i \]\.RegisterToCallback\(\s*'(\w+)',\s*this,\s*'(\w+)'", code)
+    assert dict(targets) == {"OnHoverOver": "OnQuestListPanelEnter", "OnHoverOut": "OnQuestListLeave"}
+    body = code[code.index("event OnReleaseInput("):]
+    body = body[:body.index("\n}\n")]
+    assert re.search(r"IsAction\( 'click' \) \|\| e\.IsAction\( 'tap' \)", body)
+
+
+def test_the_tab_button_has_the_nexus_editions_room_for_its_text():
+    """The percentage ran over the tick icon, as it did in the Nexus edition before D62 (a)."""
+    nexus = (ROOT / "mod" / "r6" / "scripts" / "CompletionTracker" / "JournalTab.reds").read_text(encoding="utf-8")
+    width = re.search(r"widget\.SetWidth\(([\d.]+)\)", nexus).group(1)
+    left = re.search(r"counter\.SetMargin\(new inkMargin\(([\d.]+),", nexus).group(1)
+    code = edition_code()
+    assert re.search(r"SetWidth\( " + re.escape(width) + r" \);", code)
+    assert re.search(r"counter\.SetMargin\( inkMargin\( " + re.escape(left) + ",", code)
 
 
 def test_an_unused_row_shows_no_background():

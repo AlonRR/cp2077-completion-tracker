@@ -32,6 +32,17 @@ public function CTLSetText( text : String )
 	inkTextRef.SetText( m_counter, text );
 }
 
+// As the Nexus edition (D62 (a)): the text starts at 84, clear of the icon, and grows to the right.
+@addMethod( QuestListFilterButtonController )
+public function CTLPlaceCounter()
+{
+	var counter : inkWidget;
+	counter = inkWidgetRef.Get( m_counter );
+	counter.SetAnchor( inkEAnchor.CenterLeft );
+	counter.SetAnchorPoint( Vector2( 0.0, 0.5 ) );
+	counter.SetMargin( inkMargin( 84.0, 0.0, 0.0, 0.0 ) );
+}
+
 @wrapMethod( questLogGameController )
 event OnInitialize()
 {
@@ -62,6 +73,7 @@ event OnFilterButtonSpawned( widget : inkWidget, userData : IScriptable )
 	data = ( ( FilterButtonSpawnedData )( userData ) );
 	if( data && data.m_type == CTLTabType() )
 	{
+		widget.SetWidth( 227.0 );	// the game's button is 177 wide: room for "100.0%" beside the icon, as in the Nexus edition
 		CTLSetUpTab( ( ( QuestListFilterButtonController )( widget.GetController() ) ) );
 	}
 }
@@ -78,6 +90,7 @@ private function CTLSetUpTab( ctrl : QuestListFilterButtonController )
 	// our tab reports the All type, so the game's own filter code leaves the quest list as the All filter shows it; CTLShow then
 	// hides that list behind our rows
 	ctrl.m_filterType = QuestListItemType.All;
+	ctrl.CTLPlaceCounter();
 	m_ctlTabCtrl = ctrl;
 	CTLCountNow();
 }
@@ -143,6 +156,10 @@ event OnReleaseInput( e : inkPointerEvent )
 			m_ctlList.Move( -1 );
 			CTLShowPane();
 		}
+		else if( e.IsAction( 'click' ) || e.IsAction( 'tap' ) )
+		{
+			CTLClickRow( m_ctlList.RowOf( e.GetTarget() ) );
+		}
 	}
 	OnReleaseInput( e );
 }
@@ -206,7 +223,6 @@ private function CTLBuild()
 	{
 		hits[ i ].RegisterToCallback( 'OnHoverOver', this, 'OnQuestListPanelEnter' );
 		hits[ i ].RegisterToCallback( 'OnHoverOut', this, 'OnQuestListLeave' );
-		hits[ i ].RegisterToCallback( 'OnRelease', this, 'OnQuestListPanelEnter' );
 		i += 1;
 	}
 	view = CTLDetailsView.Create( root, 1605.0 );
@@ -242,6 +258,7 @@ private function CTLShow( on : Bool )
 	else if( m_ctlShown )
 	{
 		m_ctlShown = false;
+		m_ctlList.SetHovered( -1 );	// the rows go away under the mouse: a later click must not count for them
 		game.SetOpacity( 1.0 );
 		inkWidgetRef.SetVisible( m_detailsPanel, m_ctlPaneWas );
 		UpdateTrackingInputHint();
@@ -299,24 +316,14 @@ private function CTLRowAt( evt : inkPointerEvent ) : Int32
 	return m_ctlList.RowOf( evt.GetTarget() );
 }
 
-// Hover and click on a row both come here. The original only notes that the mouse is over the list, which is true of our rows as
-// well. A click must not go to OnFilterReleased: the game's code there takes the target for a filter button.
+// The original only notes that the mouse is over the list, which is true of our rows as well.
 @wrapMethod( questLogGameController )
 event OnQuestListPanelEnter( evt : inkPointerEvent )
 {
-	var row : Int32;
 	OnQuestListPanelEnter( evt );
-	row = CTLRowAt( evt );
-	if( row >= 0 )
+	if( CTLRowAt( evt ) >= 0 )
 	{
-		if( evt.IsAction( 'click' ) || evt.IsAction( 'tap' ) )
-		{
-			CTLToggleRow( row );
-		}
-		else
-		{
-			m_ctlList.SetHovered( row );
-		}
+		m_ctlList.SetHovered( CTLRowAt( evt ) );
 		CTLShowPane();
 	}
 }
@@ -332,9 +339,19 @@ event OnQuestListLeave( evt : inkPointerEvent )
 	}
 }
 
+// A click seen by OnReleaseInput. Registered on the row itself it never arrived (load test modio-ctl-5, 25 Dec 2026). row is the
+// event's target; when that is not a row, the one under the mouse counts.
 @addMethod( questLogGameController )
-private function CTLToggleRow( row : Int32 )
+private function CTLClickRow( row : Int32 )
 {
+	if( row < 0 )
+	{
+		row = m_ctlList.Hovered();
+	}
+	if( row < 0 )
+	{
+		return;
+	}
 	if( m_ctlList.Selected() == row )
 	{
 		m_ctlList.SetSelected( -1 );
@@ -343,4 +360,5 @@ private function CTLToggleRow( row : Int32 )
 	{
 		m_ctlList.SetSelected( row );
 	}
+	CTLShowPane();
 }

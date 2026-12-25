@@ -297,7 +297,7 @@ class CTLDetailsView
 		root.SetName( 'ctlDetails' );
 		m_root = root;
 		root.Reparent( parent );	// the parent holds the canvas: a field may only hold a widget weak
-		h = 520.0;
+		h = 280.0;	// 40 below the bar, as the Nexus edition's pane for one category
 		root.SetSize( Vector2( width, h ) );
 		fill = CTLStyle.Rect( root, 'fill', 'MainColors.FaintBlue', 1.0 );
 		CTLStyle.Place( fill, 0.0, 0.0, width, h );

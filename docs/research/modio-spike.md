@@ -289,3 +289,21 @@ the type `Count`, which no filter of the game uses), and the rows report to `OnQ
 `OnQuestListLeave`, all three wrapped, each calling the original first. Tests hold every callback name to a wrapped event
 of the game. Also fixed: a category with no quests left a dark, empty row. It compiles against the stand-in base (exit
 0; the broken copy exits 32). Not yet seen in the game.
+
+## Load test modio-ctl-5: the tab works, two faults left (port session, 25 Dec 2026)
+
+8d4594b on game 2.51, unmodded copy of ManualSave-60, mouse and keyboard: the tab fills in, the filter keys and a click
+reach it, 24.2 % and 83 of 343 with every row as `scan_saves.py` counts that save, hover and the down key move through
+the rows, the quest list comes back, and it survives reopening the journal. So the cause above was right: an event added
+with `@addMethod` is not found by name. No Mods row there: that count comes from the journal of a game running without
+its mods, where the save's two mod quests are not listed.
+
+Left, and changed after it (not yet seen in the game):
+
+- **A click on a row did nothing.** Its `OnRelease` was registered on the row with the same event as the hover. Why it
+  never arrived is not known. The click is now read in `OnReleaseInput`, the journal's global release handler, where the
+  game's own menus read theirs and which delivered our keys.
+- **The percentage ran over the tick icon**, as in the Nexus edition before D62 (a): same width and text start now.
+- The pane now ends 40 below its bar, as the Nexus edition's pane for one category; it had an empty lower half.
+
+Not tried: the up key, a controller, touch.
