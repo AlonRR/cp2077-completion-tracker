@@ -61,6 +61,13 @@ def test_the_same_rows_and_texts_as_the_nexus_edition():
         re.search(r"Rows\(\) : Int32\s*\{\s*return (\d+);", ours).group(1)
 
 
+def test_back_goes_one_step_and_closes_only_from_the_categories():
+    assert re.search(r"@wrapMethod\( questLogGameController \)\s+event OnBack\( userData : IScriptable \)", code("Tab.script"))
+    b = tab("OnBack")
+    assert re.search(r"if\( m_ctlOn && m_ctlStep > 1 \)\s*\{\s*CTLGoTo\( m_ctlStep - 1 \);", b)
+    assert re.search(r"return;\s*\}\s*OnBack\( userData \);", b)
+
+
 def test_a_click_enters_a_category_before_the_old_toggle_can_clear_it():
     b = tab("CTLClickRow")
     assert b.index("CTLOpenCategory( row )") < b.index("SetSelected(")
@@ -97,6 +104,8 @@ def test_every_event_is_one_the_games_class_has():
     assert not re.search(r"@addMethod\([^)]*\)\s*(?:protected\s+|private\s+)?event\b", code("Tab.script"))
 
 
-def test_the_panels_slide_as_mocked_up():
+def test_the_wheel_the_right_stick_and_the_slide():
+    b = tab("OnAxisInput")
+    assert "'mouse_wheel'" in b and "'right_stick_y'" in b and "m_ctlStep < 3" in b
     b = tab("CTLSlide")
     assert "new inkAnimMargin" in b and "SetDuration( 0.25 )" in b and "inkanimInterpolationMode.EasyOut" in b

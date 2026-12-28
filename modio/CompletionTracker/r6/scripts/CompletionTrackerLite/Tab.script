@@ -244,6 +244,62 @@ private function CTLClick( target : weak< inkWidget > )
 	}
 }
 
+// The wheel and the pad's right stick scroll the missions, beside the categories as well. The game's handler for these events
+// is empty (questLog.script 109). On the page the game's own scrolling has them.
+@wrapMethod( questLogGameController )
+event OnAxisInput( evt : inkPointerEvent )
+{
+	OnAxisInput( evt );
+	if( m_ctlOn && m_ctlStep < 3 && m_ctlMissions )
+	{
+		if( evt.IsAction( 'mouse_wheel' ) )
+		{
+			CTLWheel( evt.GetAxisData() );
+		}
+		else if( evt.IsAction( 'right_stick_y' ) )
+		{
+			CTLStick( evt.GetAxisData() );
+		}
+	}
+}
+
+@addMethod( questLogGameController )
+private function CTLWheel( by : Float )
+{
+	if( by > 0.0 ) { m_ctlMissions.Scroll( -3 ); }
+	if( by < 0.0 ) { m_ctlMissions.Scroll( 3 ); }
+}
+
+@addMethod( questLogGameController )
+private function CTLStick( by : Float )
+{
+	m_ctlStick -= by * 0.15;
+	if( m_ctlStick >= 1.0 )
+	{
+		m_ctlMissions.Scroll( 1 );
+		m_ctlStick = 0.0;
+	}
+	if( m_ctlStick <= -1.0 )
+	{
+		m_ctlMissions.Scroll( -1 );
+		m_ctlStick = 0.0;
+	}
+}
+
+// Back goes one panel back; from the categories it closes the journal as before. The game's perks screen steps back the same
+// way (perksMain.script 149): nothing but this handler asks for the hub to close.
+@wrapMethod( questLogGameController )
+event OnBack( userData : IScriptable )
+{
+	if( m_ctlOn && m_ctlStep > 1 )
+	{
+		CTLGoTo( m_ctlStep - 1 );
+		PlaySound( 'Button', 'OnPress' );
+		return;
+	}
+	OnBack( userData );
+}
+
 @addMethod( questLogGameController )
 private function CTLSync()
 {
