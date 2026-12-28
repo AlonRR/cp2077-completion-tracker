@@ -30,6 +30,32 @@ private let m_ctPaneWas: Bool;
 @addField(questLogGameController)
 private let m_ctTabDumped: Bool;
 
+// The three panels (docs/mission-panels.md): 1 the categories with the missions of the one picked beside them, 2 those missions
+// with the game's own mission page beside them, 3 that page.
+@addField(questLogGameController)
+private let m_ctStep: Int32;
+
+@addField(questLogGameController)
+private let m_ctMissions: ref<CTMissionList>;
+
+@addField(questLogGameController)
+private let m_ctCat: Int32;  // the category steps 2 and 3 are in
+
+@addField(questLogGameController)
+private let m_ctFrame: wref<inkWidget>;  // round the page while it has the focus
+
+@addField(questLogGameController)
+private let m_ctShield: wref<inkWidget>;  // over the page while it has not
+
+@addField(questLogGameController)
+private let m_ctGameQuest: wref<JournalQuest>;  // the quest the game itself had selected, put back when our page goes
+
+@addField(questLogGameController)
+private let m_ctByKeys: Bool;  // the last move was by keys or pad: the select button means the marked row, wherever the cursor is
+
+@addField(questLogGameController)
+private let m_ctStick: Float;  // the right stick's travel towards the next line
+
 // The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
 @addMethod(QuestListFilterButtonController)
 public func CTSetText(text: String) {
@@ -153,31 +179,95 @@ protected cb func OnQuestlListItemDelayedHover(evt: ref<QuestlListItemDelayedHov
   return result;
 }
 
-// 'track' toggles the tracking of the selected quest (questLog.script 358-366) unless the event is already handled; under our
-// tab that quest is not on screen, so the key is taken first.
-// D39: up and down move the highlight over our rows. The game's own lists take 'navigate_up' and 'navigate_down' (names in its
-// script bundle; 'up_button' and 'down_button' are the other pair it has); the event is consumed so it does not also move
-// the focus frame onto the filter button.
+// 'track' and the map keys act on the quest the game last displayed (questLog.script 333-366) unless the event is already handled.
+// Under our tab that is a quest on screen only on the page of step 3, so elsewhere the keys are taken first.
+// D39: up and down move the highlight over our rows, and scroll the page in step 3. The game's own lists take 'navigate_up' and
+// 'navigate_down' (names in its script bundle; 'up_button' and 'down_button' are the other pair it has); the event is consumed
+// so it does not also move the focus frame onto the filter button.
 @wrapMethod(questLogGameController)
 protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
   if this.m_ctOn {
-    if e.IsAction(n"track") {
-      e.Handle();
+    let click = e.IsAction(n"click") || e.IsAction(n"tap");
+    if !IsDefined(this.m_ctMissions) {
+      // our widgets could not be built: the game's own list is on screen and keeps its keys
+    } else if e.IsAction(n"track") || e.IsAction(n"toggle_map") || e.IsAction(n"open_map_link") {
+      if !this.CTPageLive() {
+        e.Handle();
+      } else {
+        this.m_listPanelHoverd = false;  // the game does not track while the mouse is over its list
+      }
+    } else if e.IsAction(n"open_codex_link") {
+      if this.m_ctStep < 3 {
+        e.Handle();
+      }
     } else if e.IsAction(n"navigate_down") || e.IsAction(n"down_button") {
       e.Handle();
       e.Consume();
-      this.m_ctList.Move(1);
-      this.CTShowPane();
+      if this.m_ctStep > 1 {
+        this.CTMoveMission(1);
+      } else {
+        this.m_ctList.Move(1);
+        this.CTMovedByKeys();
+      }
     } else if e.IsAction(n"navigate_up") || e.IsAction(n"up_button") {
       e.Handle();
       e.Consume();
-      this.m_ctList.Move(-1);
-      this.CTShowPane();
+      if this.m_ctStep > 1 {
+        this.CTMoveMission(-1);
+      } else {
+        this.m_ctList.Move(-1);
+        this.CTMovedByKeys();
+      }
+    } else if click && this.CTIsFilterButton(e.GetTarget()) {
+      this.m_ctByKeys = false;  // that button's own click
+    } else if click && (this.m_ctStep > 1 || this.m_ctMissions.RowOf(e.GetTarget()) >= 0) {
+      this.CTClickMission(e.GetTarget());
     } else if e.IsAction(n"click") || e.IsAction(n"tap") {
       this.CTClickRow(this.m_ctList.RowOf(e.GetTarget()));
     }
   }
   return wrappedMethod(e);
+}
+
+@addMethod(questLogGameController)
+private func CTIsFilterButton(target: wref<inkWidget>) -> Bool {
+  return IsDefined(target) && IsDefined(target.GetController() as QuestListFilterButtonController);
+}
+
+// The wheel and the pad's right stick scroll the missions, beside the categories as well. The game's handler for these events
+// is empty (questLog.script 109). On the page the game's own scrolling has them.
+@wrapMethod(questLogGameController)
+protected cb func OnAxisInput(evt: ref<inkPointerEvent>) -> Bool {
+  let result = wrappedMethod(evt);
+  if this.m_ctOn && this.m_ctStep < 3 && IsDefined(this.m_ctMissions) {
+    let by = evt.GetAxisData();
+    if evt.IsAction(n"mouse_wheel") {
+      if by != 0.0 {
+        this.m_ctMissions.Scroll(by > 0.0 ? -3 : 3);
+      }
+    } else if evt.IsAction(n"right_stick_y") {
+      this.m_ctStick -= by * 0.15;
+      if AbsF(this.m_ctStick) >= 1.0 {
+        this.m_ctMissions.Scroll(this.m_ctStick > 0.0 ? 1 : -1);
+        this.m_ctStick = 0.0;
+      }
+    }
+  }
+  return result;
+}
+
+// Back goes one panel back; from the categories it closes the journal as before. The game's perks screen steps back the same
+// way (perksMain.script 149): nothing but this handler asks for the hub to close.
+@wrapMethod(questLogGameController)
+protected cb func OnBack(userData: ref<IScriptable>) -> Bool {
+  let result = false;
+  if this.m_ctOn && this.m_ctStep > 1 {
+    this.CTGoTo(this.m_ctStep - 1);
+    this.PlaySound(n"Button", n"OnPress");
+  } else {
+    result = wrappedMethod(userData);
+  }
+  return result;
 }
 
 @addMethod(questLogGameController)
@@ -190,6 +280,9 @@ private func CTSync() {
 @addMethod(questLogGameController)
 private func CTKeepPane() {
   if this.m_ctOn {
+    if this.m_ctStep > 1 && IsDefined(this.m_ctMissions) && this.m_questData != this.m_ctMissions.CurrentQuest() {
+      this.m_ctGameQuest = this.m_questData;  // the game selected one of its own meanwhile
+    }
     this.CTShow(true);
   }
 }
@@ -228,6 +321,43 @@ private func CTBuild() {
   viewRoot.Reparent(root);
   this.m_ctList = list;
   this.m_ctView = view;
+  this.CTBuildMissions(root);
+}
+
+// The missions stand where the pane does in step 1 and take the categories' place after it. Shield and frame lie over the
+// game's page, which keeps its own place: 1965 from the left, 300 down.
+@addMethod(questLogGameController)
+private func CTBuildMissions(root: ref<inkCompoundWidget>) {
+  let shield = CTStyle.Rect(root, n"ctPageShield", n"MainColors.FaintBlue", 0.01);
+  CTStyle.Place(shield, 1965.0, 300.0, 1605.0, 1640.0);
+  shield.SetInteractive(true);
+  shield.SetVisible(false);
+  let frame = new inkCanvas();
+  frame.SetName(n"ctPageFrame");
+  frame.SetAnchor(inkEAnchor.TopLeft);
+  frame.SetInteractive(false);
+  CTStyle.Place(frame, 1945.0, 280.0, 1645.0, 1680.0);
+  frame.Reparent(root);
+  CTStyle.Place(CTStyle.Rect(frame, n"top", n"MainColors.Blue", 1.0), 0.0, 0.0, 1645.0, 4.0);
+  CTStyle.Place(CTStyle.Rect(frame, n"bottom", n"MainColors.Blue", 1.0), 0.0, 1676.0, 1645.0, 4.0);
+  CTStyle.Place(CTStyle.Rect(frame, n"left", n"MainColors.Blue", 1.0), 0.0, 0.0, 4.0, 1680.0);
+  CTStyle.Place(CTStyle.Rect(frame, n"right", n"MainColors.Blue", 1.0), 1641.0, 0.0, 4.0, 1680.0);
+  frame.SetVisible(false);
+  let missions = CTMissionList.Create(1420.0);
+  let missionRoot = missions.Root();
+  missionRoot.SetAnchor(inkEAnchor.TopLeft);
+  missionRoot.SetMargin(new inkMargin(1965.0, 420.0, 0.0, 0.0));
+  missionRoot.Reparent(root);
+  missionRoot.SetVisible(false);
+  let hits = missions.Hits();
+  let i = 0;
+  while i < ArraySize(hits) {
+    hits[i].RegisterToCallback(n"OnHoverOver", this, n"OnCTMissionOver");
+    i += 1;
+  }
+  this.m_ctShield = shield;
+  this.m_ctFrame = frame;
+  this.m_ctMissions = missions;
 }
 
 @addMethod(questLogGameController)
@@ -241,6 +371,8 @@ private func CTShow(on: Bool) {
     if !this.m_ctShown {
       this.m_ctPaneWas = inkWidgetRef.IsVisible(this.m_detailsPanel);
       this.m_ctShown = true;
+      this.m_ctStep = 1;
+      this.m_buttonHintsController.AddButtonHint(n"click", GetLocalizedText("UI-UserActions-Select"));
     }
     if !this.m_ctTabDumped && IsDefined(this.m_ctTabCtrl) {
       this.m_ctTabDumped = true;
@@ -255,6 +387,8 @@ private func CTShow(on: Bool) {
     this.m_buttonHintsController.RemoveButtonHint(n"track");  // it would track a quest that is not on screen
   } else if this.m_ctShown {
     this.m_ctShown = false;
+    this.CTReset();
+    this.m_buttonHintsController.RemoveButtonHint(n"click");
     game.SetOpacity(1.0);
     inkWidgetRef.SetVisible(this.m_detailsPanel, this.m_ctPaneWas);
     this.UpdateTrackingInputHint();
@@ -276,12 +410,19 @@ private func CTShow(on: Bool) {
 
 @addMethod(questLogGameController)
 private func CTShowPane() {
-  if !IsDefined(this.m_ctList) || !IsDefined(this.m_ctView) {
+  if !IsDefined(this.m_ctList) || !IsDefined(this.m_ctView) || !IsDefined(this.m_ctMissions) || !this.m_ctOn {
     return;
   }
   let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
   if !IsDefined(system) || !system.HasCommitted() {
     this.m_ctView.ShowMessage("No completion figures yet");
+    return;
+  }
+  let journal = GameInstance.GetJournalManager(this.m_game);
+  if this.m_ctStep > 1 {
+    this.m_ctMissions.Show(system.Committed(), this.m_ctCat, journal);
+    this.m_ctView.Root().SetVisible(false);
+    this.CTShowPage();
     return;
   }
   let row = this.m_ctList.Hovered();
@@ -290,18 +431,26 @@ private func CTShowPane() {
   }
   let cat = this.m_ctList.CategoryOf(row);
   if cat >= 0 {
-    this.m_ctView.ShowCategory(system.Committed(), cat);
+    this.m_ctMissions.Show(system.Committed(), cat, journal);
+    this.m_ctMissions.SetCurrentLine(-1);
   } else {
     this.m_ctView.ShowFigures(system.Committed());
   }
+  this.m_ctMissions.Root().SetVisible(cat >= 0);
+  this.m_ctView.Root().SetVisible(cat < 0);
+  this.CTApply();
 }
 
-// Mouse: hover shows that category in the pane, a click keeps it selected. Keyboard and pad reach the tab (A/D) but not the
-// rows: no up/down navigation action name appears in the reference scripts to hook, so none is faked.
+// ---- step 1: the categories ----
+
+// Mouse: a category stays picked when the mouse leaves its row, so the way across to its missions does not lose them.
 @addMethod(questLogGameController)
 protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
-  if IsDefined(this.m_ctList) {
-    this.m_ctList.SetHovered(this.m_ctList.RowOf(e.GetTarget()));
+  if IsDefined(this.m_ctList) && this.m_ctStep == 1 {
+    let row = this.m_ctList.RowOf(e.GetTarget());
+    this.m_ctByKeys = false;
+    this.m_ctList.SetHovered(row);
+    this.m_ctList.SetSelected(row);
     this.CTShowPane();
   }
   return true;
@@ -311,23 +460,207 @@ protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
 protected cb func OnCTRowOut(e: ref<inkPointerEvent>) -> Bool {
   if IsDefined(this.m_ctList) {
     this.m_ctList.SetHovered(-1);
-    this.CTShowPane();
+    if this.m_ctStep == 1 {
+      this.CTShowPane();
+    }
   }
   return true;
 }
 
+@addMethod(questLogGameController)
+private func CTMovedByKeys() {
+  this.m_ctByKeys = true;
+  this.m_ctList.SetHovered(-1);  // a mouse left resting on a row must not outweigh the keys
+  this.CTShowPane();
+}
+
 // A click seen by OnReleaseInput. Registered on the row itself it never arrived (load test ct-rowclick121-A2, 25 Dec 2026). row
-// is the event's target; when that is not a row, the one under the mouse counts.
+// is the event's target; when that is not a row, the one under the mouse counts, or the one the keys marked.
 @addMethod(questLogGameController)
 private func CTClickRow(row: Int32) {
   if row < 0 {
     row = this.m_ctList.Hovered();
   }
-  if row < 0 {
+  if row < 0 && this.m_ctByKeys {
+    row = this.m_ctList.Selected();
+  }
+  if row < 0 || this.CTOpenCategory(row) {
     return;
   }
+  // nothing to go into: the click only picks the row
   this.m_ctList.SetSelected(this.m_ctList.Selected() == row ? -1 : row);  // a second click clears it
   this.CTShowPane();
+}
+
+// Into the missions of this row's category. False when it has none the player has met.
+@addMethod(questLogGameController)
+private func CTOpenCategory(row: Int32) -> Bool {
+  let cat = this.m_ctList.CategoryOf(row);
+  let system = CompletionSystem.Get((this.GetPlayerControlledObject() as GameObject).GetGame());
+  if cat < 0 || !IsDefined(system) || !system.HasCommitted() {
+    return false;
+  }
+  let figures = system.Committed();
+  if figures.missions[cat].Count() == 0 {
+    return false;
+  }
+  this.m_ctList.SetSelected(row);
+  this.m_ctCat = cat;
+  this.CTGoTo(2);
+  return true;
+}
+
+// ---- steps 2 and 3: the missions, and the game's page of the current one ----
+
+@addMethod(questLogGameController)
+protected cb func OnCTMissionOver(e: ref<inkPointerEvent>) -> Bool {
+  if IsDefined(this.m_ctMissions) && this.m_ctStep == 2 {
+    this.m_ctByKeys = false;
+    this.m_ctMissions.SetCurrentLine(this.m_ctMissions.LineOf(this.m_ctMissions.RowOf(e.GetTarget())));
+    this.CTShowPage();
+  }
+  return true;
+}
+
+@addMethod(questLogGameController)
+private func CTMoveMission(delta: Int32) {
+  this.m_ctByKeys = true;
+  if this.m_ctStep == 2 {
+    this.m_ctMissions.Move(delta);
+    this.CTShowPage();
+    return;
+  }
+  let scroll = this.m_detailsPanelCtrl.m_scrollContainerCtrl;
+  if IsDefined(scroll) {
+    scroll.SetScrollPosition(ClampF(scroll.GetScrollPosition() + Cast<Float>(delta) * 0.1, 0.0, 1.0));
+  }
+}
+
+// A mission goes to its page, from the list beside the categories by way of the category. Off the rows, a click on the page or the
+// select button after a move by keys goes to the current mission's.
+@addMethod(questLogGameController)
+private func CTClickMission(target: wref<inkWidget>) {
+  let line = this.m_ctMissions.LineOf(this.m_ctMissions.RowOf(target));
+  if this.m_ctStep == 1 {
+    this.m_ctMissions.SetCurrentLine(line);
+    this.CTOpenCategory(this.m_ctList.Selected());  // keeps it, being the same category
+    return;
+  }
+  if line >= 0 {
+    this.m_ctMissions.SetCurrentLine(line);
+    this.CTGoTo(3);
+  } else if this.m_ctStep == 2 && (this.m_ctByKeys || target == this.m_ctShield) {
+    this.CTGoTo(3);
+  }
+}
+
+@addMethod(questLogGameController)
+private func CTGoTo(step: Int32) {
+  let was = this.m_ctStep;
+  this.m_ctStep = step;
+  if was == 1 && step > 1 {
+    this.m_ctGameQuest = this.m_questData;
+    this.m_ctList.SetHovered(-1);
+  }
+  if step == 1 {
+    this.CTGiveBackPage();
+  }
+  if was == 1 || step == 1 {
+    this.CTSlide(this.m_ctList.Root(), step == 1 ? 351.0 : -1500.0);
+    this.CTSlide(this.m_ctMissions.Root(), step == 1 ? 1965.0 : 351.0);
+  }
+  this.CTShowPane();
+  if this.m_ctByKeys && step == 3 {
+    this.SetCursorOverWidget(inkWidgetRef.Get(this.m_detailsPanel));
+  }
+}
+
+// A quarter of a second to this distance from the left, from wherever the panel is.
+@addMethod(questLogGameController)
+private func CTSlide(panel: ref<inkWidget>, left: Float) {
+  panel.StopAllAnimations();
+  let from = panel.GetMargin();
+  let move = new inkAnimMargin();
+  move.SetStartMargin(from);
+  move.SetEndMargin(new inkMargin(left, from.top, 0.0, 0.0));
+  move.SetDuration(0.25);
+  move.SetType(inkanimInterpolationType.Quadratic);
+  move.SetMode(inkanimInterpolationMode.EasyOut);
+  let slide = new inkAnimDef();
+  slide.AddInterpolator(move);
+  panel.PlayAnimation(slide);
+}
+
+// The game's page, filled by the game's own code for the current mission. That code also makes it the quest its track key acts on.
+@addMethod(questLogGameController)
+private func CTShowPage() {
+  if !this.m_ctMissions.HasCurrent() {
+    this.m_ctMissions.Move(1);  // the first one
+  }
+  let quest = this.m_ctMissions.CurrentQuest();
+  if IsDefined(quest) {
+    this.m_questData = quest;
+    this.DisplayQuestData(quest, false);
+  }
+  this.CTApply();
+}
+
+@addMethod(questLogGameController)
+private func CTGiveBackPage() {
+  this.m_questData = this.m_ctGameQuest;
+  if IsDefined(this.m_ctGameQuest) {
+    this.DisplayQuestData(this.m_ctGameQuest, true);
+  }
+}
+
+// The page of an open mission has the focus: the only place for Track and Open map.
+@addMethod(questLogGameController)
+private func CTPageLive() -> Bool {
+  return this.m_ctStep == 3 && this.m_ctMissions.CurrentIsOpen();
+}
+
+// What each step shows; the panels' places are CTSlide's.
+@addMethod(questLogGameController)
+private func CTApply() {
+  if this.m_ctStep > 1 {
+    this.m_ctMissions.Root().SetVisible(true);
+  }
+  this.m_ctMissions.Root().SetOpacity(this.m_ctStep == 3 ? 0.6 : 1.0);
+  this.m_ctShield.SetVisible(this.m_ctStep == 2);
+  this.m_ctFrame.SetVisible(this.m_ctStep == 3);
+  inkWidgetRef.SetVisible(this.m_detailsPanel, this.m_ctStep > 1 && IsDefined(this.m_ctMissions.CurrentQuest()));
+  this.CTHints();
+}
+
+@addMethod(questLogGameController)
+private func CTHints() {
+  if this.CTPageLive() {
+    this.UpdateTrackingInputHint();
+  } else {
+    this.m_buttonHintsController.RemoveButtonHint(n"track");
+  }
+  this.m_buttonHintsController.AddButtonHint(n"back", GetLocalizedText(this.m_ctStep > 1 ? "UI-UserActions-NavigateBack" : "Common-Access-Close"));
+}
+
+// Leaving the tab: the next time starts at the categories, with none picked, and the game has its page and hints back.
+@addMethod(questLogGameController)
+private func CTReset() {
+  if this.m_ctStep > 1 {
+    this.CTGiveBackPage();
+  }
+  this.m_ctStep = 1;
+  this.m_ctByKeys = false;
+  this.m_ctList.SetSelected(-1);
+  let listRoot = this.m_ctList.Root();
+  let missionRoot = this.m_ctMissions.Root();
+  listRoot.StopAllAnimations();
+  listRoot.SetMargin(new inkMargin(351.0, 420.0, 0.0, 0.0));
+  missionRoot.StopAllAnimations();
+  missionRoot.SetMargin(new inkMargin(1965.0, 420.0, 0.0, 0.0));
+  missionRoot.SetVisible(false);
+  this.m_ctShield.SetVisible(false);
+  this.m_ctFrame.SetVisible(false);
+  this.m_buttonHintsController.AddButtonHint(n"back", GetLocalizedText("Common-Access-Close"));
 }
 
 // ---- the figures ----

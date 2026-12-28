@@ -13,6 +13,7 @@ no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the
 | `SidecarStore.reds` | `SidecarStore extends ScriptableService`: owns the one RedFileSystem storage `CompletionTracker`, reads every `*.json` once per menu open into a cache, matches rows, writes the mod's sidecar. |
 | `JournalTab.reds` | the `questLogGameController` hooks: the completion tab (the game's own `filterButton` item, in `m_filters`), the switch between the quest list and our rows (D34, D37). |
 | `CategoryList.reds` | `CTCategoryList`: our category rows shown in the quest list's place while the tab is selected (D37). |
+| `MissionList.reds` | `CTMissionList`: one category's missions, open on top and finished under, in a scrolling window of rows (`docs/mission-panels.md`). |
 | `DetailsPanel.reds` | `CTStyle` (theme-bound widget helpers) and `CTDetailsView`, the framed panel of D36, used on the load screen and as the journal tab's pane. |
 | `LoadScreen.reds` | the `LoadListItem` and `LoadGameMenuGameController` hooks, and the poll that rides a 0.25 s fade on the panel (`CTStartPoll`, `OnCTPoll`). |
 | `Plugin.reds` | `CTPlugin`: the optional RED4ext plugin (D9 (b), `native/plugin/`), reached by name through Codeware's `Reflection.GetGlobalFunction`, never a `native func` declaration, so the mod loads the same without the DLL. `Available`, `Request(metadata) -> ticket`, `Take(ticket) -> JSON or ""`. |
