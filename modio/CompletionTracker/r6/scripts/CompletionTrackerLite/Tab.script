@@ -25,6 +25,38 @@ let m_ctlShown : Bool;
 @addField( questLogGameController )
 let m_ctlPaneWas : Bool;
 
+// The three panels (docs/mission-panels.md): 1 the categories with the missions of the one picked beside them, 2 those missions
+// with the game's own mission page beside them, 3 that page.
+@addField( questLogGameController )
+let m_ctlStep : Int32;
+
+@addField( questLogGameController )
+let m_ctlMissions : CTLMissionList;
+
+// the category steps 2 and 3 are in
+@addField( questLogGameController )
+let m_ctlCat : Int32;
+
+// round the page while it has the focus
+@addField( questLogGameController )
+let m_ctlFrame : weak< inkWidget >;
+
+// over the page while it has not
+@addField( questLogGameController )
+let m_ctlShield : weak< inkWidget >;
+
+// the quest the game itself had selected, put back when our page goes
+@addField( questLogGameController )
+let m_ctlGameQuest : weak< JournalQuest >;
+
+// the last move was by keys or pad: the select button means the marked row, wherever the cursor is
+@addField( questLogGameController )
+let m_ctlByKeys : Bool;
+
+// the right stick's travel towards the next line
+@addField( questLogGameController )
+let m_ctlStick : Float;
+
 // The button's counter is a text widget of its own; SetCounter(Int32) can only print a number, so the % goes in directly.
 @addMethod( QuestListFilterButtonController )
 public function CTLSetText( text : String )
@@ -116,52 +148,100 @@ function NavigateCustomFilters( option : ECustomFilterDPadNavigationOption )
 event OnQuestListItemSelected( e : QuestlListItemSelected )
 {
 	OnQuestListItemSelected( e );
-	if( m_ctlOn )
-	{
-		CTLShow( true );
-	}
+	CTLKeepPane();
 }
 
 @wrapMethod( questLogGameController )
 event OnQuestlListItemDelayedHover( evt : QuestlListItemDelayedHover )
 {
 	OnQuestlListItemDelayedHover( evt );
-	if( m_ctlOn )
-	{
-		CTLShow( true );
-	}
+	CTLKeepPane();
 }
 
-// 'track' would toggle the tracking of a quest that is not on screen; up and down move the highlight over our rows.
+@addMethod( questLogGameController )
+private function CTLKeepPane()
+{
+	if( !( m_ctlOn ) )
+	{
+		return;
+	}
+	if( m_ctlStep > 1 && m_ctlMissions && m_questData != m_ctlMissions.CurrentQuest() )
+	{
+		m_ctlGameQuest = m_questData;	// the game selected one of its own meanwhile
+	}
+	CTLShow( true );
+}
+
+// 'track' and the map keys act on the quest the game last displayed (questLog.script 333-366) unless the event is already
+// handled. Under our tab that is a quest on screen only on the page of step 3, so elsewhere the keys are taken first. Up and
+// down move the highlight over our rows and do nothing on the page, which the wheel and the right stick scroll by the game's own
+// code (its scroll controller is private here).
 @wrapMethod( questLogGameController )
 event OnReleaseInput( e : inkPointerEvent )
 {
-	if( m_ctlOn )
+	if( m_ctlOn && m_ctlList && m_ctlMissions )
 	{
-		if( e.IsAction( 'track' ) )
+		if( e.IsAction( 'track' ) || e.IsAction( 'toggle_map' ) || e.IsAction( 'open_map_link' ) )
 		{
-			e.Handle();
+			if( CTLPageLive() )
+			{
+				CTLAllowTracking();
+			}
+			else
+			{
+				e.Handle();
+			}
+		}
+		else if( e.IsAction( 'open_codex_link' ) )
+		{
+			if( m_ctlStep < 3 )
+			{
+				e.Handle();
+			}
 		}
 		else if( e.IsAction( 'navigate_down' ) || e.IsAction( 'down_button' ) )
 		{
 			e.Handle();
 			e.Consume();
-			m_ctlList.Move( 1 );
-			CTLShowPane();
+			CTLMoveByKeys( 1 );
 		}
 		else if( e.IsAction( 'navigate_up' ) || e.IsAction( 'up_button' ) )
 		{
 			e.Handle();
 			e.Consume();
-			m_ctlList.Move( -1 );
-			CTLShowPane();
+			CTLMoveByKeys( -1 );
 		}
 		else if( e.IsAction( 'click' ) || e.IsAction( 'tap' ) )
 		{
-			CTLClickRow( m_ctlList.RowOf( e.GetTarget() ) );
+			CTLClick( e.GetTarget() );
 		}
 	}
 	OnReleaseInput( e );
+}
+
+// The game does not track while the mouse is over its list, and our rows report as that. A method of its own: inside a wrapped event
+// the compiler does not find the game's fields to set them.
+@addMethod( questLogGameController )
+private function CTLAllowTracking()
+{
+	m_listPanelHoverd = false;
+}
+
+@addMethod( questLogGameController )
+private function CTLClick( target : weak< inkWidget > )
+{
+	if( target && ( ( QuestListFilterButtonController )( target.GetController() ) ) )
+	{
+		m_ctlByKeys = false;	// that button's own click
+	}
+	else if( m_ctlStep > 1 || m_ctlMissions.RowOf( target ) >= 0 )
+	{
+		CTLClickMission( target );
+	}
+	else
+	{
+		CTLClickRow( m_ctlList.RowOf( target ) );
+	}
 }
 
 @addMethod( questLogGameController )
@@ -231,6 +311,56 @@ private function CTLBuild()
 	viewRoot.SetMargin( inkMargin( 1965.0, 300.0, 0.0, 0.0 ) );
 	m_ctlList = list;
 	m_ctlView = view;
+	CTLBuildMissions( root );
+}
+
+// The missions stand where the pane does in step 1 and take the categories' place after it. Shield and frame lie over the
+// game's page, which keeps its own place: 1965 from the left, 300 down.
+@addMethod( questLogGameController )
+private function CTLBuildMissions( root : inkCompoundWidget )
+{
+	var shield : inkRectangle;
+	var frame : inkCanvas;
+	var edge : inkRectangle;
+	var missions : CTLMissionList;
+	var missionRoot : inkCanvas;
+	var hits : array< weak< inkWidget > >;
+	var i : Int32;
+	shield = CTLStyle.Rect( root, 'ctlPageShield', 'MainColors.FaintBlue', 0.01 );
+	CTLStyle.Place( shield, 1965.0, 300.0, 1605.0, 1640.0 );
+	shield.SetInteractive( true );
+	shield.SetVisible( false );
+	frame = new inkCanvas;
+	frame.SetName( 'ctlPageFrame' );
+	frame.SetAnchor( inkEAnchor.TopLeft );
+	frame.SetInteractive( false );
+	CTLStyle.Place( frame, 1945.0, 280.0, 1645.0, 1680.0 );
+	frame.Reparent( root );
+	edge = CTLStyle.Rect( frame, 'top', 'MainColors.Blue', 1.0 );
+	CTLStyle.Place( edge, 0.0, 0.0, 1645.0, 4.0 );
+	edge = CTLStyle.Rect( frame, 'bottom', 'MainColors.Blue', 1.0 );
+	CTLStyle.Place( edge, 0.0, 1676.0, 1645.0, 4.0 );
+	edge = CTLStyle.Rect( frame, 'left', 'MainColors.Blue', 1.0 );
+	CTLStyle.Place( edge, 0.0, 0.0, 4.0, 1680.0 );
+	edge = CTLStyle.Rect( frame, 'right', 'MainColors.Blue', 1.0 );
+	CTLStyle.Place( edge, 1641.0, 0.0, 4.0, 1680.0 );
+	frame.SetVisible( false );
+	missions = CTLMissionList.Create( root, 1420.0 );
+	missionRoot = missions.Root();
+	missionRoot.SetAnchor( inkEAnchor.TopLeft );
+	missionRoot.SetMargin( inkMargin( 1965.0, 420.0, 0.0, 0.0 ) );
+	missionRoot.SetVisible( false );
+	hits = missions.Hits();
+	i = 0;
+	while( i < hits.Size() )
+	{
+		hits[ i ].RegisterToCallback( 'OnHoverOver', this, 'OnQuestListPanelEnter' );
+		hits[ i ].RegisterToCallback( 'OnHoverOut', this, 'OnQuestListLeave' );
+		i += 1;
+	}
+	m_ctlShield = shield;
+	m_ctlFrame = frame;
+	m_ctlMissions = missions;
 }
 
 @addMethod( questLogGameController )
@@ -249,6 +379,8 @@ private function CTLShow( on : Bool )
 		{
 			m_ctlPaneWas = inkWidgetRef.IsVisible( m_detailsPanel );
 			m_ctlShown = true;
+			m_ctlStep = 1;
+			m_buttonHintsController.AddButtonHint( 'click', GetLocalizedText( "UI-UserActions-Select" ) );
 		}
 		// transparent, never SetVisible(false): a hidden virtual list lost its items for good (Nexus edition, load test 1)
 		game.SetOpacity( 0.0 );
@@ -258,6 +390,8 @@ private function CTLShow( on : Bool )
 	else if( m_ctlShown )
 	{
 		m_ctlShown = false;
+		CTLReset();
+		m_buttonHintsController.RemoveButtonHint( 'click' );
 		m_ctlList.SetHovered( -1 );	// the rows go away under the mouse: a later click must not count for them
 		game.SetOpacity( 1.0 );
 		inkWidgetRef.SetVisible( m_detailsPanel, m_ctlPaneWas );
@@ -286,7 +420,8 @@ private function CTLShow( on : Bool )
 private function CTLShowPane()
 {
 	var row : Int32;
-	if( !( m_ctlList ) || !( m_ctlView ) )
+	var cat : Int32;
+	if( !( m_ctlOn && m_ctlList && m_ctlView && m_ctlMissions ) )
 	{
 		return;
 	}
@@ -295,36 +430,65 @@ private function CTLShowPane()
 		m_ctlView.ShowMessage( "No completion figures yet" );
 		return;
 	}
+	if( m_ctlStep > 1 )
+	{
+		m_ctlMissions.Show( m_ctlFigures, m_ctlCat, m_journalManager );
+		m_ctlView.Root().SetVisible( false );
+		CTLShowPage();
+		return;
+	}
 	row = m_ctlList.Hovered();
 	if( row < 0 )
 	{
 		row = m_ctlList.Selected();
 	}
-	m_ctlView.Show( m_ctlFigures, m_ctlList.CategoryOf( row ) );
-}
-
-// Mouse: hover shows that category in the pane, a click keeps it selected, a second click clears it.
-
-// Our row under this event, or -1 when the event belongs to the game's own widgets.
-@addMethod( questLogGameController )
-private function CTLRowAt( evt : inkPointerEvent ) : Int32
-{
-	if( !( m_ctlOn ) || !( m_ctlList ) )
+	cat = m_ctlList.CategoryOf( row );
+	if( cat >= 0 )
 	{
-		return -1;
+		m_ctlMissions.Show( m_ctlFigures, cat, m_journalManager );
+		m_ctlMissions.SetCurrentLine( -1 );
 	}
-	return m_ctlList.RowOf( evt.GetTarget() );
+	else
+	{
+		m_ctlView.Show( m_ctlFigures, -1 );
+	}
+	m_ctlMissions.Root().SetVisible( cat >= 0 );
+	m_ctlView.Root().SetVisible( cat < 0 );
+	CTLApply();
 }
 
-// The original only notes that the mouse is over the list, which is true of our rows as well.
+// ---- mouse and keys ----
+
+// The original only notes that the mouse is over the list, which is true of our rows as well. A category stays picked when the
+// mouse leaves its row, so the way across to its missions does not lose them.
 @wrapMethod( questLogGameController )
 event OnQuestListPanelEnter( evt : inkPointerEvent )
 {
 	OnQuestListPanelEnter( evt );
-	if( CTLRowAt( evt ) >= 0 )
+	if( m_ctlOn && m_ctlList && m_ctlMissions )
 	{
-		m_ctlList.SetHovered( CTLRowAt( evt ) );
+		CTLHover( evt.GetTarget() );
+	}
+}
+
+@addMethod( questLogGameController )
+private function CTLHover( target : weak< inkWidget > )
+{
+	var row : Int32;
+	row = m_ctlList.RowOf( target );
+	if( m_ctlStep == 1 && row >= 0 )
+	{
+		m_ctlByKeys = false;
+		m_ctlList.SetHovered( row );
+		m_ctlList.SetSelected( row );
 		CTLShowPane();
+	}
+	row = m_ctlMissions.RowOf( target );
+	if( m_ctlStep == 2 && row >= 0 )
+	{
+		m_ctlByKeys = false;
+		m_ctlMissions.SetCurrentLine( m_ctlMissions.LineOf( row ) );
+		CTLShowPage();
 	}
 }
 
@@ -332,15 +496,35 @@ event OnQuestListPanelEnter( evt : inkPointerEvent )
 event OnQuestListLeave( evt : inkPointerEvent )
 {
 	OnQuestListLeave( evt );
-	if( CTLRowAt( evt ) >= 0 )
+	if( m_ctlOn && m_ctlList && m_ctlList.RowOf( evt.GetTarget() ) >= 0 )
 	{
 		m_ctlList.SetHovered( -1 );
+		if( m_ctlStep == 1 )
+		{
+			CTLShowPane();
+		}
+	}
+}
+
+@addMethod( questLogGameController )
+private function CTLMoveByKeys( delta : Int32 )
+{
+	m_ctlByKeys = true;
+	if( m_ctlStep == 1 )
+	{
+		m_ctlList.Move( delta );
+		m_ctlList.SetHovered( -1 );	// a mouse left resting on a row must not outweigh the keys
 		CTLShowPane();
+	}
+	else if( m_ctlStep == 2 )
+	{
+		m_ctlMissions.Move( delta );
+		CTLShowPage();
 	}
 }
 
 // A click seen by OnReleaseInput. Registered on the row itself it never arrived (load test modio-ctl-5, 25 Dec 2026). row is the
-// event's target; when that is not a row, the one under the mouse counts.
+// event's target; when that is not a row, the one under the mouse counts, or the one the keys marked.
 @addMethod( questLogGameController )
 private function CTLClickRow( row : Int32 )
 {
@@ -348,10 +532,15 @@ private function CTLClickRow( row : Int32 )
 	{
 		row = m_ctlList.Hovered();
 	}
-	if( row < 0 )
+	if( row < 0 && m_ctlByKeys )
+	{
+		row = m_ctlList.Selected();
+	}
+	if( row < 0 || CTLOpenCategory( row ) )
 	{
 		return;
 	}
+	// nothing to go into: the click only picks the row, a second one clears it
 	if( m_ctlList.Selected() == row )
 	{
 		m_ctlList.SetSelected( -1 );
@@ -361,4 +550,194 @@ private function CTLClickRow( row : Int32 )
 		m_ctlList.SetSelected( row );
 	}
 	CTLShowPane();
+}
+
+// Into the missions of this row's category. False when it has none the player has met.
+@addMethod( questLogGameController )
+private function CTLOpenCategory( row : Int32 ) : Bool
+{
+	var cat : Int32;
+	cat = m_ctlList.CategoryOf( row );
+	if( cat < 0 || !( m_ctlFigures ) )
+	{
+		return false;
+	}
+	if( m_ctlFigures.missions[ cat ].Count() == 0 )
+	{
+		return false;
+	}
+	m_ctlList.SetSelected( row );
+	m_ctlCat = cat;
+	CTLGoTo( 2 );
+	return true;
+}
+
+// A mission goes to its page, from the list beside the categories by way of the category. Off the rows, a click on the page or the
+// select button after a move by keys goes to the current mission's.
+@addMethod( questLogGameController )
+private function CTLClickMission( target : weak< inkWidget > )
+{
+	var line : Int32;
+	line = m_ctlMissions.LineOf( m_ctlMissions.RowOf( target ) );
+	if( m_ctlStep == 1 )
+	{
+		m_ctlMissions.SetCurrentLine( line );
+		CTLOpenCategory( m_ctlList.Selected() );	// keeps it, being the same category
+	}
+	else if( line >= 0 )
+	{
+		m_ctlMissions.SetCurrentLine( line );
+		CTLGoTo( 3 );
+	}
+	else if( m_ctlStep == 2 && ( m_ctlByKeys || target == m_ctlShield ) )
+	{
+		CTLGoTo( 3 );
+	}
+}
+
+// ---- the three steps ----
+
+@addMethod( questLogGameController )
+private function CTLGoTo( step : Int32 )
+{
+	var was : Int32;
+	was = m_ctlStep;
+	m_ctlStep = step;
+	if( was == 1 )
+	{
+		m_ctlGameQuest = m_questData;
+		m_ctlList.SetHovered( -1 );
+		CTLSlide( m_ctlList.Root(), -1500.0 );
+		CTLSlide( m_ctlMissions.Root(), 351.0 );
+	}
+	if( step == 1 )
+	{
+		CTLGiveBackPage();
+		CTLSlide( m_ctlList.Root(), 351.0 );
+		CTLSlide( m_ctlMissions.Root(), 1965.0 );
+	}
+	CTLShowPane();
+	if( m_ctlByKeys && step == 3 )
+	{
+		SetCursorOverWidget( inkWidgetRef.Get( m_detailsPanel ) );
+	}
+}
+
+// A quarter of a second to this distance from the left, from wherever the panel is.
+@addMethod( questLogGameController )
+private function CTLSlide( panel : inkWidget, left : Float )
+{
+	var from : inkMargin;
+	var move : inkAnimMargin;
+	var slide : inkAnimDef;
+	panel.StopAllAnimations();
+	from = panel.GetMargin();
+	move = new inkAnimMargin;
+	move.SetStartMargin( from );
+	move.SetEndMargin( inkMargin( left, from.top, 0.0, 0.0 ) );
+	move.SetDuration( 0.25 );
+	move.SetType( inkanimInterpolationType.Quadratic );
+	move.SetMode( inkanimInterpolationMode.EasyOut );
+	slide = new inkAnimDef;
+	slide.AddInterpolator( move );
+	panel.PlayAnimation( slide );
+}
+
+// The game's page, filled by the game's own code for the current mission. That code also makes it the quest its track key acts on.
+@addMethod( questLogGameController )
+private function CTLShowPage()
+{
+	var shown : weak< JournalQuest >;
+	if( !( m_ctlMissions.HasCurrent() ) )
+	{
+		m_ctlMissions.Move( 1 );	// the first one
+	}
+	shown = m_ctlMissions.CurrentQuest();
+	if( shown )
+	{
+		m_questData = shown;
+		DisplayQuestData( shown, false );
+	}
+	CTLApply();
+}
+
+@addMethod( questLogGameController )
+private function CTLGiveBackPage()
+{
+	m_questData = m_ctlGameQuest;
+	if( m_ctlGameQuest )
+	{
+		DisplayQuestData( m_ctlGameQuest, true );
+	}
+}
+
+// The page of an open mission has the focus: the only place for Track and Open map.
+@addMethod( questLogGameController )
+private function CTLPageLive() : Bool
+{
+	return m_ctlStep == 3 && m_ctlMissions.CurrentIsOpen();
+}
+
+// What each step shows; the panels' places are CTLSlide's.
+@addMethod( questLogGameController )
+private function CTLApply()
+{
+	var page : Bool;
+	page = false;
+	if( m_ctlStep > 1 )
+	{
+		m_ctlMissions.Root().SetVisible( true );
+		if( m_ctlMissions.CurrentQuest() ) { page = true; }
+	}
+	m_ctlMissions.Root().SetOpacity( 1.0 );
+	if( m_ctlStep == 3 )
+	{
+		m_ctlMissions.Root().SetOpacity( 0.6 );
+	}
+	m_ctlShield.SetVisible( m_ctlStep == 2 );
+	m_ctlFrame.SetVisible( m_ctlStep == 3 );
+	inkWidgetRef.SetVisible( m_detailsPanel, page );
+	CTLHints();
+}
+
+@addMethod( questLogGameController )
+private function CTLHints()
+{
+	if( CTLPageLive() )
+	{
+		UpdateTrackingInputHint();
+	}
+	else
+	{
+		m_buttonHintsController.RemoveButtonHint( 'track' );
+	}
+	if( m_ctlStep > 1 )
+	{
+		m_buttonHintsController.AddButtonHint( 'back', GetLocalizedText( "UI-UserActions-NavigateBack" ) );
+	}
+	else
+	{
+		m_buttonHintsController.AddButtonHint( 'back', GetLocalizedText( "Common-Access-Close" ) );
+	}
+}
+
+// Leaving the tab: the next time starts at the categories, with none picked, and the game has its page and hints back.
+@addMethod( questLogGameController )
+private function CTLReset()
+{
+	if( m_ctlStep > 1 )
+	{
+		CTLGiveBackPage();
+	}
+	m_ctlStep = 1;
+	m_ctlByKeys = false;
+	m_ctlList.SetSelected( -1 );
+	m_ctlList.Root().StopAllAnimations();
+	m_ctlList.Root().SetMargin( inkMargin( 351.0, 420.0, 0.0, 0.0 ) );
+	m_ctlMissions.Root().StopAllAnimations();
+	m_ctlMissions.Root().SetMargin( inkMargin( 1965.0, 420.0, 0.0, 0.0 ) );
+	m_ctlMissions.Root().SetVisible( false );
+	m_ctlShield.SetVisible( false );
+	m_ctlFrame.SetVisible( false );
+	m_buttonHintsController.AddButtonHint( 'back', GetLocalizedText( "Common-Access-Close" ) );
 }

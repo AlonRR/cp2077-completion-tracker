@@ -15,6 +15,7 @@ compiler accepts it is **not known** until REDmod runs it (the port session has 
 | `Vanilla.script` | The 418 vanilla quest paths as strings of paths between "|" bars (generated from `vanilla_quests.lua` by `scripts/build_modio_vanilla.py`). |
 | `Format.script` | Figures and text (percent, `done/total`, "x of y (n failed)"), cut down from the Nexus edition. |
 | `View.script` | Category rows and one pane, from vanilla `ink*` widgets bound to the game's colour theme. |
+| `Missions.script` | One category's missions in a scrolling window of rows, for the three panels (`docs/mission-panels.md`). |
 | `Tab.script` | The hooks on `questLogGameController` and `QuestListFilterButtonController` (the game's own scripts): the tab in the filter row, A/D and click selection, mouse hover, up/down. |
 
 Nothing is stored: no settings file, sidecar, storage or JSON. The count is taken when the tab is spawned and each

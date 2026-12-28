@@ -169,6 +169,7 @@ class CTLCount
 						done = state == gameJournalEntryState.Succeeded || state == gameJournalEntryState.Failed;
 						failed = state == gameJournalEntryState.Failed;
 						CTLCount.Add( f.cats[ cat ], done, failed );
+						f.missions[ cat ].Take( journal.GetEntryHash( entry ), state );
 						if( cat != CTLCount.Mods() || CTLCount.CountModQuests() )
 						{
 							CTLCount.Add( f.overall, done, failed );
@@ -181,12 +182,12 @@ class CTLCount
 				// a folder (JournalFolderEntry is not a script type here, so anything that is not a quest is asked for its children)
 				kids.Clear();
 				journal.GetChildren( entry, filter, kids );
-				k = 0;
-				while( k < kids.Size() )
+				k = kids.Size() - 1;	// onto a stack: the first child has to go on last, to be taken in journal order
+				while( k >= 0 )
 				{
 					entries.PushBack( kids[ k ] );
 					paths.PushBack( path + "/" + kids[ k ].GetId() );
-					k += 1;
+					k -= 1;
 				}
 			}
 		}

@@ -8,11 +8,33 @@ class CTLBucket
 	var failed : Int32;
 }
 
+// The missions of one category the player has met, as journal hashes in journal order (docs/mission-panels.md). finished is the
+// succeeded ones; those not found yet are only the rest of the bucket's total.
+class CTLMissions
+{
+	var open : array< Int32 >;
+	var finished : array< Int32 >;
+	var failed : array< Int32 >;
+
+	public function Take( hash : Int32, state : gameJournalEntryState )
+	{
+		if( state == gameJournalEntryState.Active ) { open.PushBack( hash ); }
+		if( state == gameJournalEntryState.Succeeded ) { finished.PushBack( hash ); }
+		if( state == gameJournalEntryState.Failed ) { failed.PushBack( hash ); }
+	}
+
+	public function Count() : Int32
+	{
+		return open.Size() + finished.Size() + failed.Size();
+	}
+}
+
 // One count: the overall line and the categories in the order of CTLCount.CategoryNames().
 class CTLFigures
 {
 	var overall : CTLBucket;
 	var cats : array< CTLBucket >;
+	var missions : array< CTLMissions >;	// same order as cats
 
 	public static function Create() : CTLFigures
 	{
@@ -26,6 +48,7 @@ class CTLFigures
 		while( i < names.Size() )
 		{
 			f.cats.PushBack( new CTLBucket );
+			f.missions.PushBack( new CTLMissions );
 			i += 1;
 		}
 		return f;

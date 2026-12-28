@@ -1,0 +1,392 @@
+// The missions of one category (docs/mission-panels.md), as the Nexus edition's MissionList.reds: a header with the category's
+// figures, then "OPEN n" and its missions, "FINISHED n" and its missions, and how many are not found yet, never which.
+// The list is a window of fixed rows over its lines: scrolling changes which line each row draws, so nothing needs clipping
+// and only the rows on screen ask the journal for a name.
+
+class CTLMissionList
+{
+	private var m_root : weak< inkCanvas >;
+	private var m_width : Float;
+	private var m_title : weak< inkText >;
+	private var m_pct : weak< inkText >;
+	private var m_of : weak< inkText >;
+	private var m_bar : weak< inkRectangle >;
+	private var m_track : weak< inkRectangle >;
+	private var m_thumb : weak< inkRectangle >;
+	// one entry per row on screen
+	private var m_hits : array< weak< inkWidget > >;
+	private var m_marks : array< weak< inkRectangle > >;
+	private var m_labels : array< weak< inkText > >;
+	private var m_tags : array< weak< inkText > >;
+	// one entry per line of the list
+	private var m_kinds : array< Int32 >;	// 0 a header, 1 open, 2 finished, 3 failed, 4 the last line
+	private var m_hashes : array< Int32 >;	// a mission's journal hash, 0 on the other lines
+	private var m_texts : array< String >;	// the other lines' text
+	private var m_journal : weak< JournalManager >;
+	private var m_cat : Int32;
+	private var m_offset : Int32;	// the line the first row draws
+	private var m_current : Int32;	// the current mission's line, -1 for none
+
+	public static function Create( parent : inkCompoundWidget, width : Float ) : CTLMissionList
+	{
+		var list : CTLMissionList;
+		list = new CTLMissionList;
+		list.Init( parent, width );
+		return list;
+	}
+
+	public function Root() : weak< inkCanvas >
+	{
+		return m_root;
+	}
+
+	public function Hits() : array< weak< inkWidget > >
+	{
+		return m_hits;
+	}
+
+	public static function Rows() : Int32
+	{
+		return 12;
+	}
+
+	private function Init( parent : inkCompoundWidget, width : Float )
+	{
+		var root : inkCanvas;
+		var box : inkRectangle;
+		var hit : inkRectangle;
+		var mark : inkRectangle;
+		var label : inkText;
+		var tag : inkText;
+		var i : Int32;
+		var y : Float;
+		m_width = width;
+		m_cat = -1;
+		m_current = -1;
+		root = new inkCanvas;
+		root.SetName( 'ctlMissionList' );
+		m_root = root;
+		root.Reparent( parent );	// the parent holds the canvas: a field may only hold a widget weak
+		root.SetSize( Vector2( width, 1500.0 ) );
+		// takes the mouse for the whole column, so nothing of the game's own list under it answers
+		box = CTLStyle.Rect( root, 'ctlMissionBg', 'MainColors.Fullscreen_PrimaryBackgroundDarkest', 0.6 );
+		CTLStyle.Place( box, 0.0, 0.0, width, 1500.0 );
+		box.SetInteractive( true );
+		box = CTLStyle.Rect( root, 'ctlMissionHead', 'MainColors.FaintBlue', 1.0 );
+		CTLStyle.Place( box, 0.0, 0.0, width, 240.0 );
+		box = CTLStyle.Rect( root, 'ctlMissionTop', 'MainColors.Blue', 1.0 );
+		CTLStyle.Place( box, 0.0, 0.0, width, 2.0 );
+		box = CTLStyle.Rect( root, 'ctlMissionBottom', 'MainColors.Blue', 1.0 );
+		CTLStyle.Place( box, 0.0, 238.0, width, 2.0 );
+		m_title = CTLStyle.Label( root, 'ctlMissionTitle', 38, 'MainColors.Red', textHorizontalAlignment.Left );
+		m_title.SetLetterCase( textLetterCase.UpperCase );
+		CTLStyle.Place( m_title, 30.0, 14.0, width - 60.0, 54.0 );
+		m_pct = CTLStyle.Label( root, 'ctlMissionPct', 84, 'MainColors.Blue', textHorizontalAlignment.Left );
+		CTLStyle.Place( m_pct, 30.0, 72.0, 330.0, 110.0 );
+		m_of = CTLStyle.Label( root, 'ctlMissionOf', 44, 'MainColors.MildBlue', textHorizontalAlignment.Left );
+		CTLStyle.Place( m_of, 370.0, 104.0, width - 400.0, 60.0 );
+		box = CTLStyle.Rect( root, 'ctlMissionBarBg', 'MainColors.MildBlue', 0.35 );
+		CTLStyle.Place( box, 30.0, 210.0, width - 60.0, 6.0 );
+		m_bar = CTLStyle.Rect( root, 'ctlMissionBar', 'MainColors.Blue', 1.0 );
+		i = 0;
+		while( i < CTLMissionList.Rows() )
+		{
+			y = 276.0 + ( ( Float )( i ) ) * 102.0;
+			hit = CTLStyle.Rect( root, 'ctlMissionRow', 'MainColors.FaintBlue', 0.01 );
+			CTLStyle.Place( hit, 0.0, y, width - 24.0, 98.0 );
+			hit.SetInteractive( true );
+			mark = CTLStyle.Rect( root, 'ctlMissionMark', 'MainColors.Red', 1.0 );
+			CTLStyle.Place( mark, 0.0, y, 6.0, 98.0 );
+			label = CTLStyle.Label( root, 'ctlMissionName', 44, 'MainColors.Blue', textHorizontalAlignment.Left );
+			CTLStyle.Place( label, 30.0, y + 18.0, width - 260.0, 64.0 );
+			tag = CTLStyle.Label( root, 'ctlMissionTag', 44, 'MainColors.Red', textHorizontalAlignment.Left );
+			CTLStyle.Place( tag, width - 190.0, y + 18.0, 150.0, 64.0 );
+			m_hits.PushBack( hit );
+			m_marks.PushBack( mark );
+			m_labels.PushBack( label );
+			m_tags.PushBack( tag );
+			i += 1;
+		}
+		m_track = CTLStyle.Rect( root, 'ctlMissionTrack', 'MainColors.Red', 0.25 );
+		CTLStyle.Place( m_track, width - 8.0, 276.0, 6.0, RowsHeight() );
+		m_thumb = CTLStyle.Rect( root, 'ctlMissionThumb', 'MainColors.Red', 1.0 );
+		Paint();
+	}
+
+	private function RowsHeight() : Float
+	{
+		return 102.0 * ( ( Float )( CTLMissionList.Rows() ) );
+	}
+
+	// ---- what it shows ----
+
+	// Category cat of these figures. The same category again (a fresh count) keeps the place and the current mission.
+	public function Show( f : CTLFigures, cat : Int32, journal : weak< JournalManager > )
+	{
+		var b : CTLBucket;
+		var m : CTLMissions;
+		var names : array< String >;
+		var was : Int32;
+		var rest : Int32;
+		var pct10 : Int32;
+		b = f.cats[ cat ];
+		m = f.missions[ cat ];
+		names = CTLCount.CategoryNames();
+		was = CurrentHash();
+		if( cat != m_cat )
+		{
+			m_offset = 0;
+			was = 0;
+		}
+		m_cat = cat;
+		m_journal = journal;
+		pct10 = CTLFormat.Pct10( b );
+		m_title.SetText( CTLFormat.CategoryLabel( names[ cat ] ) );
+		m_pct.SetText( CTLFormat.PercentText( pct10 ) );
+		m_of.SetText( CTLFormat.OfText( b ) );
+		CTLStyle.Place( m_bar, 30.0, 210.0, ( m_width - 60.0 ) * CTLFormat.BarFraction( pct10 ), 6.0 );
+		m_kinds.Clear();
+		m_hashes.Clear();
+		m_texts.Clear();
+		AddHeader( "OPEN  ", m.open.Size() );
+		AddMissions( m.open, 1 );
+		AddHeader( "FINISHED  ", m.finished.Size() + m.failed.Size() );
+		AddMissions( m.finished, 2 );
+		AddMissions( m.failed, 3 );
+		rest = b.total - m.Count();
+		if( rest > 0 )
+		{
+			AddLine( 4, 0, IntToString( rest ) + " not found yet" );
+		}
+		m_current = -1;
+		if( was != 0 )
+		{
+			m_current = m_hashes.FindFirst( was );
+		}
+		if( m_offset > MaxOffset() )
+		{
+			m_offset = MaxOffset();
+		}
+		Paint();
+	}
+
+	private function AddLine( kind : Int32, hash : Int32, text : String )
+	{
+		m_kinds.PushBack( kind );
+		m_hashes.PushBack( hash );
+		m_texts.PushBack( text );
+	}
+
+	private function AddHeader( text : String, count : Int32 )
+	{
+		if( count > 0 )
+		{
+			AddLine( 0, 0, text + IntToString( count ) );
+		}
+	}
+
+	private function AddMissions( hashes : array< Int32 >, kind : Int32 )
+	{
+		var i : Int32;
+		i = 0;
+		while( i < hashes.Size() )
+		{
+			AddLine( kind, hashes[ i ], "" );
+			i += 1;
+		}
+	}
+
+	// ---- the current mission ----
+
+	private function IsMission( line : Int32 ) : Bool
+	{
+		return line >= 0 && line < m_kinds.Size() && m_kinds[ line ] >= 1 && m_kinds[ line ] <= 3;
+	}
+
+	// The row an event's target is, or -1.
+	public function RowOf( target : weak< inkWidget > ) : Int32
+	{
+		return m_hits.FindFirst( target );
+	}
+
+	// The list's line in this row, or -1.
+	public function LineOf( row : Int32 ) : Int32
+	{
+		if( row < 0 ) { return -1; }
+		return row + m_offset;
+	}
+
+	public function SetCurrentLine( line : Int32 )
+	{
+		m_current = -1;
+		if( IsMission( line ) )
+		{
+			m_current = line;
+		}
+		Paint();
+	}
+
+	public function HasCurrent() : Bool
+	{
+		return IsMission( m_current );
+	}
+
+	public function CurrentIsOpen() : Bool
+	{
+		return HasCurrent() && m_kinds[ m_current ] == 1;
+	}
+
+	public function CurrentQuest() : weak< JournalQuest >
+	{
+		if( !( HasCurrent() ) ) { return NULL; }
+		return QuestOf( m_current );
+	}
+
+	private function CurrentHash() : Int32
+	{
+		if( !( HasCurrent() ) ) { return 0; }
+		return m_hashes[ m_current ];
+	}
+
+	// One mission up or down, over the header lines, stopping at the ends; with none current, the first one.
+	public function Move( delta : Int32 )
+	{
+		var line : Int32;
+		var step : Int32;
+		line = 0;
+		step = 1;
+		if( HasCurrent() )
+		{
+			line = m_current + delta;
+			step = delta;
+		}
+		while( line >= 0 && line < m_kinds.Size() && !( IsMission( line ) ) )
+		{
+			line += step;
+		}
+		if( IsMission( line ) )
+		{
+			m_current = line;
+		}
+		Reveal( m_current );
+		Paint();
+	}
+
+	// ---- scrolling ----
+
+	private function MaxOffset() : Int32
+	{
+		var over : Int32;
+		over = m_kinds.Size() - CTLMissionList.Rows();
+		if( over < 0 ) { over = 0; }
+		return over;
+	}
+
+	// Scrolls just far enough to have this line on screen; the first mission brings the header above it along, the last one the
+	// last line below it.
+	private function Reveal( line : Int32 )
+	{
+		var first : Int32;
+		var last : Int32;
+		if( line < 0 )
+		{
+			return;
+		}
+		first = line;
+		last = line;
+		if( line > 0 && m_kinds[ line - 1 ] == 0 ) { first = line - 1; }
+		if( line + 2 == m_kinds.Size() && m_kinds[ line + 1 ] == 4 ) { last = line + 1; }
+		if( first < m_offset )
+		{
+			m_offset = first;
+		}
+		else if( last >= m_offset + CTLMissionList.Rows() )
+		{
+			m_offset = last - CTLMissionList.Rows() + 1;
+		}
+	}
+
+	public function Scroll( lines : Int32 )
+	{
+		m_offset += lines;
+		if( m_offset > MaxOffset() ) { m_offset = MaxOffset(); }
+		if( m_offset < 0 ) { m_offset = 0; }
+		Paint();
+	}
+
+	// ---- drawing ----
+
+	private function QuestOf( line : Int32 ) : weak< JournalQuest >
+	{
+		if( !( m_journal ) ) { return NULL; }
+		return ( ( JournalQuest )( m_journal.GetEntry( ( ( Uint32 )( m_hashes[ line ] ) ) ) ) );
+	}
+
+	private function TitleOf( line : Int32 ) : String
+	{
+		var entry : weak< JournalQuest >;
+		entry = QuestOf( line );
+		if( !( entry ) ) { return "Unnamed mission"; }
+		return entry.GetTitle( m_journal );
+	}
+
+	private function Paint()
+	{
+		var i : Int32;
+		var line : Int32;
+		var kind : Int32;
+		var over : Int32;
+		var used : Bool;
+		var mission : Bool;
+		var current : Bool;
+		var h : Float;
+		var y : Float;
+		i = 0;
+		while( i < m_hits.Size() )
+		{
+			line = i + m_offset;
+			used = line < m_kinds.Size();
+			kind = 0;
+			if( used ) { kind = m_kinds[ line ]; }
+			mission = IsMission( line );
+			current = mission && line == m_current;
+			m_hits[ i ].SetVisible( mission );
+			m_hits[ i ].SetOpacity( 0.01 );
+			if( current ) { m_hits[ i ].SetOpacity( 1.0 ); }
+			m_marks[ i ].SetVisible( current );
+			m_labels[ i ].SetVisible( used );
+			m_tags[ i ].SetVisible( kind == 3 );
+			m_tags[ i ].SetText( "Failed" );
+			if( mission )
+			{
+				m_labels[ i ].SetText( TitleOf( line ) );
+			}
+			else if( used )
+			{
+				m_labels[ i ].SetText( m_texts[ line ] );
+			}
+			if( kind == 0 )
+			{
+				CTLStyle.Theme( m_labels[ i ], 'MainColors.Red' );
+			}
+			else if( kind == 1 )
+			{
+				CTLStyle.Theme( m_labels[ i ], 'MainColors.Blue' );
+			}
+			else
+			{
+				CTLStyle.Theme( m_labels[ i ], 'MainColors.MildBlue' );
+			}
+			i += 1;
+		}
+		over = MaxOffset();
+		m_track.SetVisible( over > 0 );
+		m_thumb.SetVisible( over > 0 );
+		if( over > 0 )
+		{
+			h = RowsHeight() * ( ( Float )( CTLMissionList.Rows() ) ) / ( ( Float )( m_kinds.Size() ) );
+			y = ( RowsHeight() - h ) * ( ( Float )( m_offset ) ) / ( ( Float )( over ) );
+			CTLStyle.Place( m_thumb, m_width - 8.0, 276.0 + y, 6.0, h );
+		}
+	}
+}
