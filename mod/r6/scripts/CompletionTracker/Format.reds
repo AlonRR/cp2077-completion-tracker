@@ -17,10 +17,23 @@ public class CTBucket {
   }
 }
 
+// The missions of one category the player has met, as journal hashes in journal order (docs/mission-panels.md). finished is the
+// succeeded ones; those not found yet are only the rest of the bucket's total.
+public class CTMissions {
+  public let open: array<Int32>;
+  public let finished: array<Int32>;
+  public let failed: array<Int32>;
+
+  public func Count() -> Int32 {
+    return ArraySize(this.open) + ArraySize(this.finished) + ArraySize(this.failed);
+  }
+}
+
 // One count: the overall line and the categories in the fixed order of CompletionFormat.CategoryNames().
 public class CTFigures {
   public let overall: ref<CTBucket>;
   public let cats: array<ref<CTBucket>>;
+  public let missions: array<ref<CTMissions>>;  // same order as cats
   public let dlcEp1: Bool;
 
   public static func Create() -> ref<CTFigures> {
@@ -30,6 +43,7 @@ public class CTFigures {
     let i = 0;
     while i < ArraySize(names) {
       ArrayPush(f.cats, CTBucket.Empty());
+      ArrayPush(f.missions, new CTMissions());
       i += 1;
     }
     return f;

@@ -61,6 +61,33 @@ public class CompletionSystem extends ScriptableSystem {
     }
   }
 
+  // The category's missions as comma-separated journal hashes (docs/bridge.md); the names are read from the journal when shown.
+  public func SetMissions(name: String, open: String, finished: String, failed: String) {
+    let names = CompletionFormat.CategoryNames();
+    let i = ArrayFindFirst(names, name);
+    if i < 0 {
+      return;
+    }
+    let m = new CTMissions();
+    m.open = CompletionSystem.Hashes(open);
+    m.finished = CompletionSystem.Hashes(finished);
+    m.failed = CompletionSystem.Hashes(failed);
+    this.m_pending.missions[i] = m;
+  }
+
+  private static func Hashes(list: String) -> array<Int32> {
+    let out: array<Int32>;
+    let parts = StrSplit(list, ",");
+    let i = 0;
+    while i < ArraySize(parts) {
+      if StrLen(parts[i]) > 0 {
+        ArrayPush(out, StringToInt(parts[i]));
+      }
+      i += 1;
+    }
+    return out;
+  }
+
   public func Commit() {
     this.m_pending.dlcEp1 = this.m_pending.cats[5].total > 0;
     this.m_committed = this.m_pending;

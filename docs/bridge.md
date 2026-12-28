@@ -40,6 +40,15 @@ carries on; nothing is retried per frame beyond the normal triggers below.
   sent whether or not it counts in the overall figures.
 - Lua passes Lua numbers and booleans; they arrive as the declared types (CET converts). Names are exact, case sensitive.
 
+## The mission lists
+
+`SetMissions(name: String, open: String, finished: String, failed: String)`, once per category after the last `SetCategory` and
+before `Commit`: the missions of that category the player has met (`docs/mission-panels.md`), as comma-separated journal hashes
+(`GetEntryHash`, signed) in journal order, an empty string for none. They come out of `count.lua`'s one pass, so
+`open + finished + failed` plus the missions not found yet is the category's `total`, and `failed` is as long as the figure of
+that name. The script side reads each name from the journal when it shows it. The lists are an extra: when the method is
+missing or refuses, Lua still sends `Commit` and the figures show.
+
 ## Call order
 
 One count is always this sequence, from one Lua call, and nothing else is sent between its calls:
@@ -47,10 +56,11 @@ One count is always this sequence, from one Lua call, and nothing else is sent b
 1. `SetSettings(...)`
 2. `SetCurrent(...)`
 3. `SetCategory(...)` eight times, in the order above
-4. `Commit()`
+4. `SetMissions(...)` eight times, in the same order
+5. `Commit()`
 
-The redscript side should keep the values from steps 1 to 3 as pending and publish them (update the screen, keep them for
-the sidecar) at `Commit()`. If a call fails (a redscript error), Lua stops the sequence, logs the method name once, and
+The redscript side should keep the values from steps 1 to 4 as pending and publish them (update the screen, keep them for
+the sidecar) at `Commit()`. If a call other than `SetMissions` fails (a redscript error), Lua stops the sequence, logs the method name once, and
 sends no `Commit`; the previous committed figures stay.
 
 After a save completes, once the new count's `Commit()` has been sent, Lua calls `WriteSaveSidecar()`: redscript writes the

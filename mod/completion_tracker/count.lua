@@ -38,6 +38,8 @@ M.VEHICLE_OFFERS = "^quests/vehicle_metaquest"
 M.DEFAULT_UNITS = { ncpd = "quest" }
 
 local DONE = { Succeeded = true, Failed = true }
+-- the mission list a state goes to; any other state is "not found yet", which is only ever a number (D110 (a))
+local LIST = { Active = "open", Succeeded = "finished", Failed = "failed" }
 
 -- Order: the container exclusions; the vehicle offers (their switch); a path outside opts.vanilla is a mod's (D15), when a
 -- vanilla set is given; then the category rules. Paths are compared without the leading "/".
@@ -80,6 +82,8 @@ function M.count(records, opts)
 
     local cats, overall, unclassified = {}, bucket(), {}
     for _, n in ipairs(M.CATEGORIES) do cats[n] = bucket() end
+    local missions = {} -- per category, the hashes of the counted quests the player has met, in journal order
+    for _, n in ipairs(M.CATEGORIES) do missions[n] = { open = {}, finished = {}, failed = {} } end
     local catOf = {} -- hash -> category, for objective mode
 
     local function countRecord(r)
@@ -92,6 +96,8 @@ function M.count(records, opts)
         if units[c] == "objective" then return end
         add(cats[c], r.state)
         if inTotal(c) then add(overall, r.state) end
+        local list = LIST[r.state]
+        if list then table.insert(missions[c][list], r.hash) end
     end
     for _, r in ipairs(records or {}) do countRecord(r) end
 
@@ -103,7 +109,7 @@ function M.count(records, opts)
         end
     end
 
-    local out = { categories = {}, unclassified = unclassified }
+    local out = { categories = {}, unclassified = unclassified, missions = missions }
     local function finish(b) return { done = b.done, total = b.total, failed = b.failed, pct = pct(b.done, b.total) } end
     out.overall = finish(overall)
     for n, b in pairs(cats) do out.categories[n] = finish(b) end

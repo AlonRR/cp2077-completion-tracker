@@ -67,7 +67,20 @@ function M.new(opts)
         return true
     end
 
-    -- SetSettings, SetCurrent, SetCategory x one per category, Commit. False (nothing more is sent) at the first failure.
+    -- SetMissions x one per category: the journal hashes of its open, finished and failed missions, comma-separated. A script side
+    -- without the method, or a refused call, leaves the figures as they are: they never depend on the lists.
+    local function pushMissions(sys, counted)
+        local ok, method = pcall(function() return sys.SetMissions end)
+        if not ok or method == nil then return end
+        for _, name in ipairs(Count.CATEGORIES) do
+            local m = counted.missions[name]
+            if not call(sys, "SetMissions", name, table.concat(m.open, ","), table.concat(m.finished, ","),
+                        table.concat(m.failed, ",")) then return end
+        end
+    end
+
+    -- SetSettings, SetCurrent, SetCategory x one per category, SetMissions likewise, Commit. False (nothing more is sent) at the
+    -- first failure, the mission lists excepted.
     function self:push(counted, settings)
         local sys = system()
         if sys == nil then self.diag:log("push skipped: no CompletionSystem") return false end
@@ -80,6 +93,7 @@ function M.new(opts)
         for _, c in ipairs(v.categories) do
             if not call(sys, "SetCategory", c.name, c.done, c.total, c.failed, c.pct10) then return false end
         end
+        pushMissions(sys, counted)
         return call(sys, "Commit")
     end
 
