@@ -345,3 +345,16 @@ controller hints), a selected category and the quest list with our button (both 
 modio-ctl-11's row click shot, unchanged. Never use the Nexus gallery here: it shows the Load Game panel, which this edition
 does not have. Copies are in the main clone's untracked `out/modio-shots/`. On that day the five platform files were
 pending: the page says a file must be approved before the mod can go live.
+
+## Could the Load Game panel work on consoles? (read from the game's scripts, 28 Dec 2026, nothing run)
+
+`SaveMetadataInfo` (what the Load Game screen knows of each save) has no quest progress, and the game scripts read here have no
+call that reads a save's content or a file. So the figures of a save made without the mod cannot be shown from scripts alone.
+Two places might carry a figure forward for saves made with the mod; neither has been tried:
+
+- **The manual save's name.** The save menu calls `ManualSave( "ManualSave-" )` (`saveGameMenu.script`), and the list shows
+  `metadata.internalName`. A mod could pass a name holding the figure. Unknown: whether the engine accepts another name,
+  still finds, sorts and syncs the save, and still counts the free slots. Manual saves only: `QuickSave()` takes no name
+  and autosaves are not started from here. It changes the names of the player's save files.
+- **The photo gallery's favorites.** `RequestSaveFavorites( array< Uint32 > )` and `RequestLoadFavorites()` keep a list of numbers
+  between sessions. It belongs to the gallery, so figures kept there could be lost or disturb the player's favorites.
