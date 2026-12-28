@@ -10,6 +10,8 @@ published by this repo.
 - **Category:** User Interface (alternative: Gameplay)
 - **Version:** 1.2.2 (the plugin reports 1.2.2 to RED4ext)
 - **Game version:** 2.51 (1.2.2); 2.5 (1.1.4, kept as a second main file, D65 (a))
+- **Requirements are file to file since 27 Dec 2026** (port session): each uploaded file has its own list, a new upload starts with an
+  empty one, and it has no "optional" mark. Set it after every upload with the port repo's `scripts/nexus-author.py require`.
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
   Native Settings UI as optional.
 - **Permissions:** MIT (D23 (a), 6 Dec 2026): open permissions, modpacks and collections allowed, credit by keeping the

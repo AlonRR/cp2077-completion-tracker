@@ -337,3 +337,11 @@ mod.io refused the first 1.0.0 upload on every platform because the zip held a `
 nothing, reports no error and then crashes. `validate-mod-scripts` does not catch it; the port repo's
 `scripts/modio-cloud-check.sh <zip> <game folder>` runs REDmod's `cloud-validation` on the zip and does. The scripts themselves
 were not at fault: the corrected zip holds the same ones and passes for all five platforms.
+
+## Page images (28 Dec 2026)
+
+The gallery was empty; it now holds three shots of f68c13a, in this order: the tab with the overall figure (modio-ctl-16,
+controller hints), a selected category and the quest list with our button (both modio-ctl-11). The listing image is
+modio-ctl-11's row click shot, unchanged. Never use the Nexus gallery here: it shows the Load Game panel, which this edition
+does not have. Copies are in the main clone's untracked `out/modio-shots/`. On that day the five platform files were
+pending: the page says a file must be approved before the mod can go live.
