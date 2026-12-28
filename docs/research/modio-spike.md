@@ -358,3 +358,5 @@ Two places might carry a figure forward for saves made with the mod; neither has
   and autosaves are not started from here. It changes the names of the player's save files.
 - **The photo gallery's favorites.** `RequestSaveFavorites( array< Uint32 > )` and `RequestLoadFavorites()` keep a list of numbers
   between sessions. It belongs to the gallery, so figures kept there could be lost or disturb the player's favorites.
+
+**Decided: D108 (a), 28 Dec 2026.** The mod.io edition stays without Load Game figures; the save name route is not tried.
