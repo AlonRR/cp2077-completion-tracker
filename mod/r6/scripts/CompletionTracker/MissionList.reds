@@ -92,7 +92,7 @@ public class CTMissionList {
       ArrayPush(this.m_tags, tag);
       i += 1;
     }
-    this.m_track = CTStyle.Rect(root, n"ctMissionTrack", n"MainColors.Red", 0.25);
+    this.m_track = CTStyle.Rect(root, n"ctMissionScroll", n"MainColors.Red", 0.25);
     CTStyle.Place(this.m_track, width - 8.0, 276.0, 6.0, this.RowsHeight());
     this.m_thumb = CTStyle.Rect(root, n"ctMissionThumb", n"MainColors.Red", 1.0);
     root.SetSize(new Vector2(width, 1500.0));

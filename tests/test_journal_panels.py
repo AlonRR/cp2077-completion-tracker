@@ -90,6 +90,16 @@ def test_a_mission_click_goes_to_the_page():
     assert "this.CTClickMission(e.GetTarget())" in b
 
 
+def test_after_a_move_by_keys_the_marked_row_wins_over_the_one_under_the_cursor():
+    """The pad's cursor rests where it was while up and down mark another row; select must mean the marked one."""
+    b = tab("CTClickRow")
+    assert re.search(r"if this\.m_ctByKeys && this\.m_ctList\.Selected\(\) >= 0 \{\s*row = this\.m_ctList\.Selected\(\);\s*\} else", b)
+    b = tab("CTClickMission")
+    # not at step 3: a hover there changes nothing, so the flag could be stale when the mouse clicks another mission
+    assert re.search(r"if this\.m_ctByKeys && this\.m_ctStep < 3 \{\s*line = -1;", b)
+    assert b.index("line = -1;") < b.index("SetCurrentLine(line)")
+
+
 def test_back_goes_one_step_and_closes_only_from_the_categories():
     text = code("JournalTab.reds")
     assert re.search(r"@wrapMethod\(questLogGameController\)\s+protected cb func OnBack\(userData: ref<IScriptable>\) -> Bool", text)
@@ -158,3 +168,4 @@ def test_the_new_file_changes_no_tracking_and_no_fixed_colour():
     assert re.search(r"^module CompletionTracker\s*$", text, re.M)
     for name in ("TrackEntry", "UntrackEntry", "RequestChangeTrackedObjective", "SetEntryVisited", "ChangeEntryState", "HDRColor"):
         assert name not in text, name
+    assert not re.search(r"n\"\w*[Tt]rack", text)  # as the other files: only JournalTab names the track key

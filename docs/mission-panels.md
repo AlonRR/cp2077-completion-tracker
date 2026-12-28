@@ -65,3 +65,8 @@ Run each with mouse and keys, then with a pad, in both editions.
 13. The names are the ones the game's own list shows, in the game's language; none says "Unnamed mission".
 14. Opening the journal and changing category cause no visible hitch.
 15. The Load Game panel is unchanged (Nexus edition).
+16. On a pad with the cursor left on one row, up and down mark another: select opens the marked one, for a category and for a
+    mission, also when the slide has brought a row under the cursor.
+17. Sweeping the mouse over the missions stays smooth: each hover fills the page at once, where the game's list waits 0.2 s.
+18. A long mission name stays clear of "Failed" in the mod.io edition, which can't shrink it.
+19. After Track at step 3 the list and the page stay as they were.

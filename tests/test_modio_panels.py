@@ -75,6 +75,14 @@ def test_a_click_enters_a_category_before_the_old_toggle_can_clear_it():
     assert "CTLGoTo( 3 )" in tab("CTLClickMission")
 
 
+def test_after_a_move_by_keys_the_marked_row_wins_over_the_one_under_the_cursor():
+    b = tab("CTLClickRow")
+    assert re.search(r"if\( m_ctlByKeys && m_ctlList\.Selected\(\) >= 0 \)\s*\{\s*row = m_ctlList\.Selected\(\);", b)
+    b = tab("CTLClickMission")
+    assert re.search(r"if\( m_ctlByKeys && m_ctlStep < 3 \)\s*\{\s*line = -1;", b)
+    assert b.index("line = -1;") < b.index("SetCurrentLine( line )")
+
+
 def test_the_page_is_the_games_own_and_its_quest_is_put_back():
     b = tab("CTLShowPage")
     assert "DisplayQuestData( shown, false )" in b and "m_questData = shown" in b

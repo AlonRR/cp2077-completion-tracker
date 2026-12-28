@@ -475,14 +475,14 @@ private func CTMovedByKeys() {
 }
 
 // A click seen by OnReleaseInput. Registered on the row itself it never arrived (load test ct-rowclick121-A2, 25 Dec 2026). row
-// is the event's target; when that is not a row, the one under the mouse counts, or the one the keys marked.
+// is the event's target; when that is not a row, the one under the mouse counts. After a move by
+// keys the marked row counts, wherever the cursor was left.
 @addMethod(questLogGameController)
 private func CTClickRow(row: Int32) {
-  if row < 0 {
-    row = this.m_ctList.Hovered();
-  }
-  if row < 0 && this.m_ctByKeys {
+  if this.m_ctByKeys && this.m_ctList.Selected() >= 0 {
     row = this.m_ctList.Selected();
+  } else if row < 0 {
+    row = this.m_ctList.Hovered();
   }
   if row < 0 || this.CTOpenCategory(row) {
     return;
@@ -541,6 +541,9 @@ private func CTMoveMission(delta: Int32) {
 @addMethod(questLogGameController)
 private func CTClickMission(target: wref<inkWidget>) {
   let line = this.m_ctMissions.LineOf(this.m_ctMissions.RowOf(target));
+  if this.m_ctByKeys && this.m_ctStep < 3 {
+    line = -1;  // the marked mission, not the one the cursor was left on
+  }
   if this.m_ctStep == 1 {
     this.m_ctMissions.SetCurrentLine(line);
     this.CTOpenCategory(this.m_ctList.Selected());  // keeps it, being the same category
