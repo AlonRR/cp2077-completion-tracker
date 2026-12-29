@@ -67,7 +67,12 @@ any pad item, the right stick, a failed mission's page, the mod.io edition.
 **Test 2, failed mission** (ct-panels2-A2, 29 Dec 2026, same build, a save with one failed Side mission): it is listed last under
 "FINISHED", marked "Failed"; its page is filled and offers neither Track nor "Open map". Open question: twice the journal ran at
 2 frames a second after our tab was opened, on the game's own filters too, until it was closed. The next openings ran at 50 to 57,
-and the run before never slowed. Cause not known; the test 3 run opens the journal without our tab first.
+and the run before never slowed. Cause not known (test 3 below).
+
+**Test 3** (ct-panels3-A2, 29 Dec 2026, commit 338b2bb, Nexus edition, the same save): both faults of test 2 are gone. An objective
+clicked at step 2 opens the page and leaves the tracking as it was (6 of 6), at step 3 it is tracked, and clicks on the line
+between two missions opened one each time (5 of 5). The slow journal did not come back (0 of 3 openings of our tab), but the first
+opening came after the game's own filters, not directly as in the slow run, so it is not explained yet.
 
 ## To be seen in the game, not provable here
 
