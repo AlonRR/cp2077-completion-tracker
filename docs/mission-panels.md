@@ -60,9 +60,14 @@ last line, a save with figures in the Load Game panel, the mod.io edition.
 
 **Test 2** (ct-panels2-A1, 29 Dec 2026, commit 86790b9, Nexus edition, game 2.51, mouse and keys): select and filter clicks after
 keys, "Open map", Track, the map key, Back, the keys down to the last mission and the Load Game panel with figures pass. Two
-faults: an objective clicked at step 2 opened the page and also changed what is tracked (2 of 2), and 2 of 17 mission clicks near
+faults: an objective clicked at step 2 opened the page and also changed what is tracked (2 of 2), and 2 of 21 mission clicks near
 a row's edge did nothing. A picture clicked at step 2 opens the game's database entry, and Escape returns to step 3. Not tried:
 any pad item, the right stick, a failed mission's page, the mod.io edition.
+
+**Test 2, failed mission** (ct-panels2-A2, 29 Dec 2026, same build, a save with one failed Side mission): it is listed last under
+"FINISHED", marked "Failed"; its page is filled and offers neither Track nor "Open map". Open question: twice the journal ran at
+2 frames a second after our tab was opened, on the game's own filters too, until it was closed. The next openings ran at 50 to 57,
+and the run before never slowed. Cause not known; the test 3 run opens the journal without our tab first.
 
 ## To be seen in the game, not provable here
 
