@@ -718,15 +718,7 @@ private function CTLClickRow( row : Int32 )
 	{
 		return;
 	}
-	// nothing to go into: the click only picks the row, a second one clears it
-	if( m_ctlList.Selected() == row )
-	{
-		m_ctlList.SetSelected( -1 );
-	}
-	else
-	{
-		m_ctlList.SetSelected( row );
-	}
+	m_ctlList.SetSelected( row );	// nothing to go into: the row stays picked
 	CTLShowPane();
 }
 

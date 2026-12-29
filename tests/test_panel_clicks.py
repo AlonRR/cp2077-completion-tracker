@@ -180,3 +180,9 @@ def test_the_categories_are_gone_on_a_wide_screen_too():
         assert re.search(r"if\(?left<0\.0\)?\{", slide) and "SetEndTransparency(0.0)" in slide and "SetStartDelay(0.25)" in slide
         assert f"m_{n}List.Root().SetOpacity(1.0)" in goto
         assert "SetOpacity(1.0)" in reset
+
+
+def test_a_click_on_a_category_with_nothing_to_open_keeps_it_picked():
+    """A116 (29 Dec 2026). The click cleared the pick: after the keys the next Down began at the first category again."""
+    for b in (nexus("CTClickRow"), modio("CTLClickRow")):
+        assert "List.SetSelected(row)" in b and "SetSelected(-1)" not in b and "?-1:row" not in b

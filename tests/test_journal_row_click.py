@@ -34,10 +34,11 @@ def test_a_click_is_not_also_registered_on_the_rows():
     assert not re.search(r'hits\[i\]\.RegisterToCallback\(n"OnRelease"', code())
 
 
-def test_a_click_falls_back_to_the_hovered_row_and_a_second_one_clears():
+def test_a_click_falls_back_to_the_hovered_row_and_keeps_it_picked():
+    """Pointing at a row picks it already, so a click that cleared the pick undid it at once (A116, 29 Dec 2026)."""
     b = body("CTClickRow")
     assert "this.m_ctList.Hovered()" in b
-    assert re.search(r"SetSelected\(this\.m_ctList\.Selected\(\) == row \? -1 : row\)", b)
+    assert "SetSelected(row)" in b and "-1" not in b
     assert "this.CTShowPane();" in b
 
 

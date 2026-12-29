@@ -562,8 +562,7 @@ private func CTClickRow(row: Int32) {
   if row < 0 || this.CTOpenCategory(row) {
     return;
   }
-  // nothing to go into: the click only picks the row
-  this.m_ctList.SetSelected(this.m_ctList.Selected() == row ? -1 : row);  // a second click clears it
+  this.m_ctList.SetSelected(row);  // nothing to go into: the row stays picked
   this.CTShowPane();
 }
 

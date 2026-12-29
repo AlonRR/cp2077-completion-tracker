@@ -50,6 +50,8 @@ or reopening the journal, starts again at the categories.
 - Up and down on the page scroll it in the Nexus edition only: the mod.io compiler keeps the page's scroll controller private.
   The wheel and the right stick there are the game's own in both.
 
+- A click on a category with no mission met yet keeps it picked (A116, 29 Dec 2026). Before, a second click cleared the pick, and as
+  pointing at a row picks it, the first click already did.
 - The wheel ends the keys' turn, and the mission that comes under a still mouse becomes the marked one.
 - "n not found yet" shows only when the lists match the figures; a list that never arrived would make it untrue.
 - The categories slide to 2100 left of the canvas and turn transparent, as a very wide screen shows what is beside it.
@@ -112,3 +114,4 @@ Run each with mouse and keys, then with a pad, in both editions.
 23. A click on the line between two missions opens one of them.
 24. Arrow key, then the wheel with the mouse still, then a click: the mission under the mouse opens, and its page was already shown.
 25. On a 21:9 window nothing of the categories is left at the left edge in steps 2 and 3; Back brings them back in full.
+26. Arrow keys to a category with no mission met, select, then Down: the next category is marked, not the first.
