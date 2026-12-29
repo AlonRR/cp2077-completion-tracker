@@ -132,7 +132,8 @@ public class CTMissionList {
     this.AddMissions(m.finished, 2);
     this.AddMissions(m.failed, 3);
     let rest = b.total - m.Count();
-    if rest > 0 {
+    // the lists come apart from the figures: when they don't match, some never arrived and the rest is not known
+    if rest > 0 && ArraySize(m.finished) + ArraySize(m.failed) == b.done {
       this.AddLine(4, 0, IntToString(rest) + " not found yet");
     }
     this.m_current = was == 0 ? -1 : ArrayFindFirst(this.m_hashes, was);

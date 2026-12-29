@@ -148,3 +148,35 @@ def test_the_mission_rows_leave_no_gap():
         for name in ("hit", "mark"):
             height = re.search(r"Place\(\s*" + name + r",[^;]*?(\d+\.\d)\s*\);", text).group(1)
             assert height == pitch, f"{path.name}: {name} is {height} high on a pitch of {pitch}"
+
+
+# ---- code review of the branch (29 Dec 2026) ----
+
+def test_the_wheel_ends_the_keys_turn():
+    """Turning the wheel without moving the mouse left the keys in charge: a click then opened the mission they had marked."""
+    b = nexus("OnAxisInput")
+    assert re.search(r'IsAction\(n"mouse_wheel"\)\{ifby!=0\.0\{m_ctByKeys=false;', b)
+    assert "m_ctlByKeys=false" in modio("CTLWheel")
+
+
+def test_the_mission_that_comes_under_the_mouse_is_the_marked_one():
+    """The rows stay and their missions move, so no hover event tells: the page showed one mission and a click opened another."""
+    assert "CTFollowMouse()" in nexus("OnAxisInput") and "CTLFollowMouse()" in modio("CTLWheel")
+    for b, n in ((nexus("CTFollowMouse"), "CT"), (modio("CTLFollowMouse"), "CTL")):
+        assert "Step==2" in b and "Missions.LineOf(" in b and "Missions.Hovered())" in b
+        assert b.index("line>=0") < b.index("SetCurrentLine(line)") < b.index(n + "ShowPage()")
+
+
+def test_missions_that_never_arrived_are_not_called_not_found():
+    b = body(NEXUS / "MissionList.reds", "Show")
+    assert "ifrest>0&&ArraySize(m.finished)+ArraySize(m.failed)==b.done{" in b
+
+
+def test_the_categories_are_gone_on_a_wide_screen_too():
+    """A 21:9 screen shows about 600 units left of the 3840 canvas; the list is 1420 wide."""
+    for slide, goto, reset, n in ((nexus("CTSlide"), nexus("CTGoTo"), nexus("CTReset"), "ct"),
+                                  (modio("CTLSlide"), modio("CTLGoTo"), modio("CTLReset"), "ctl")):
+        assert "-2100.0" in goto and "-1500.0" not in goto
+        assert re.search(r"if\(?left<0\.0\)?\{", slide) and "SetEndTransparency(0.0)" in slide and "SetStartDelay(0.25)" in slide
+        assert f"m_{n}List.Root().SetOpacity(1.0)" in goto
+        assert "SetOpacity(1.0)" in reset

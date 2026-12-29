@@ -50,6 +50,10 @@ or reopening the journal, starts again at the categories.
 - Up and down on the page scroll it in the Nexus edition only: the mod.io compiler keeps the page's scroll controller private.
   The wheel and the right stick there are the game's own in both.
 
+- The wheel ends the keys' turn, and the mission that comes under a still mouse becomes the marked one.
+- "n not found yet" shows only when the lists match the figures; a list that never arrived would make it untrue.
+- The categories slide to 2100 left of the canvas and turn transparent, as a very wide screen shows what is beside it.
+
 ## Play tests
 
 **Test 1** (ct-panels1-A1, 29 Dec 2026, commit 0a5215c, Nexus edition, game 2.51, mouse and keys): layout, slide, Back, wheel,
@@ -106,3 +110,5 @@ Run each with mouse and keys, then with a pad, in both editions.
 21. A click on the page's text at step 2 goes to the page; so does one on an objective, and the tracked quest stays.
 22. A click on a picture link (place, person) of the page at step 2: note what it does.
 23. A click on the line between two missions opens one of them.
+24. Arrow key, then the wheel with the mouse still, then a click: the mission under the mouse opens, and its page was already shown.
+25. On a 21:9 window nothing of the categories is left at the left edge in steps 2 and 3; Back brings them back in full.

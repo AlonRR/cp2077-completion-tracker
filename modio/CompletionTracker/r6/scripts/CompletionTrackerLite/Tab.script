@@ -342,6 +342,24 @@ private function CTLWheel( by : Float )
 {
 	if( by > 0.0 ) { m_ctlMissions.Scroll( -3 ); }
 	if( by < 0.0 ) { m_ctlMissions.Scroll( 3 ); }
+	if( by != 0.0 )
+	{
+		m_ctlByKeys = false;
+		CTLFollowMouse();
+	}
+}
+
+// The wheel moves the missions under a mouse that stays where it is: no hover event comes, so the row's new mission is taken here.
+@addMethod( questLogGameController )
+private function CTLFollowMouse()
+{
+	var line : Int32;
+	line = m_ctlMissions.LineOf( m_ctlMissions.Hovered() );
+	if( m_ctlStep == 2 && line >= 0 )
+	{
+		m_ctlMissions.SetCurrentLine( line );
+		CTLShowPage();
+	}
 }
 
 @addMethod( questLogGameController )
@@ -780,12 +798,13 @@ private function CTLGoTo( step : Int32 )
 	{
 		m_ctlGameQuest = m_questData;
 		m_ctlList.SetHovered( -1 );
-		CTLSlide( m_ctlList.Root(), -1500.0 );
+		CTLSlide( m_ctlList.Root(), -2100.0 );
 		CTLSlide( m_ctlMissions.Root(), 351.0 );
 	}
 	if( step == 1 )
 	{
 		CTLGiveBackPage();
+		m_ctlList.Root().SetOpacity( 1.0 );
 		CTLSlide( m_ctlList.Root(), 351.0 );
 		CTLSlide( m_ctlMissions.Root(), 1965.0 );
 	}
@@ -796,12 +815,14 @@ private function CTLGoTo( step : Int32 )
 	}
 }
 
-// A quarter of a second to this distance from the left, from wherever the panel is.
+// A quarter of a second to this distance from the left, from wherever the panel is. One that leaves is then made transparent: a very
+// wide screen shows what is beside the 3840 canvas.
 @addMethod( questLogGameController )
 private function CTLSlide( panel : inkWidget, left : Float )
 {
 	var from : inkMargin;
 	var move : inkAnimMargin;
+	var fade : inkAnimTransparency;
 	var slide : inkAnimDef;
 	panel.StopAllAnimations();
 	from = panel.GetMargin();
@@ -813,6 +834,15 @@ private function CTLSlide( panel : inkWidget, left : Float )
 	move.SetMode( inkanimInterpolationMode.EasyOut );
 	slide = new inkAnimDef;
 	slide.AddInterpolator( move );
+	if( left < 0.0 )
+	{
+		fade = new inkAnimTransparency;
+		fade.SetStartTransparency( 1.0 );
+		fade.SetEndTransparency( 0.0 );
+		fade.SetStartDelay( 0.25 );
+		fade.SetDuration( 0.05 );
+		slide.AddInterpolator( fade );
+	}
 	panel.PlayAnimation( slide );
 }
 
@@ -914,6 +944,7 @@ private function CTLReset()
 	m_ctlList.SetSelected( -1 );
 	m_ctlList.Root().StopAllAnimations();
 	m_ctlList.Root().SetMargin( inkMargin( 351.0, 420.0, 0.0, 0.0 ) );
+	m_ctlList.Root().SetOpacity( 1.0 );
 	m_ctlMissions.Root().StopAllAnimations();
 	m_ctlMissions.Root().SetMargin( inkMargin( 1965.0, 420.0, 0.0, 0.0 ) );
 	m_ctlMissions.Root().SetVisible( false );

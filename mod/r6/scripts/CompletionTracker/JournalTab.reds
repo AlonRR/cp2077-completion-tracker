@@ -303,7 +303,9 @@ protected cb func OnAxisInput(evt: ref<inkPointerEvent>) -> Bool {
     let by = evt.GetAxisData();
     if evt.IsAction(n"mouse_wheel") {
       if by != 0.0 {
+        this.m_ctByKeys = false;
         this.m_ctMissions.Scroll(by > 0.0 ? -3 : 3);
+        this.CTFollowMouse();
       }
     } else if evt.IsAction(n"right_stick_y") {
       this.m_ctStick -= by * 0.15;
@@ -314,6 +316,16 @@ protected cb func OnAxisInput(evt: ref<inkPointerEvent>) -> Bool {
     }
   }
   return result;
+}
+
+// The wheel moves the missions under a mouse that stays where it is: no hover event comes, so the row's new mission is taken here.
+@addMethod(questLogGameController)
+private func CTFollowMouse() {
+  let line = this.m_ctMissions.LineOf(this.m_ctMissions.Hovered());
+  if this.m_ctStep == 2 && line >= 0 {
+    this.m_ctMissions.SetCurrentLine(line);
+    this.CTShowPage();
+  }
 }
 
 // Back goes one panel back; from the categories it closes the journal as before. The game's perks screen steps back the same
@@ -663,9 +675,10 @@ private func CTGoTo(step: Int32) {
   }
   if step == 1 {
     this.CTGiveBackPage();
+    this.m_ctList.Root().SetOpacity(1.0);
   }
   if was == 1 || step == 1 {
-    this.CTSlide(this.m_ctList.Root(), step == 1 ? 351.0 : -1500.0);
+    this.CTSlide(this.m_ctList.Root(), step == 1 ? 351.0 : -2100.0);
     this.CTSlide(this.m_ctMissions.Root(), step == 1 ? 1965.0 : 351.0);
   }
   this.CTShowPane();
@@ -674,7 +687,8 @@ private func CTGoTo(step: Int32) {
   }
 }
 
-// A quarter of a second to this distance from the left, from wherever the panel is.
+// A quarter of a second to this distance from the left, from wherever the panel is. One that leaves is then made transparent: a very
+// wide screen shows what is beside the 3840 canvas.
 @addMethod(questLogGameController)
 private func CTSlide(panel: ref<inkWidget>, left: Float) {
   panel.StopAllAnimations();
@@ -687,6 +701,14 @@ private func CTSlide(panel: ref<inkWidget>, left: Float) {
   move.SetMode(inkanimInterpolationMode.EasyOut);
   let slide = new inkAnimDef();
   slide.AddInterpolator(move);
+  if left < 0.0 {
+    let fade = new inkAnimTransparency();
+    fade.SetStartTransparency(1.0);
+    fade.SetEndTransparency(0.0);
+    fade.SetStartDelay(0.25);
+    fade.SetDuration(0.05);
+    slide.AddInterpolator(fade);
+  }
   panel.PlayAnimation(slide);
 }
 
@@ -760,6 +782,7 @@ private func CTReset() {
   let missionRoot = this.m_ctMissions.Root();
   listRoot.StopAllAnimations();
   listRoot.SetMargin(new inkMargin(351.0, 420.0, 0.0, 0.0));
+  listRoot.SetOpacity(1.0);
   missionRoot.StopAllAnimations();
   missionRoot.SetMargin(new inkMargin(1965.0, 420.0, 0.0, 0.0));
   missionRoot.SetVisible(false);
