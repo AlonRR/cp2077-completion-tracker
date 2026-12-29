@@ -78,7 +78,17 @@ and the run before never slowed. Cause not known (test 3 below).
 **Test 3** (ct-panels3-A2, 29 Dec 2026, commit 338b2bb, Nexus edition, the same save): both faults of test 2 are gone. An objective
 clicked at step 2 opens the page and leaves the tracking as it was (6 of 6), at step 3 it is tracked, and clicks on the line
 between two missions opened one each time (5 of 5). The slow journal did not come back (0 of 3 openings of our tab), but the first
-opening came after the game's own filters, not directly as in the slow run, so it is not explained yet.
+opening came after the game's own filters, not directly as in the slow run. Explained by test 5.
+
+**Test 5** (ct-panels5-A2, 29 to 30 Dec 2026, commit 1f1cfde, Nexus edition, the same save): the arrow key then wheel case (24,
+1 of 1), the categories coming back after two Backs (2 of 2) and the empty category that stays marked (26, 1 of 1) pass. The
+objective and between-row clicks of test 3 were not repeated on this build. Check 25 (a 21:9 window) is still unseen.
+
+**The slow journal is the game's frame generation, not this tab.** It came back at 2 frames a second, about 25 seconds after our
+tab was opened, and also on the game's own menu page and journal page with our tab closed, until the menus were left. Stack
+snapshots of the slow spells show the presenting thread or its worker waiting in the game's frame generation library. The same
+stalls were measured in this install's menus on 2 Nov 2026, a month before this mod existed: 4 of 4 map openings of 5 seconds
+or more with frame generation on, none of at least 4 with it off. Not tested: this tab with frame generation off.
 
 ## To be seen in the game, not provable here
 
