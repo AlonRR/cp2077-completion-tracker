@@ -38,7 +38,10 @@ or reopening the journal, starts again at the categories.
 - The page is filled by the game's own `DisplayQuestData`, which calls the page's `Setup` and makes the mission the one the game's
   Track key acts on. The mod itself makes no tracking request. The game's own quest is put back when our page goes.
 - Until an open mission's page has the focus, the mod refuses the game's tracking requests: an objective tracks itself when
-  clicked, whatever lies over it (test 1). The click then only goes to the page.
+  clicked, whatever lies over it (test 1). The click then only goes to the page. One mouse press reaches the journal's release
+  handler once for each action bound to it, and the objective's request comes after them all. So only click, tap and track decide
+  whether it is refused: another action of the same press would find step 3 already and allow it (test 2).
+- The mission rows touch. In a gap between two rows the last one stays marked, and a click there does nothing (test 2).
 - A click goes by what the hover events last reported. At step 2 the target of the game's release event was none of our widgets.
 - After up or down, select means the marked row even if the game's focus frame sits on a filter button, until the mouse or the
   left stick moves.
@@ -54,6 +57,12 @@ page place and smoothness pass. Faults, all at step 2 or after keys: a click on 
 had been pressed; a click on an objective changed the tracked quest; after arrow keys, select pressed a filter button (1 of 2).
 "Open map" showed on a finished mission. Not tried: any pad item, a failed mission's page, the right stick, the keys down to the
 last line, a save with figures in the Load Game panel, the mod.io edition.
+
+**Test 2** (ct-panels2-A1, 29 Dec 2026, commit 86790b9, Nexus edition, game 2.51, mouse and keys): select and filter clicks after
+keys, "Open map", Track, the map key, Back, the keys down to the last mission and the Load Game panel with figures pass. Two
+faults: an objective clicked at step 2 opened the page and also changed what is tracked (2 of 2), and 2 of 17 mission clicks near
+a row's edge did nothing. A picture clicked at step 2 opens the game's database entry, and Escape returns to step 3. Not tried:
+any pad item, the right stick, a failed mission's page, the mod.io edition.
 
 ## To be seen in the game, not provable here
 
@@ -86,3 +95,4 @@ Run each with mouse and keys, then with a pad, in both editions.
 20. After an arrow key, moving the mouse and clicking each of the game's filters still selects it.
 21. A click on the page's text at step 2 goes to the page; so does one on an objective, and the tracked quest stays.
 22. A click on a picture link (place, person) of the page at step 2: note what it does.
+23. A click on the line between two missions opens one of them.

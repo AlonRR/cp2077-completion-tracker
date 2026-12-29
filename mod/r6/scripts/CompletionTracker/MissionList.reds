@@ -79,10 +79,10 @@ public class CTMissionList {
     while i < CTMissionList.Rows() {
       let y = 276.0 + Cast<Float>(i) * 102.0;
       let hit = CTStyle.Rect(root, n"ctMissionRow", n"MainColors.FaintBlue", 0.01);
-      CTStyle.Place(hit, 0.0, y, width - 24.0, 98.0);
-      hit.SetInteractive(true);
+      CTStyle.Place(hit, 0.0, y, width - 24.0, 102.0);
+      hit.SetInteractive(true);  // no gap to the next row: there the last one would stay marked and not answer
       let mark = CTStyle.Rect(root, n"ctMissionMark", n"MainColors.Red", 1.0);
-      CTStyle.Place(mark, 0.0, y, 6.0, 98.0);
+      CTStyle.Place(mark, 0.0, y, 6.0, 102.0);
       let label = CTStyle.Label(root, n"ctMissionName", 44, n"MainColors.Blue", textHorizontalAlignment.Left);
       label.SetOverflowPolicy(textOverflowPolicy.AdjustToSize);  // a long name shrinks instead of running into "Failed"
       CTStyle.Place(label, 30.0, y + 18.0, width - 260.0, 64.0);

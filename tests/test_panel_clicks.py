@@ -125,3 +125,26 @@ def test_moving_the_mouse_or_the_stick_ends_the_keys_turn():
             assert f'"{action}"' in b or f"'{action}'" in b, action
         assert "ByKeys=false" in b or "CTLPointerMoved(" in b
     assert "m_ctlByKeys=false" in modio("CTLPointerMoved")
+
+
+# ---- load test ct-panels2-A1 (29 Dec 2026) ----
+
+def test_only_a_press_that_can_track_decides_whether_tracking_is_refused():
+    """One mouse press reaches OnReleaseInput once for each action bound to it. The click opened the page and refused; the same
+    press's next action then found step 3 and allowed the request, which comes later: an objective clicked at step 2 was tracked."""
+    assert re.search(r'letclick=e\.IsAction\(n"click"\)\|\|e\.IsAction\(n"tap"\);ifclick\|\|e\.IsAction\(n"track"\)\{m_ctRefuse=m_ctStep<3;\}',
+                     nexus("OnReleaseInput"))
+    assert re.search(r"if\(e\.IsAction\('click'\)\|\|e\.IsAction\('tap'\)\|\|e\.IsAction\('track'\)\)\{m_ctlRefuse=m_ctlStep<3;\}",
+                     modio("OnReleaseInput"))
+    for path, name in ((NEXUS / "JournalTab.reds", "m_ctRefuse"), (MODIO / "Tab.script", "m_ctlRefuse")):
+        assert len(re.findall(name + r"\s*=[^=]", code(path))) == 1, "set in one place only"
+
+
+def test_the_mission_rows_leave_no_gap():
+    """Between two rows the last one stays marked, and a click there did nothing."""
+    for path in (NEXUS / "MissionList.reds", MODIO / "Missions.script"):
+        text = code(path)
+        pitch = re.search(r"y = 276\.0 \+[^;\n]*\* (\d+\.\d)", text).group(1)
+        for name in ("hit", "mark"):
+            height = re.search(r"Place\(\s*" + name + r",[^;]*?(\d+\.\d)\s*\);", text).group(1)
+            assert height == pitch, f"{path.name}: {name} is {height} high on a pitch of {pitch}"

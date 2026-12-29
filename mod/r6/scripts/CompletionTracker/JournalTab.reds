@@ -205,7 +205,10 @@ protected cb func OnQuestlListItemDelayedHover(evt: ref<QuestlListItemDelayedHov
 protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
   if this.m_ctOn {
     let click = e.IsAction(n"click") || e.IsAction(n"tap");
-    this.m_ctRefuse = this.m_ctStep < 3;
+    if click || e.IsAction(n"track") {
+      // one press comes here once for each action bound to it: the others must not undo what its click decided
+      this.m_ctRefuse = this.m_ctStep < 3;
+    }
     if click {
       this.CTSayClick(e.GetTarget());
     }
@@ -268,6 +271,7 @@ private func CTSayClick(target: wref<inkWidget>) {
 // unless an open mission's page had the focus when the key or click came; the click then only goes to the page.
 @wrapMethod(questLogGameController)
 protected cb func OnRequestChangeTrackedObjective(e: ref<RequestChangeTrackedObjective>) -> Bool {
+  this.CTSay("track request: step " + IntToString(this.m_ctStep) + ", refuse " + ToString(this.m_ctRefuse));
   if this.CTRefusesTracking() {
     return true;
   }

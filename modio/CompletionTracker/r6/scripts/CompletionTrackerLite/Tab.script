@@ -202,7 +202,11 @@ event OnReleaseInput( e : inkPointerEvent )
 {
 	if( m_ctlOn && m_ctlList && m_ctlMissions )
 	{
-		m_ctlRefuse = m_ctlStep < 3;
+		if( e.IsAction( 'click' ) || e.IsAction( 'tap' ) || e.IsAction( 'track' ) )
+		{
+			// one press comes here once for each action bound to it: the others must not undo what its click decided
+			m_ctlRefuse = m_ctlStep < 3;
+		}
 		if( e.IsAction( 'track' ) || e.IsAction( 'toggle_map' ) || e.IsAction( 'open_map_link' ) )
 		{
 			if( CTLPageLive() )

@@ -95,10 +95,10 @@ class CTLMissionList
 		{
 			y = 276.0 + ( ( Float )( i ) ) * 102.0;
 			hit = CTLStyle.Rect( root, 'ctlMissionRow', 'MainColors.FaintBlue', 0.01 );
-			CTLStyle.Place( hit, 0.0, y, width - 24.0, 98.0 );
-			hit.SetInteractive( true );
+			CTLStyle.Place( hit, 0.0, y, width - 24.0, 102.0 );
+			hit.SetInteractive( true );	// no gap to the next row: there the last one would stay marked and not answer
 			mark = CTLStyle.Rect( root, 'ctlMissionMark', 'MainColors.Red', 1.0 );
-			CTLStyle.Place( mark, 0.0, y, 6.0, 98.0 );
+			CTLStyle.Place( mark, 0.0, y, 6.0, 102.0 );
 			label = CTLStyle.Label( root, 'ctlMissionName', 44, 'MainColors.Blue', textHorizontalAlignment.Left );
 			CTLStyle.Place( label, 30.0, y + 18.0, width - 260.0, 64.0 );
 			tag = CTLStyle.Label( root, 'ctlMissionTag', 44, 'MainColors.Red', textHorizontalAlignment.Left );
