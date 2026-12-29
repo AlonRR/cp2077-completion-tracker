@@ -49,7 +49,9 @@ if ($Restore) { Restore-VMCheckpoint -VMName $VMName -Name $Checkpoint -Confirm:
 if ($vm.State -ne 'Running') { Start-VM -Name $VMName | Out-Null }
 
 # 2. Address: MAC + ARP (ping-sweep the host's /24 on the VM's switch)
-$sshOpt = @('-i', $KeyPath, '-o', 'StrictHostKeyChecking=no', '-o', 'UserKnownHostsFile=NUL', '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5')
+# a real file in the temp folder: Git's ssh writes a file named NUL into the current folder, and refuses the VM with 'none'
+$knownHosts = (Join-Path ([IO.Path]::GetTempPath()) "sandbox_compile_known_hosts_$PID") -replace '\\', '/'
+$sshOpt = @('-i', $KeyPath, '-o', 'StrictHostKeyChecking=no', '-o', "UserKnownHostsFile=$knownHosts", '-o', 'BatchMode=yes', '-o', 'ConnectTimeout=5')
 $ip = $VmAddress
 if (-not $ip) {
   $mac = (Get-VMNetworkAdapter -VMName $VMName).MacAddress
