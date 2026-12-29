@@ -611,7 +611,9 @@ def test_the_track_key_does_nothing_under_the_tab():
 def test_the_mod_never_changes_which_quest_is_tracked():
     # Load test 2 saw a different quest tracked with no track key sent. questLog.script changes tracking only through
     # RequestChangeTrackedObjective / TrackEntry; the mod may only touch the key hint and swallow the key under its tab.
+    # A112 (29 Dec 2026): the handler that refuses such a request under our tab may name it, once; nothing else may.
     text = strip_comments(all_reds())
+    text = text.replace("func OnRequestChangeTrackedObjective(e: ref<RequestChangeTrackedObjective>)", "", 1)
     for name in ("RequestChangeTrackedObjective", "TrackEntry", "TrackQuest", "UntrackEntry", "SetTrackedEntry", "m_trackedQuest"):
         assert name not in text, name
     names = {n for n in re.findall(r"n\"(\w*[Tt]rack\w*)\"", text) if not n.startswith("CompletionTracker_")}  # the plugin's own functions

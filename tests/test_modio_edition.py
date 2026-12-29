@@ -111,8 +111,8 @@ def test_annotations_are_the_four_supported_ones_on_script_classes():
     kinds = set(re.findall(r"^@(\w+)\(", code, re.M))
     assert kinds and kinds <= allowed_kinds, kinds
     targets = set(re.findall(r"^@\w+\(\s*(\w+)\s*\)", code, re.M))
-    # classes whose source is in the game's scripts (questLog.script), not native-only
-    assert targets <= {"questLogGameController", "QuestListFilterButtonController"}, targets
+    # classes whose source is in the game's scripts (questLog.script, questLogDetailsPanel.script), not native-only
+    assert targets <= {"questLogGameController", "QuestListFilterButtonController", "QuestDetailsPanelController"}, targets
     assert "questLogGameController" in targets
 
 
@@ -293,7 +293,8 @@ def test_the_version_is_a_release_and_the_readme_names_the_edition():
 
 # questLogGameController's own events, from the game's questLog.script, with the parameters the engine calls them with.
 GAME_EVENTS = {"OnInitialize", "OnFilterButtonSpawned", "OnFilterReleased", "OnQuestListPanelEnter", "OnQuestListLeave",
-               "OnReleaseInput", "OnQuestListItemSelected", "OnQuestlListItemDelayedHover", "OnBack", "OnAxisInput"}
+               "OnReleaseInput", "OnQuestListItemSelected", "OnQuestlListItemDelayedHover", "OnBack", "OnAxisInput",
+               "OnRequestChangeTrackedObjective"}
 
 
 def test_no_event_is_added_to_a_game_class():

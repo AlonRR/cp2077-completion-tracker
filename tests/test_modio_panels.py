@@ -103,8 +103,12 @@ def test_track_and_map_only_on_the_page_of_an_open_mission():
 
 
 def test_the_mod_names_no_tracking_call():
+    # A112 (29 Dec 2026): only the handler that refuses such a request may name it, in its signature and to pass it on
+    text = code("Tab.script") + code("Missions.script")
+    text = text.replace("event OnRequestChangeTrackedObjective( e : RequestChangeTrackedObjective )", "", 1)
+    text = text.replace("OnRequestChangeTrackedObjective( e );", "", 1)
     for name in ("TrackEntry", "UntrackEntry", "RequestChangeTrackedObjective", "m_trackedQuest"):
-        assert name not in code("Tab.script") + code("Missions.script"), name
+        assert name not in text, name
 
 
 def test_every_event_is_one_the_games_class_has():
