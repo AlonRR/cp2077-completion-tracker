@@ -26,6 +26,7 @@ class CTLMissionList
 	private var m_cat : Int32;
 	private var m_offset : Int32;	// the line the first row draws
 	private var m_current : Int32;	// the current mission's line, -1 for none
+	private var m_hovered : Int32;	// the row under the mouse, -1 for none
 
 	public static function Create( parent : inkCompoundWidget, width : Float ) : CTLMissionList
 	{
@@ -63,6 +64,7 @@ class CTLMissionList
 		m_width = width;
 		m_cat = -1;
 		m_current = -1;
+		m_hovered = -1;
 		root = new inkCanvas;
 		root.SetName( 'ctlMissionList' );
 		m_root = root;
@@ -209,11 +211,21 @@ class CTLMissionList
 		return m_hits.FindFirst( target );
 	}
 
-	// The list's line in this row, or -1.
+	// The mission's line in this row, or -1.
 	public function LineOf( row : Int32 ) : Int32
 	{
-		if( row < 0 ) { return -1; }
-		return row + m_offset;
+		if( row >= 0 && IsMission( row + m_offset ) ) { return row + m_offset; }
+		return -1;
+	}
+
+	public function SetHovered( row : Int32 )
+	{
+		m_hovered = row;
+	}
+
+	public function Hovered() : Int32
+	{
+		return m_hovered;
 	}
 
 	public function SetCurrentLine( line : Int32 )

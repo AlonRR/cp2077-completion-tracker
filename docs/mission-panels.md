@@ -36,11 +36,24 @@ or reopening the journal, starts again at the categories.
 
 - The list draws a window of 12 rows; scrolling changes which lines they show. Only rows on screen ask for a name.
 - The page is filled by the game's own `DisplayQuestData`, which calls the page's `Setup` and makes the mission the one the game's
-  Track key acts on. The mod itself names no tracking call. The game's own quest is put back when our page goes.
-- Until the page has the focus an invisible sheet over it takes the clicks, so its objectives and links can't be used from step 2.
-- The map key does nothing under our tab except on an open mission's page. Before, it opened the map on a quest not on screen.
+  Track key acts on. The mod itself makes no tracking request. The game's own quest is put back when our page goes.
+- Until an open mission's page has the focus, the mod refuses the game's tracking requests: an objective tracks itself when
+  clicked, whatever lies over it (test 1). The click then only goes to the page.
+- A click goes by what the hover events last reported. At step 2 the target of the game's release event was none of our widgets.
+- After up or down, select means the marked row even if the game's focus frame sits on a filter button, until the mouse or the
+  left stick moves.
+- "Open map" on the page shows only for an open mission at step 3. The map key itself still opens the map from anywhere in the
+  journal: that is the hub's own key. Our tab only stops it from acting on a quest that is not on screen.
 - Up and down on the page scroll it in the Nexus edition only: the mod.io compiler keeps the page's scroll controller private.
   The wheel and the right stick there are the game's own in both.
+
+## Play tests
+
+**Test 1** (ct-panels1-A1, 29 Dec 2026, commit 0a5215c, Nexus edition, game 2.51, mouse and keys): layout, slide, Back, wheel,
+page place and smoothness pass. Faults, all at step 2 or after keys: a click on a mission did nothing (5 of 5) until an arrow key
+had been pressed; a click on an objective changed the tracked quest; after arrow keys, select pressed a filter button (1 of 2).
+"Open map" showed on a finished mission. Not tried: any pad item, a failed mission's page, the right stick, the keys down to the
+last line, a save with figures in the Load Game panel, the mod.io edition.
 
 ## To be seen in the game, not provable here
 
@@ -70,3 +83,6 @@ Run each with mouse and keys, then with a pad, in both editions.
 17. Sweeping the mouse over the missions stays smooth: each hover fills the page at once, where the game's list waits 0.2 s.
 18. A long mission name stays clear of "Failed" in the mod.io edition, which can't shrink it.
 19. After Track at step 3 the list and the page stay as they were.
+20. After an arrow key, moving the mouse and clicking each of the game's filters still selects it.
+21. A click on the page's text at step 2 goes to the page; so does one on an objective, and the tracked quest stays.
+22. A click on a picture link (place, person) of the page at step 2: note what it does.

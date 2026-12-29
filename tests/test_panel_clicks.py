@@ -1,0 +1,127 @@
+"""Clicks in the three panels, both editions. Load test ct-panels1-A1 (29 Dec 2026) found three faults at step 2: a click on a
+mission did nothing, a click on an objective of the page changed what is tracked, and after a move by keys the select button
+pressed a filter button. The target of the game's global release event names none of our widgets there, so what the mouse is
+over is kept from the hover events. Static: only a load test shows the clicks themselves."""
+
+import re
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent.parent
+NEXUS = ROOT / "mod" / "r6" / "scripts" / "CompletionTracker"
+MODIO = ROOT / "modio" / "CompletionTracker" / "r6" / "scripts" / "CompletionTrackerLite"
+
+
+def code(path):
+    return re.sub(r"//[^\n]*", "", path.read_text(encoding="utf-8"))
+
+
+def body(path, name):
+    text = code(path)
+    m = re.search(r"\b(?:func|function|event) " + name + r"\([^{]*\{", text)
+    assert m, f"no function {name}"
+    depth, i = 1, m.end()
+    while depth:
+        depth += {"{": 1, "}": -1}.get(text[i], 0)
+        i += 1
+    return re.sub(r"\s+", "", text[m.end():i - 1]).replace("this.", "")
+
+
+def nexus(name):
+    return body(NEXUS / "JournalTab.reds", name)
+
+
+def modio(name):
+    return body(MODIO / "Tab.script", name)
+
+
+# ---- a click on a mission ----
+
+def test_the_mission_under_the_mouse_is_kept_from_the_hover_events():
+    assert "m_ctMissions.SetHovered(" in nexus("OnCTMissionOver")
+    assert "m_ctMissions.SetHovered(-1)" in nexus("OnCTMissionOut")
+    assert 'RegisterToCallback(n"OnHoverOut",this,n"OnCTMissionOut")' in nexus("CTBuildMissions")
+    assert "m_ctlMissions.SetHovered(row)" in modio("CTLHover")
+    assert "m_ctlMissions.SetHovered(-1)" in modio("CTLHoverOut") and "CTLHoverOut(" in modio("OnQuestListLeave")
+
+
+def test_a_mission_click_falls_back_to_the_mission_under_the_mouse():
+    b = nexus("CTClickMission")
+    assert b.index("LineOf(m_ctMissions.RowOf(target))") < b.index("LineOf(m_ctMissions.Hovered())") < b.index("CTGoTo(3)")
+    b = modio("CTLClickMission")
+    assert b.index("LineOf(m_ctlMissions.RowOf(target))") < b.index("LineOf(m_ctlMissions.Hovered())") < b.index("CTLGoTo(3)")
+
+
+def test_the_hover_fall_back_yields_to_the_keys():
+    """At step 3 too: the pad's select there must not open the row its cursor was left on."""
+    assert "line<0&&!m_ctByKeys" in nexus("CTClickMission")
+    assert "line<0&&!(m_ctlByKeys)" in modio("CTLClickMission")
+
+
+def test_a_row_that_holds_no_mission_is_no_line():
+    """Scrolling can put a header under a resting mouse, and a hidden row may never report that the mouse left."""
+    assert "IsMission(row+m_offset)" in body(NEXUS / "MissionList.reds", "LineOf")
+    assert "IsMission(row+m_offset)" in body(MODIO / "Missions.script", "LineOf")
+
+
+def test_nothing_is_under_the_mouse_to_begin_with():
+    """A field starts at 0, which is the first row."""
+    assert "m_hovered=-1" in body(NEXUS / "MissionList.reds", "Init")
+    assert "m_hovered=-1" in body(MODIO / "Missions.script", "Init")
+
+
+# ---- the page at step 2 ----
+
+def test_a_click_on_the_page_goes_to_it_by_hover_not_by_target():
+    assert "m_ctOverPage" in nexus("CTClickMission") and "m_ctShield" not in nexus("CTClickMission")
+    assert "m_ctlOverPage" in modio("CTLClickMission") and "m_ctlShield" not in modio("CTLClickMission")
+
+
+def test_a_tracking_request_is_refused_unless_an_open_missions_page_has_the_focus():
+    b = nexus("OnRequestChangeTrackedObjective")
+    assert re.search(r"ifCTRefusesTracking\(\)\{returntrue;\}returnwrappedMethod\(e\);", b)
+    b = modio("OnRequestChangeTrackedObjective")
+    assert re.search(r"if\(CTLRefusesTracking\(\)\)\{return;\}OnRequestChangeTrackedObjective\(e\);", b)
+    for b, live in ((nexus("CTRefusesTracking"), "CTPageLive()"), (modio("CTLRefusesTracking"), "CTLPageLive()")):
+        assert live in b and "Refuse" in b
+
+
+def test_the_click_that_opens_the_page_does_not_track():
+    """The objective's request is queued: it arrives after the same click has already gone to step 3."""
+    b = nexus("OnReleaseInput")
+    assert b.index("m_ctRefuse=m_ctStep<3") < b.index("CTClickMission(")
+    b = modio("OnReleaseInput")
+    assert b.index("m_ctlRefuse=m_ctlStep<3") < b.index("CTLClick(")
+
+
+def test_the_mod_only_refuses_requests_and_never_makes_one():
+    for path in (NEXUS / "JournalTab.reds", MODIO / "Tab.script"):
+        text = code(path)
+        assert not re.search(r"new\s+RequestChangeTrackedObjective", text)
+        assert len(re.findall(r"\bRequestChangeTrackedObjective\b", text)) == 1  # the handler's own parameter
+
+
+def test_the_map_link_shows_only_where_it_works():
+    """A finished mission's page offered 'Open map', and so did the page at step 2, where it does nothing."""
+    assert "CTShowMapLinks(CTPageLive())" in nexus("CTApply") and "CTShowMapLinks(true)" in nexus("CTGiveBackPage")
+    assert "CTLShowMapLinks(CTLPageLive())" in modio("CTLApply") and "CTLShowMapLinks(true)" in modio("CTLGiveBackPage")
+
+
+# ---- select after a move by keys ----
+
+def test_select_after_the_keys_is_not_a_filter_buttons_click():
+    """The game also moves its own focus frame onto a filter button, which then took the select button's click."""
+    b = nexus("OnFilterReleased")
+    assert b.index("m_ctOn&&m_ctByKeys") < b.index("wrappedMethod(evt)")
+    assert "!m_ctByKeys&&CTIsFilterButton(" in nexus("OnReleaseInput")
+    b = modio("OnFilterReleased")
+    assert b.index("m_ctlOn&&m_ctlByKeys") < b.index("OnFilterReleased(evt)")
+    assert "!(m_ctlByKeys)&&target" in modio("CTLClick")
+
+
+def test_moving_the_mouse_or_the_stick_ends_the_keys_turn():
+    """Or the filter buttons would stop answering the mouse after any arrow key."""
+    for b in (nexus("OnAxisInput"), modio("OnAxisInput")):
+        for action in ("mouse_x", "mouse_y", "left_stick_x", "left_stick_y"):
+            assert f'"{action}"' in b or f"'{action}'" in b, action
+        assert "ByKeys=false" in b or "CTLPointerMoved(" in b
+    assert "m_ctlByKeys=false" in modio("CTLPointerMoved")

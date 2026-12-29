@@ -27,6 +27,7 @@ public class CTMissionList {
   private let m_cat: Int32;
   private let m_offset: Int32;         // the line the first row draws
   private let m_current: Int32;        // the current mission's line, -1 for none
+  private let m_hovered: Int32;        // the row under the mouse, -1 for none
 
   public static func Create(width: Float) -> ref<CTMissionList> {
     let list = new CTMissionList();
@@ -50,6 +51,7 @@ public class CTMissionList {
     this.m_width = width;
     this.m_cat = -1;
     this.m_current = -1;
+    this.m_hovered = -1;
     let root = new inkCanvas();
     root.SetName(n"ctMissionList");
     this.m_root = root;
@@ -171,9 +173,17 @@ public class CTMissionList {
     return ArrayFindFirst(this.m_hits, target);
   }
 
-  // The list's line in this row, or -1.
+  // The mission's line in this row, or -1.
   public func LineOf(row: Int32) -> Int32 {
-    return row < 0 ? -1 : row + this.m_offset;
+    return row >= 0 && this.IsMission(row + this.m_offset) ? row + this.m_offset : -1;
+  }
+
+  public func SetHovered(row: Int32) {
+    this.m_hovered = row;
+  }
+
+  public func Hovered() -> Int32 {
+    return this.m_hovered;
   }
 
   public func SetCurrentLine(line: Int32) {
