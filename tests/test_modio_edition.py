@@ -293,7 +293,7 @@ def test_the_version_is_a_release_and_the_readme_names_the_edition():
 
 # questLogGameController's own events, from the game's questLog.script, with the parameters the engine calls them with.
 GAME_EVENTS = {"OnInitialize", "OnFilterButtonSpawned", "OnFilterReleased", "OnQuestListPanelEnter", "OnQuestListLeave",
-               "OnReleaseInput", "OnQuestListItemSelected", "OnQuestlListItemDelayedHover"}
+               "OnReleaseInput", "OnQuestListItemSelected", "OnQuestlListItemDelayedHover", "OnBack", "OnAxisInput"}
 
 
 def test_no_event_is_added_to_a_game_class():
