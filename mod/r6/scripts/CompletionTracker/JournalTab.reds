@@ -52,6 +52,8 @@ private let m_ctGameQuest: wref<JournalQuest>;  // the quest the game itself had
 
 @addField(questLogGameController)
 private let m_ctByKeys: Bool;  // the last move was by keys or pad: the select button means the marked row, wherever the cursor is
+@addField(questLogGameController)
+private let m_ctUnder: Int32;  // the category row under the mouse, also when it slid there; -1 for none
 
 @addField(questLogGameController)
 private let m_ctStick: Float;  // the right stick's travel towards the next line
@@ -296,8 +298,10 @@ protected cb func OnAxisInput(evt: ref<inkPointerEvent>) -> Bool {
   let result = wrappedMethod(evt);
   let mouse = evt.IsAction(n"mouse_x") || evt.IsAction(n"mouse_y");
   let stick = evt.IsAction(n"left_stick_x") || evt.IsAction(n"left_stick_y");
-  if (mouse && evt.GetAxisData() != 0.0) || (stick && AbsF(evt.GetAxisData()) > 0.2) {
+  let moved = (mouse && evt.GetAxisData() != 0.0) || (stick && AbsF(evt.GetAxisData()) > 0.2);
+  if moved && this.m_ctByKeys {
     this.m_ctByKeys = false;  // the cursor is in use again
+    this.CTPointerBack();
   }
   if this.m_ctOn && this.m_ctStep < 3 && IsDefined(this.m_ctMissions) {
     let by = evt.GetAxisData();
@@ -316,6 +320,21 @@ protected cb func OnAxisInput(evt: ref<inkPointerEvent>) -> Bool {
     }
   }
   return result;
+}
+
+// The cursor is in use again: select means what is under it, not the row the keys marked, so that row is marked now. While the keys
+// had their turn the panels may have slid under it (load test modio-ctl-19, 30 Dec 2026).
+@addMethod(questLogGameController)
+private func CTPointerBack() {
+  if !this.m_ctOn || !IsDefined(this.m_ctList) || !IsDefined(this.m_ctMissions) {
+    return;
+  }
+  if this.m_ctStep == 1 && this.m_ctUnder >= 0 {
+    this.m_ctList.SetHovered(this.m_ctUnder);
+    this.m_ctList.SetSelected(this.m_ctUnder);
+    this.CTShowPane();
+  }
+  this.CTFollowMouse();
 }
 
 // The wheel moves the missions under a mouse that stays where it is: no hover event comes, so the row's new mission is taken here.
@@ -447,6 +466,7 @@ private func CTShow(on: Bool) {
       this.m_ctPaneWas = inkWidgetRef.IsVisible(this.m_detailsPanel);
       this.m_ctShown = true;
       this.m_ctStep = 1;
+      this.m_ctUnder = -1;
       this.m_buttonHintsController.AddButtonHint(n"click", GetLocalizedText("UI-UserActions-Select"));
     }
     if !this.m_ctTabDumped && IsDefined(this.m_ctTabCtrl) {
@@ -523,7 +543,10 @@ private func CTShowPane() {
 protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
   if IsDefined(this.m_ctList) && this.m_ctStep == 1 {
     let row = this.m_ctList.RowOf(e.GetTarget());
-    this.m_ctByKeys = false;
+    this.m_ctUnder = row;
+    if this.m_ctByKeys {
+      return true;  // the row came to the mouse, not the mouse to the row
+    }
     this.m_ctList.SetHovered(row);
     this.m_ctList.SetSelected(row);
     this.CTShowPane();
@@ -534,6 +557,7 @@ protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
 @addMethod(questLogGameController)
 protected cb func OnCTRowOut(e: ref<inkPointerEvent>) -> Bool {
   if IsDefined(this.m_ctList) {
+    this.m_ctUnder = -1;
     this.m_ctList.SetHovered(-1);
     if this.m_ctStep == 1 {
       this.CTShowPane();
@@ -593,8 +617,7 @@ protected cb func OnCTMissionOver(e: ref<inkPointerEvent>) -> Bool {
   }
   let row = this.m_ctMissions.RowOf(e.GetTarget());
   this.m_ctMissions.SetHovered(row);
-  if this.m_ctStep == 2 {
-    this.m_ctByKeys = false;
+  if this.m_ctStep == 2 && !this.m_ctByKeys {
     this.m_ctMissions.SetCurrentLine(this.m_ctMissions.LineOf(row));
     this.CTShowPage();
   }
@@ -774,6 +797,7 @@ private func CTReset() {
   }
   this.m_ctStep = 1;
   this.m_ctByKeys = false;
+  this.m_ctUnder = -1;
   this.m_ctOverPage = false;
   this.m_ctMissions.SetHovered(-1);
   this.m_ctList.SetSelected(-1);

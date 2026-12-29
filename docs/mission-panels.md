@@ -90,6 +90,14 @@ snapshots of the slow spells show the presenting thread or its worker waiting in
 stalls were measured in this install's menus on 2 Nov 2026, a month before this mod existed: 4 of 4 map openings of 5 seconds
 or more with frame generation on, none of at least 4 with it off. Not tested: this tab with frame generation off.
 
+**Test 5, mod.io edition** (modio-ctl-19, 30 Dec 2026, commit 1f1cfde, a level 41 save, every other mod set aside, mouse and
+keys): opening, going back, clicks between rows (4 of 4), clicks on the page and its objectives (3 of 3 left the tracking alone),
+Track on the page, a finished mission's page, the game's filters after a key (4 of 4), the wheel after a key and an empty category
+all pass. A picture link clicked at step 2 (22) opens the game's database entry, and Back leads to the mission's page. One fault: with
+the category opened by keys, the list slid under the mouse left beside it and the third mission was marked, not the first. Since then
+a row that slides under a resting mouse is marked only once the mouse moves (check 27). The finished "Epistrophy: Coastview" shows
+only its title; not compared with the game's own page. Without a sign-in to the CD PROJEKT RED account the game loads no mod.io mods.
+
 ## To be seen in the game, not provable here
 
 Run each with mouse and keys, then with a pad, in both editions.
@@ -125,3 +133,5 @@ Run each with mouse and keys, then with a pad, in both editions.
 24. Arrow key, then the wheel with the mouse still, then a click: the mission under the mouse opens, and its page was already shown.
 25. On a 21:9 window nothing of the categories is left at the left edge in steps 2 and 3; Back brings them back in full.
 26. Arrow keys to a category with no mission met, select, then Down: the next category is marked, not the first.
+27. The mouse rests to the right of the categories; arrow key to one, select: its first mission is marked, not the one the list
+    brought under the mouse. Move the mouse: the mission under it is marked. Back by key with the mouse still: the same category.

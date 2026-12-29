@@ -186,3 +186,29 @@ def test_a_click_on_a_category_with_nothing_to_open_keeps_it_picked():
     """A116 (29 Dec 2026). The click cleared the pick: after the keys the next Down began at the first category again."""
     for b in (nexus("CTClickRow"), modio("CTLClickRow")):
         assert "List.SetSelected(row)" in b and "SetSelected(-1)" not in b and "?-1:row" not in b
+
+
+# ---- load test modio-ctl-19 (30 Dec 2026) ----
+
+def test_a_row_that_slides_under_a_resting_mouse_does_not_take_the_keys_mark():
+    """Main opened by keys; the list slid under the mouse left beside it, and the third mission was marked, not the first."""
+    b = nexus("OnCTRowOver")
+    assert b.index("m_ctUnder=row") < b.index("ifm_ctByKeys{returntrue;}") < b.index("SetSelected(row)")
+    assert "ByKeys=false" not in b
+    b = nexus("OnCTMissionOver")
+    assert b.index("SetHovered(row)") < b.index("ifm_ctStep==2&&!m_ctByKeys{") < b.index("SetCurrentLine(")
+    assert "ByKeys=false" not in b
+    b = modio("CTLHover")
+    assert b.index("m_ctlUnder=row") < b.index("if(m_ctlStep==1&&row>=0&&!(m_ctlByKeys)){") < b.index("SetSelected(row)")
+    assert b.index("SetHovered(row);}if(m_ctlStep==2&&row>=0&&!(m_ctlByKeys)){") < b.index("SetCurrentLine(")
+    assert "ByKeys=false" not in b
+
+
+def test_the_row_under_the_mouse_is_marked_once_the_mouse_moves():
+    """The hover event may come before the move that ends the keys' turn."""
+    assert "m_ctByKeys{m_ctByKeys=false;CTPointerBack();}" in nexus("OnAxisInput")
+    assert "m_ctlByKeys=false;CTLPointerBack();}" in modio("CTLPointerMoved")
+    for b, n in ((nexus("CTPointerBack"), "ct"), (modio("CTLPointerBack"), "ctl")):
+        assert b.index(f"SetSelected(m_{n}Under)") < b.index("FollowMouse()")
+    for b, n in ((nexus("OnCTRowOut"), "ct"), (nexus("CTReset"), "ct"), (modio("OnQuestListLeave"), "ctl"), (modio("CTLReset"), "ctl")):
+        assert f"m_{n}Under=-1" in b

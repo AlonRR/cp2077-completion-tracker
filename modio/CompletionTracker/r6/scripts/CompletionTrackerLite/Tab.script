@@ -52,6 +52,8 @@ let m_ctlGameQuest : weak< JournalQuest >;
 // the last move was by keys or pad: the select button means the marked row, wherever the cursor is
 @addField( questLogGameController )
 let m_ctlByKeys : Bool;
+@addField( questLogGameController )
+let m_ctlUnder : Int32;	// the category row under the mouse, also when it slid there; -1 for none
 
 // the right stick's travel towards the next line
 @addField( questLogGameController )
@@ -331,10 +333,29 @@ event OnAxisInput( evt : inkPointerEvent )
 @addMethod( questLogGameController )
 private function CTLPointerMoved( by : Float, least : Float )
 {
-	if( AbsF( by ) > least )
+	if( m_ctlByKeys && AbsF( by ) > least )
 	{
 		m_ctlByKeys = false;
+		CTLPointerBack();
 	}
+}
+
+// The row under it is marked now: while the keys had their turn the panels may have slid under the cursor (load test modio-ctl-19,
+// 30 Dec 2026).
+@addMethod( questLogGameController )
+private function CTLPointerBack()
+{
+	if( !( m_ctlOn && m_ctlList && m_ctlMissions ) )
+	{
+		return;
+	}
+	if( m_ctlStep == 1 && m_ctlUnder >= 0 )
+	{
+		m_ctlList.SetHovered( m_ctlUnder );
+		m_ctlList.SetSelected( m_ctlUnder );
+		CTLShowPane();
+	}
+	CTLFollowMouse();
 }
 
 @addMethod( questLogGameController )
@@ -530,6 +551,7 @@ private function CTLShow( on : Bool )
 			m_ctlPaneWas = inkWidgetRef.IsVisible( m_detailsPanel );
 			m_ctlShown = true;
 			m_ctlStep = 1;
+			m_ctlUnder = -1;
 			m_buttonHintsController.AddButtonHint( 'click', GetLocalizedText( "UI-UserActions-Select" ) );
 		}
 		// transparent, never SetVisible(false): a hidden virtual list lost its items for good (Nexus edition, load test 1)
@@ -628,7 +650,10 @@ private function CTLHover( target : weak< inkWidget > )
 	row = m_ctlList.RowOf( target );
 	if( m_ctlStep == 1 && row >= 0 )
 	{
-		m_ctlByKeys = false;
+		m_ctlUnder = row;
+	}
+	if( m_ctlStep == 1 && row >= 0 && !( m_ctlByKeys ) )	// else the row came to the mouse, not the mouse to the row
+	{
 		m_ctlList.SetHovered( row );
 		m_ctlList.SetSelected( row );
 		CTLShowPane();
@@ -642,9 +667,8 @@ private function CTLHover( target : weak< inkWidget > )
 	{
 		m_ctlMissions.SetHovered( row );
 	}
-	if( m_ctlStep == 2 && row >= 0 )
+	if( m_ctlStep == 2 && row >= 0 && !( m_ctlByKeys ) )
 	{
-		m_ctlByKeys = false;
 		m_ctlMissions.SetCurrentLine( m_ctlMissions.LineOf( row ) );
 		CTLShowPage();
 	}
@@ -660,6 +684,7 @@ event OnQuestListLeave( evt : inkPointerEvent )
 	}
 	if( m_ctlOn && m_ctlList && m_ctlList.RowOf( evt.GetTarget() ) >= 0 )
 	{
+		m_ctlUnder = -1;
 		m_ctlList.SetHovered( -1 );
 		if( m_ctlStep == 1 )
 		{
@@ -931,6 +956,7 @@ private function CTLReset()
 	}
 	m_ctlStep = 1;
 	m_ctlByKeys = false;
+	m_ctlUnder = -1;
 	m_ctlOverPage = false;
 	m_ctlMissions.SetHovered( -1 );
 	m_ctlList.SetSelected( -1 );
