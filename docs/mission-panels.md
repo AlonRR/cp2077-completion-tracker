@@ -144,3 +144,5 @@ Run each with mouse and keys, then with a pad, in both editions.
 26. Arrow keys to a category with no mission met, select, then Down: the next category is marked, not the first.
 27. The mouse rests to the right of the categories; arrow key to one, select: its first mission is marked, not the one the list
     brought under the mouse. Move the mouse: the mission under it is marked. Back by key with the mouse still: the same category.
+28. Nexus: a save made while the game clock stands still (an ending mission, or right after the credits) gets its figures: the log
+    shows `walk started (save)` and `WriteSaveSidecar ok` within seconds, and its Load Game row shows the percentage.

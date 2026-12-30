@@ -186,7 +186,25 @@ the catalogue's mod rows are those of the author's install; vanilla rows missing
 Sidecars written before this change have no `mods` entry and are read with an empty Mods line; their figures are the old
 ones (vehicle offers in the total) until the save is re-saved with the mod or rescanned.
 
-- **`quests/meta/*`.** Excluded as containers by inference only; confirm on a save.
+- **`quests/meta/*`.** Excluded as containers by inference; one is confirmed on a save (below), D114 is open.
+
+## What an ending does to the counts (30 Dec 2026)
+
+One ending (The Devil) played from a level 60 save to the credits and back to the world, read from four saves with
+`tracker/`. Only this ending was played; that the others behave the same is inferred.
+
+| Save | Main | `quests/meta/02_sickness` (Nocturne Op55N1) | `q113_corpo`, `q113_rescuing_hanako`, `q201_heir` |
+|---|---|---|---|
+| before | 26 of 41 | Active | not started |
+| the game's own save at the end | 29 of 41 | Succeeded | Succeeded |
+| first save back in the world | 26 of 41 | Active | not started |
+
+- The game goes back to the state before the ending, so nothing finished in the ending stays in the journal.
+- 12 of the 41 main missions are endings and epilogues (`q113*`, `q114*`, `q115*`, `q116`, `q201` to `q204`), so a save back
+  in the world never has them. Two more (`q000_nomad`, `q000_street_kid`) belong to the other life paths. A 15th,
+  `q000_tutorial`, was not started on this save.
+- During the ending the game marks open side jobs, gigs and hustles as failed. Failed counts as done (D3), so the figures
+  jump until the game is back in the world.
 - **Vehicle and apartment paths** are inferred; they fall to "other" either way (vehicle offers only with
   `count_vehicle_offers`), but a fixed path may be listed as unclassified until the rows are corrected.
 - **Undiscovered quests.** `GetQuests` lists only quests the player has met, so the total grows during play; a full
