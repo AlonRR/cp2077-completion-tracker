@@ -295,13 +295,15 @@ function M.new(opts)
             end
             -- Load test 4: menus pause the game clock, so a player who goes straight into the journal never reaches the 30
             -- game seconds, and nothing was ever counted. The journal being open proves the journal is loaded: that request
-            -- counts as soon as a player exists. The 30 s gate stays for the automatic counts (session, save, settings), which
-            -- can fire while the journal is still filling.
+            -- counts as soon as a player exists. So does a completed save: the game has just written the journal out, and in the
+            -- ending missions the clock stands still for an hour or more, so saves made there had no figures (30 Dec 2026).
+            -- The 30 s gate stays for the other counts (session, settings), which can fire while the journal is still filling.
             if not self.loaded then return end
-            if self.job == nil then   -- a journal walk already running carries on; otherwise start one for the request
-                if not self.pending.journal then return end
-                self.pending.journal = nil
-                self.reasons = { journal = true }
+            if self.job == nil then   -- a walk already running carries on; otherwise start one for the request
+                local journal, save = self.pending.journal, self.pending.save
+                if not (journal or save) then return end
+                self.pending.journal, self.pending.save = nil, nil
+                self.reasons = { journal = journal, save = save }
             end
         else
             if not self.wasInPlay then
