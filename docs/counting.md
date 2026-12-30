@@ -188,7 +188,7 @@ the catalogue's mod rows are those of the author's install; vanilla rows missing
 Sidecars written before this change have no `mods` entry and are read with an empty Mods line; their figures are the old
 ones (vehicle offers in the total) until the save is re-saved with the mod or rescanned.
 
-- **`quests/meta/*`.** Excluded as containers by inference; one is confirmed on a save (below), D114 is open.
+- **`quests/meta/*`.** Excluded as containers by inference; one is confirmed on a save (below).
 
 ## What an ending does to the counts (30 Dec 2026)
 
@@ -235,6 +235,8 @@ Compared: the game's save at the point of no return, its save at the end, and th
   and no Smasher fight can't be seen.
 - **Remembered** in `endings.json` in the mod's folder (Nexus edition): each finished ending mission, per playthrough. The
   mod.io edition can keep no file and goes by the item.
+- **Listed** as Nocturne Op55N1 (`quests/meta/02_sickness`), the quest every ending starts from (D114 (a)): open until an
+  ending is done, then finished, whatever the journal says after the credits. It is not a mission of its own in the totals.
 - **Telling playthroughs apart:** the finish times of four missions (`M.ENDING_MARKS`), read with `GetEntryTimestamp`. No
   playthrough id reaches scripts in a running game. Measured on 113 saves of 4 playthroughs: each time is the same in every
   save of a playthrough that has it, and differs between playthroughs. The save keeps it as the u32 after the state.

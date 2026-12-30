@@ -146,3 +146,11 @@ Run each with mouse and keys, then with a pad, in both editions.
     brought under the mouse. Move the mouse: the mission under it is marked. Back by key with the mouse still: the same category.
 28. Nexus: a save made while the game clock stands still (an ending mission, or right after the credits) gets its figures: the log
     shows `walk started (save)` and `WriteSaveSidecar ok` within seconds, and its Load Game row shows the percentage.
+29. On a save after the credits (The Devil played): Main 27 of 28, overall 207 of 330 (62.7 %), in the journal and, on a save with
+    no stored figures, on the Load Game row (the plugin). The log says `endings: item true`.
+30. The Main list shows Nocturne Op55N1 under FINISHED on that save and under OPEN on a save before the ending. Its page opens, and
+    Track works. The last line's "not found yet" plus the listed missions make 28.
+31. Finishing an ending writes `endings.json` in the mod's folder at the game's own save at the end; after the credits the log says
+    `seen` with a number above 0. The key's four numbers are the finish times the save holds.
+32. "Count each ending separately" on: Main is out of 39 in the journal and on such a Load Game row, and Nocturne is not listed.
+33. mod.io edition: 27 of 28 on the save after the credits, with Nocturne under FINISHED.

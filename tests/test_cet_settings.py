@@ -35,7 +35,7 @@ def test_set_persists_and_reloads(sim):
     lua.execute("ST = Settings.new(); ST:load(); ST:set('count_phantom_liberty', false)")
     data = json.loads((folder / "settings.json").read_text())
     assert data == {"count_phantom_liberty": False, "show_in_journal": True, "show_on_load_screen": True,
-                    "count_vehicle_offers": False, "count_mod_quests": False}
+                    "count_vehicle_offers": False, "count_mod_quests": False, "count_each_ending": False}
     lua.execute("ST2 = Settings.new(); ST2:load()")
     assert lua.eval("ST2:get('count_phantom_liberty')") is False
     assert lua.eval("ST2:get('show_in_journal')") is True
@@ -77,7 +77,7 @@ def test_native_settings_entry(sim):
     ns = lua_list(S["nsCalls"])
     assert ns[0].startswith("addTab(") and "Completion Tracker" in ns[0]
     switches = [c for c in ns if c.startswith("addSwitch(")]
-    assert len(switches) == 5
+    assert len(switches) == 6
     assert any("Show in journal" in c and c.endswith("|true|true)") for c in switches)
     assert any("Show on load screen" in c for c in switches)
     assert any("Count Phantom Liberty in the total" in c and c.endswith("|true|true)") for c in switches)

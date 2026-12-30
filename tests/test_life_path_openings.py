@@ -82,4 +82,4 @@ def test_the_plugin_counts_as_the_scanner_does(cli, tmp_path, met, state):  # no
     r = subprocess.run([str(cli), "--sidecar", str(d)], capture_output=True, text=True)
     got = json.loads(r.stdout)
     assert got["categories"]["main"] == want["categories"]["main"] and got["overall"] == want["overall"]
-    assert want["categories"]["main"]["total"] == 39
+    assert want["categories"]["main"]["total"] == 28

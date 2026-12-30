@@ -290,6 +290,18 @@ class CTLCount
 			done = endingState == gameJournalEntryState.Succeeded || ( endingState == gameJournalEntryState.Inactive && endingItem );
 			CTLCount.Add( f.cats[ 0 ], done, false );
 			CTLCount.Add( f.overall, done, false );
+			// Nocturne Op55N1, the quest every ending starts from, names it in the list (count.lua's ENDING_NAME)
+			entry = journal.GetEntryByString( "quests/meta/02_sickness", "gameJournalQuest" );
+			if( entry )
+			{
+				state = journal.GetEntryState( entry );
+				if( state != gameJournalEntryState.Undefined && state != gameJournalEntryState.Inactive )
+				{
+					endingHash = journal.GetEntryHash( entry );
+				}
+			}
+			endingState = gameJournalEntryState.Active;
+			if( done ) { endingState = gameJournalEntryState.Succeeded; }
 			if( endingHash != 0 ) { f.missions[ 0 ].Take( endingHash, endingState ); }
 		}
 		return f;

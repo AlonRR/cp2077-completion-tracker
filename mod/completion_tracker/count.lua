@@ -77,6 +77,10 @@ M.ENDING_MARKS = {
     "quests/main_quest/act_01/q112_04_hideout",
 }
 
+-- Nocturne Op55N1, the quest every ending starts from: it names the one ending mission in the lists (D114 (a)). It is a
+-- container and is never counted itself; the game reopens it after the credits.
+M.ENDING_NAME = "quests/meta/02_sickness"
+
 local DONE = { Succeeded = true, Failed = true }
 -- the mission list a state goes to; any other state is "not found yet", which is only ever a number (D110 (a))
 local LIST = { Active = "open", Succeeded = "finished", Failed = "failed" }
@@ -157,6 +161,15 @@ local function oneEnding(endings, opts)
     return opts.ending_item and "Succeeded" or "Inactive", nil
 end
 
+-- the ending mission's state and row with M.ENDING_NAME's row in its place, once the player has met that quest
+local function named(records, state, row)
+    if not state then return nil end
+    for _, r in ipairs(records) do
+        if barePath(r) == M.ENDING_NAME and LIST[r.state] then return state == "Inactive" and "Active" or state, r end
+    end
+    return state, row
+end
+
 function M.count(records, opts)
     opts = opts or {}
     local units = {}
@@ -191,7 +204,7 @@ function M.count(records, opts)
         if list then table.insert(missions[c][list], r.hash) end
     end
     for _, r in ipairs(records or {}) do countRecord(r) end
-    local endState, endRow = oneEnding(endings, opts)
+    local endState, endRow = named(records, oneEnding(endings, opts))
     if endState then
         add(cats.main, endState)
         add(overall, endState)
