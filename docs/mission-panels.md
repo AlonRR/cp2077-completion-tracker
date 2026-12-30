@@ -96,7 +96,12 @@ Track on the page, a finished mission's page, the game's filters after a key (4 
 all pass. A picture link clicked at step 2 (22) opens the game's database entry, and Back leads to the mission's page. One fault: with
 the category opened by keys, the list slid under the mouse left beside it and the third mission was marked, not the first. Since then
 a row that slides under a resting mouse is marked only once the mouse moves (check 27). The finished "Epistrophy: Coastview" shows
-only its title; not compared with the game's own page. Without a sign-in to the CD PROJEKT RED account the game loads no mod.io mods.
+only its title, as it does on the game's own filter (seen in test 6). Without a sign-in to the CD PROJEKT RED account the game loads no mod.io mods.
+
+**Test 6, Nexus edition** (ct-panels6-A2, 30 Dec 2026, commit df71c56, a copy of the save of test 2): check 27 passes. With the mouse
+resting level with the third mission, the first was marked; moving the mouse marked the one under it (2 of 2). After Back the same
+category stayed marked until the mouse moved. Hovering and clicking with the mouse only work as before. The mod.io edition of this
+build has not been run yet.
 
 ## To be seen in the game, not provable here
 
