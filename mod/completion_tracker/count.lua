@@ -37,6 +37,16 @@ M.VEHICLE_OFFERS = "^quests/vehicle_metaquest"
 -- NCPD: probe v2 showed hustles are quests (46) under <district>/<sub>/, so "quest".
 M.DEFAULT_UNITS = { ncpd = "quest" }
 
+-- Quests of which one character can only ever play one: each group counts as a single quest, the one that got furthest.
+-- D120 (a): the openings of the three life paths.
+M.ONE_OF = {
+    {
+        "quests/main_quest/prologue/q000_corpo",
+        "quests/main_quest/prologue/q000_nomad",
+        "quests/main_quest/prologue/q000_street_kid",
+    },
+}
+
 local DONE = { Succeeded = true, Failed = true }
 -- the mission list a state goes to; any other state is "not found yet", which is only ever a number (D110 (a))
 local LIST = { Active = "open", Succeeded = "finished", Failed = "failed" }
@@ -73,6 +83,28 @@ local function add(b, state)
     if state == "Failed" then b.failed = b.failed + 1 end
 end
 
+local function barePath(r) return ((r.path or ""):gsub("^/+", "")) end
+
+-- the records left out because another one of their M.ONE_OF group stands for it (the first, when none was met)
+local function standIns(records)
+    local groupOf, best, skip = {}, {}, {}
+    for g, paths in ipairs(M.ONE_OF) do
+        for _, p in ipairs(paths) do groupOf[p] = g end
+    end
+    local function rank(r) return DONE[r.state] and 2 or r.state == "Active" and 1 or 0 end
+    for _, r in ipairs(records) do
+        local g = groupOf[barePath(r)]
+        if g and not best[g] then
+            best[g] = r
+        elseif g and rank(r) > rank(best[g]) then
+            skip[best[g]], best[g] = true, r
+        elseif g then
+            skip[r] = true
+        end
+    end
+    return skip
+end
+
 function M.count(records, opts)
     opts = opts or {}
     local units = {}
@@ -86,8 +118,10 @@ function M.count(records, opts)
     for _, n in ipairs(M.CATEGORIES) do missions[n] = { open = {}, finished = {}, failed = {} } end
     local catOf = {} -- hash -> category, for objective mode
 
+    local skip = standIns(records or {})
     local function countRecord(r)
-        local path = (r.path or ""):gsub("^/+", "")
+        if skip[r] then return end
+        local path = barePath(r)
         local c, excluded, unknown = classify(path, r.ep1, opts)
         local dlcOff = not opts.dlc_installed and (c == "ep1" or (c == "mods" and r.ep1))
         if excluded or dlcOff then return end

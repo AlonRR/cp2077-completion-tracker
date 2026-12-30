@@ -97,6 +97,44 @@ class CTLCount
 		return CTLCount.Other();
 	}
 
+	// The openings of the three life paths (count.lua's ONE_OF): one character plays one of them, so together they count as one.
+	public static function IsOpening( path : String ) : Bool
+	{
+		return path == "quests/main_quest/prologue/q000_corpo" || path == "quests/main_quest/prologue/q000_nomad"
+			|| path == "quests/main_quest/prologue/q000_street_kid";
+	}
+
+	public static function OpeningRank( journal : JournalManager, path : String ) : Int32
+	{
+		var entry : weak< JournalEntry >;
+		var state : gameJournalEntryState;
+		entry = journal.GetEntryByString( path, "gameJournalQuest" );
+		if( !( entry ) ) { return -1; }
+		state = journal.GetEntryState( entry );
+		if( state == gameJournalEntryState.Succeeded || state == gameJournalEntryState.Failed ) { return 2; }
+		if( state == gameJournalEntryState.Active ) { return 1; }
+		return 0;
+	}
+
+	// The opening that stands for the three: the one that got furthest, the first when none was met.
+	public static function CountedOpening( journal : JournalManager ) : String
+	{
+		var best : String;
+		var top : Int32;
+		best = "quests/main_quest/prologue/q000_corpo";
+		top = CTLCount.OpeningRank( journal, best );
+		if( CTLCount.OpeningRank( journal, "quests/main_quest/prologue/q000_nomad" ) > top )
+		{
+			best = "quests/main_quest/prologue/q000_nomad";
+			top = CTLCount.OpeningRank( journal, best );
+		}
+		if( CTLCount.OpeningRank( journal, "quests/main_quest/prologue/q000_street_kid" ) > top )
+		{
+			best = "quests/main_quest/prologue/q000_street_kid";
+		}
+		return best;
+	}
+
 	public static function Add( b : CTLBucket, done : Bool, failed : Bool )
 	{
 		b.total += 1;
@@ -117,6 +155,7 @@ class CTLCount
 		var root : weak< JournalEntry >;
 		var entry : weak< JournalEntry >;
 		var path : String;
+		var opening : String;
 		var questEntry : JournalQuest;
 		var state : gameJournalEntryState;
 		var cat : Int32;
@@ -151,6 +190,7 @@ class CTLCount
 			}
 			r += 1;
 		}
+		opening = CTLCount.CountedOpening( journal );
 		steps = 0;
 		while( entries.Size() > 0 && steps < 50000 )
 		{
@@ -164,6 +204,7 @@ class CTLCount
 				if( state != gameJournalEntryState.Undefined )
 				{
 					cat = CTLCount.Classify( path, journal.IsEp1Entry( entry ) );
+					if( CTLCount.IsOpening( path ) && path != opening ) { cat = -1; }
 					if( cat >= 0 )
 					{
 						done = state == gameJournalEntryState.Succeeded || state == gameJournalEntryState.Failed;

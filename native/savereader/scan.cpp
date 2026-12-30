@@ -409,10 +409,20 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
         if (inSave && r.ep1Any) dlc = true;
     }
 
+    // Of each group (count.lua's M.ONE_OF) one quest counts: the one that got furthest, the first when none was met.
+    auto rank = [&](const QuestClassRow& r) {
+        auto it = states.find(r.hash);
+        return it == states.end() || it->second < 2 ? 0 : it->second == 2 ? 1 : 2;  // 2 = Active, 3 and 4 = done
+    };
+    const QuestClassRow* best[kGroups + 1] = {};
+    for (const auto& r : kQuestClasses)
+        if (r.group && (!best[r.group] || rank(r) > rank(*best[r.group]))) best[r.group] = &r;
+
     Bucket cats[kCategories], overall;
     for (const auto& r : kQuestClasses) {
         auto it = states.find(r.hash);
         bool inSave = it != states.end();
+        if (r.group && best[r.group] != &r) continue;
         if (!r.vanilla && !inSave) continue;  // a mod's row counts only when this save holds it
         std::uint32_t state = inSave ? it->second : 1;  // absent = Inactive
         int cls = sw.countVehicleOffers ? r.clsOn : r.clsOff;

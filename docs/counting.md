@@ -16,6 +16,7 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 3b | `quests/street_stories/e3_vm_hack_v2/*` | excluded | inferred: a developer test leftover |
 | 5 | `ep1/*`, or the record's `ep1` flag | Phantom Liberty | measured |
 | 6 | `quests/main_quest/*` (act_01, prologue, epilogues, ...) | main jobs | measured; the prologue holds MinorQuest-typed entries, still main by path |
+| 6c | `q000_corpo`, `q000_nomad`, `q000_street_kid` in the prologue | main jobs, the three together as one | decided: D120 (a), 30 Dec 2026 (`M.ONE_OF`): one character plays one; the one that got furthest counts |
 | 3c | `quests/vehicle_metaquest*` | excluded unless `count_vehicle_offers` | D13 (5 Dec): the 36 vehicle offers; with the setting on they are "other" (row 12) |
 | 3d | any path not in the vanilla list (`opts.vanilla`) | Mods | D15 (5 Dec): see "Mod-added quests"; in the overall total only with `count_mod_quests`. With no list given nothing is told apart |
 | 6b | `quests/side_quest/sq032_tapeworm` | main jobs | decided: D20 (a), 5 Dec 2026; the game types it MainQuest (Johnny's relic line) |
@@ -209,3 +210,19 @@ One ending (The Devil) played from a level 60 save to the credits and back to th
   `count_vehicle_offers`), but a fixed path may be listed as unclassified until the rows are corrected.
 - **Undiscovered quests.** `GetQuests` lists only quests the player has met, so the total grows during play; a full
   denominator needs another source (probe-run-1, "Next check").
+
+### What stays behind after an ending
+
+Compared: the game's save at the point of no return, its save at the end, and the first save back in the world.
+
+- **An item stays:** `Keycards.q116_smasher_keycard` (Adam Smasher's access token), with Yukimura Kiji, Strong Arms and Berserk
+  records. It is in 6 of the author's 113 saves, all from the playthrough that played the ending and all later than the
+  fight; the control (`Items.money`) is in all 113. It arrives at the fight, before the ending is over, and doesn't say
+  which ending. The game has separate reward lists for `Q113`, `Q114` and `Q115` (`Items.SmasherReward_*`), so the other
+  routes with that fight should leave it too (inferred). An ending without the fight should not.
+- **No quest fact is added:** the main fact table has the same 9,826 entries before and after; 7 values differ, and none is
+  known to mean "ending seen".
+- **The save's own metadata** says `debugString: after_credits`, but that is the last checkpoint's name and changes later in
+  play (inferred from the other saves' labels).
+- Item names come from a front-coded name table: a prefix length byte, a packed length (the save format's), then the rest.
+  An item id is the crc32 of the name and its length.
