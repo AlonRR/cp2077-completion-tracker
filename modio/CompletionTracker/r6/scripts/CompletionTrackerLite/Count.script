@@ -135,6 +135,36 @@ class CTLCount
 		return best;
 	}
 
+	// The endings and their epilogues (count.lua's ENDINGS). The game takes them back after the credits, so they count as one
+	// mission, "finish an ending". This edition can keep no file: only the item an ending leaves tells of one afterwards.
+	public static function IsEnding( path : String ) : Bool
+	{
+		return path == "quests/main_quest/act_01/q113_corpo"
+			|| path == "quests/main_quest/act_01/q113_rescuing_hanako"
+			|| path == "quests/main_quest/act_01/q114_01_nomad_initiation"
+			|| path == "quests/main_quest/act_01/q114_02_maglev_line_assault"
+			|| path == "quests/main_quest/act_01/q114_03_attack_on_arasaka_tower"
+			|| path == "quests/main_quest/act_01/q115_afterlife"
+			|| path == "quests/main_quest/act_01/q115_rogues_last_flight"
+			|| path == "quests/main_quest/act_01/q116_cyberspace"
+			|| path == "quests/main_quest/epilogues/q201_heir"
+			|| path == "quests/main_quest/epilogues/q202_nomads"
+			|| path == "quests/main_quest/epilogues/q203_legend"
+			|| path == "quests/main_quest/epilogues/q204_reborn";
+	}
+
+	public static function IsEpilogue( path : String ) : Bool
+	{
+		return StrBeginsWith( path, "quests/main_quest/epilogues/" );
+	}
+
+	// Adam Smasher's access token (docs/counting.md)
+	public static function HasEndingItem( player : GameObject ) : Bool
+	{
+		if( !( player ) ) { return false; }
+		return GameInstance.GetTransactionSystem( player.GetGame() ).GetItemQuantity( player, ItemID.FromTDBID( T"Keycards.q116_smasher_keycard" ) ) > 0;
+	}
+
 	public static function Add( b : CTLBucket, done : Bool, failed : Bool )
 	{
 		b.total += 1;
@@ -144,7 +174,7 @@ class CTLCount
 
 	// Walks the journal's two quest folders ("quests", "ep1/quests") and counts every quest the journal lists, whatever its state.
 	// One pass, in one frame (a few hundred entries): there is no frame-by-frame update to spread it over here.
-	public static function Run( journal : JournalManager ) : CTLFigures
+	public static function Run( journal : JournalManager, endingItem : Bool ) : CTLFigures
 	{
 		var f : CTLFigures;
 		var filter : JournalRequestStateFilter;
@@ -156,6 +186,9 @@ class CTLCount
 		var entry : weak< JournalEntry >;
 		var path : String;
 		var opening : String;
+		var endings : Int32;
+		var endingHash : Int32;
+		var endingState : gameJournalEntryState;
 		var questEntry : JournalQuest;
 		var state : gameJournalEntryState;
 		var cat : Int32;
@@ -191,6 +224,9 @@ class CTLCount
 			r += 1;
 		}
 		opening = CTLCount.CountedOpening( journal );
+		endings = 0;
+		endingHash = 0;
+		endingState = gameJournalEntryState.Inactive;
 		steps = 0;
 		while( entries.Size() > 0 && steps < 50000 )
 		{
@@ -205,6 +241,22 @@ class CTLCount
 				{
 					cat = CTLCount.Classify( path, journal.IsEp1Entry( entry ) );
 					if( CTLCount.IsOpening( path ) && path != opening ) { cat = -1; }
+					if( CTLCount.IsEnding( path ) )
+					{
+						cat = -1;	// added once, after the walk
+						endings += 1;
+						done = state == gameJournalEntryState.Succeeded || state == gameJournalEntryState.Failed;
+						if( done && CTLCount.IsEpilogue( path ) && endingState != gameJournalEntryState.Succeeded )
+						{
+							endingState = gameJournalEntryState.Succeeded;
+							endingHash = journal.GetEntryHash( entry );
+						}
+						if( state != gameJournalEntryState.Inactive && endingState == gameJournalEntryState.Inactive )
+						{
+							endingState = gameJournalEntryState.Active;
+							endingHash = journal.GetEntryHash( entry );
+						}
+					}
 					if( cat >= 0 )
 					{
 						done = state == gameJournalEntryState.Succeeded || state == gameJournalEntryState.Failed;
@@ -231,6 +283,14 @@ class CTLCount
 					k -= 1;
 				}
 			}
+		}
+		if( endings > 0 )
+		{
+			// the item comes before the ending is over, so it tells only when no ending mission is met: back in the world
+			done = endingState == gameJournalEntryState.Succeeded || ( endingState == gameJournalEntryState.Inactive && endingItem );
+			CTLCount.Add( f.cats[ 0 ], done, false );
+			CTLCount.Add( f.overall, done, false );
+			if( endingHash != 0 ) { f.missions[ 0 ].Take( endingHash, endingState ); }
 		}
 		return f;
 	}

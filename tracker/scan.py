@@ -8,10 +8,12 @@ import functools
 import hashlib
 import json
 import os
+import struct
+import zlib
 from pathlib import Path
 
 from tracker.catalogue import read_catalogue
-from tracker.save_container import read_node
+from tracker.save_container import SaveContainerError, read_node
 from tracker.save_journal import parse_journal_node
 
 SCANNER_VERSION = "1"
@@ -41,16 +43,46 @@ def vanilla_paths():
     return frozenset(str(k) for k in _runtime().execute(VANILLA_LUA.read_text(encoding="utf-8")).keys())
 
 
-def count_records(records, dlc_installed, count_vehicle_offers=False, count_mod_quests=False):
+# The item an ending leaves (docs/counting.md).
+ENDING_ITEM = b"Keycards.q116_smasher_keycard"
+
+
+@functools.lru_cache(maxsize=1)
+def ending_marks():
+    """count.lua's M.ENDING_MARKS."""
+    return tuple(str(p) for p in _runtime().execute(COUNT_LUA.read_text(encoding="utf-8")).ENDING_MARKS.values())
+
+
+def has_ending_item(save_path):
+    """Whether the save's inventory holds the item: a record id is the name's crc32 and its length, then three zero bytes."""
+    try:
+        payload = read_node(save_path, "inventory")
+    except SaveContainerError:
+        return False
+    return struct.pack("<IB3x", zlib.crc32(ENDING_ITEM), len(ENDING_ITEM)) in payload
+
+
+def playthrough_mark(times, states):
+    """endings.lua's key of a playthrough from {path: seconds} and {path: state}, or None when it is too early to tell."""
+    if any(states.get(p) != "Succeeded" or not times.get(p) for p in ending_marks()):
+        return None
+    return "-".join(str(times[p]) for p in ending_marks())
+
+
+def count_records(records, dlc_installed, count_vehicle_offers=False, count_mod_quests=False, endings=None):
     """records: dicts with hash, path, type, state (name), ep1. Returns {overall, categories, unclassified} as plain data.
     The switches default to the mod's defaults (D13, D15): vehicle offers and mod quests are left out of the total."""
     rt = _runtime()
+    end = endings or {}  # each: one by one; seen: the paths the mod remembers; item: what an ending leaves is there
     mod = rt.execute(COUNT_LUA.read_text(encoding="utf-8"))
     recs = rt.table_from([rt.table_from(r) for r in records])
     vanilla = rt.table_from({p: True for p in vanilla_paths()})
     res = mod.count(recs, rt.table_from({"dlc_installed": bool(dlc_installed), "vanilla": vanilla,
                                          "count_vehicle_offers": bool(count_vehicle_offers),
-                                         "count_mod_quests": bool(count_mod_quests)}))
+                                         "count_mod_quests": bool(count_mod_quests),
+                                         "count_each_ending": bool(end.get("each")),
+                                         "endings_seen": rt.table_from({p: True for p in end.get("seen", ())}),
+                                         "ending_item": bool(end.get("item"))}))
 
     def bucket(b):
         return {"done": int(b.done), "total": int(b.total), "failed": int(b.failed),
@@ -81,8 +113,8 @@ def _key(meta):
     return {k: meta.get(k) for k in KEY_FIELDS}
 
 
-def scan_one(folder, rows, catalogue_hash):
-    """The sidecar dict for one save folder. Any failure inside gives an error sidecar, never an exception."""
+def scan_one(folder, rows, catalogue_hash, endings=None, count_each_ending=False):
+    """The sidecar dict for one save folder. endings: the mod's endings.json, {playthrough mark: [paths]}. Any failure inside gives an error sidecar, never an exception."""
     folder = Path(folder)
     base = {"scanner_version": SCANNER_VERSION, "catalogue_hash": catalogue_hash, "folder": folder.name}
     meta, warnings = read_metadata(folder)
@@ -99,7 +131,13 @@ def scan_one(folder, rows, catalogue_hash):
         # Phantom Liberty counts when the save says it has it, or when the save holds entries of the expansion.
         ep1_hashes = {r.hash for r in rows if r.ep1 or r.path.startswith("ep1/")}
         dlc = "EP1" in (meta.get("additionalContentIds") or []) or any(h in states for h in ep1_hashes)
-        counted = count_records(records, dlc)
+        by_path = {r.path.lstrip("/"): r.hash for r in rows}
+        times = {e.hash: struct.unpack_from("<I", e.rest)[0] for e in journal.entries}
+        mark = playthrough_mark({p: times.get(by_path.get(p)) for p in ending_marks()},
+                                {p: states.get(by_path.get(p)) for p in ending_marks()})
+        counted = count_records(records, dlc, endings={
+            "each": count_each_ending, "seen": (endings or {}).get(mark, ()),
+            "item": mark is not None and has_ending_item(folder / "sav.dat")})
         in_catalogue = sum(1 for r in rows if r.hash in states)
         return {"ok": True, **base, "warnings": warnings, "dlc_ep1": dlc, **counted,
                 "journal_entries": len(journal.entries), "catalogue_quests": len(rows),

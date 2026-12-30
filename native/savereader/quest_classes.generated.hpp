@@ -484,4 +484,34 @@ constexpr QuestClassRow kQuestClasses[] = {
     {177661440u, 8, 6, false, false, true, 0},  // quests/vehicle_metaquest/yaiba_kusanagi
 };
 
+// The endings (count.lua's M.ENDINGS, M.EPILOGUES), which count as one unless count_each_ending is on.
+struct EndingRow {
+    std::uint32_t hash;
+    bool epilogue;
+    const char* path;
+};
+
+constexpr EndingRow kEndings[] = {
+    {1087901543u, false, "quests/main_quest/act_01/q113_corpo"},
+    {1104352978u, false, "quests/main_quest/act_01/q113_rescuing_hanako"},
+    {485705918u, false, "quests/main_quest/act_01/q114_01_nomad_initiation"},
+    {2877463751u, false, "quests/main_quest/act_01/q114_02_maglev_line_assault"},
+    {792298338u, false, "quests/main_quest/act_01/q114_03_attack_on_arasaka_tower"},
+    {425364669u, false, "quests/main_quest/act_01/q115_afterlife"},
+    {929099020u, false, "quests/main_quest/act_01/q115_rogues_last_flight"},
+    {2939212841u, false, "quests/main_quest/act_01/q116_cyberspace"},
+    {2718924289u, true, "quests/main_quest/epilogues/q201_heir"},
+    {3573325378u, true, "quests/main_quest/epilogues/q202_nomads"},
+    {3248564736u, true, "quests/main_quest/epilogues/q203_legend"},
+    {3798827499u, true, "quests/main_quest/epilogues/q204_reborn"},
+};
+
+// The missions whose finish times tell a playthrough (endings.lua's M.MARKS), in its order.
+constexpr std::uint32_t kEndingMarks[] = {
+    3890953698u,  // quests/main_quest/prologue/q001_02_dex
+    1336846915u,  // quests/main_quest/act_01/q101_resurrection
+    495629330u,  // quests/main_quest/act_01/q110_03_cyberspace
+    1544449885u,  // quests/main_quest/act_01/q112_04_hideout
+};
+
 }  // namespace ctsave

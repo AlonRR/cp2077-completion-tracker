@@ -17,6 +17,7 @@ one line. Categories come from the path, not the quest type (`docs/research/prob
 | 5 | `ep1/*`, or the record's `ep1` flag | Phantom Liberty | measured |
 | 6 | `quests/main_quest/*` (act_01, prologue, epilogues, ...) | main jobs | measured; the prologue holds MinorQuest-typed entries, still main by path |
 | 6c | `q000_corpo`, `q000_nomad`, `q000_street_kid` in the prologue | main jobs, the three together as one | decided: D120 (a), 30 Dec 2026 (`M.ONE_OF`): one character plays one; the one that got furthest counts |
+| 6d | the 12 of `M.ENDINGS` (`q113*` to `q116*`, `q201*` to `q204*`) | main jobs, together as one; one by one with `count_each_ending` | decided: D119 (a), with (b) as a setting, 30 Dec 2026 (below) |
 | 3c | `quests/vehicle_metaquest*` | excluded unless `count_vehicle_offers` | D13 (5 Dec): the 36 vehicle offers; with the setting on they are "other" (row 12) |
 | 3d | any path not in the vanilla list (`opts.vanilla`) | Mods | D15 (5 Dec): see "Mod-added quests"; in the overall total only with `count_mod_quests`. With no list given nothing is told apart |
 | 6b | `quests/side_quest/sq032_tapeworm` | main jobs | decided: D20 (a), 5 Dec 2026; the game types it MainQuest (Johnny's relic line) |
@@ -226,3 +227,16 @@ Compared: the game's save at the point of no return, its save at the end, and th
   play (inferred from the other saves' labels).
 - Item names come from a front-coded name table: a prefix length byte, a packed length (the save format's), then the rest.
   An item id is the crc32 of the name and its length.
+
+### How an ending counts (D119)
+
+- **Done** when one of the four epilogues is finished in the journal or remembered, or when the item is there and no ending
+  mission is met (it arrives before the ending is over). **Under way** when any of the 12 is met. An ending with no epilogue
+  and no Smasher fight can't be seen.
+- **Remembered** in `endings.json` in the mod's folder (Nexus edition): each finished ending mission, per playthrough. The
+  mod.io edition can keep no file and goes by the item.
+- **Telling playthroughs apart:** the finish times of four missions (`M.ENDING_MARKS`), read with `GetEntryTimestamp`. No
+  playthrough id reaches scripts in a running game. Measured on 113 saves of 4 playthroughs: each time is the same in every
+  save of a playthrough that has it, and differs between playthroughs. The save keeps it as the u32 after the state.
+- **Still to see in the game:** that `GetEntryTimestamp` gives the number the save holds, that the item check finds the
+  item, and that the count at the end of an ending writes `endings.json` before the game goes back.

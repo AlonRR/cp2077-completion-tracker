@@ -3,6 +3,8 @@
 // this file only adds states up per class. tests/test_native_savereader.py holds it equal to scan.py.
 #pragma once
 
+#include <map>
+#include <set>
 #include <string>
 
 namespace ctsave {
@@ -14,6 +16,9 @@ struct Switches {
     // The running game has Phantom Liberty (IsEP1(), from the plugin's caller): it is counted as the live journal counts
     // it, even on a save made before the DLC (no EP1 tag, no ep1 entries). Off for scan.py's offline reading.
     bool gameHasPhantomLiberty = false;
+    bool countEachEnding = false;  // D119: the twelve ending missions one by one, not as one
+    // endings.json: per playthrough (endings.lua's fingerprint) the ending missions the mod saw finished.
+    std::map<std::string, std::set<std::string>> endingsSeen;
 };
 
 // The sidecar JSON for the save folder at `folder` (UTF-8 path). Never throws: a save that cannot be read gives
@@ -31,7 +36,7 @@ struct SaveQuery {
 // The name of the save folder under `savesDir` the row belongs to, or "" when none matches. Reads metadata.*.json only.
 std::string FindSaveFolder(const std::string& savesDir, const SaveQuery& query);
 
-// The two counting switches from the CET mod's settings.json; the defaults (both off) when absent or unreadable.
+// The counting switches from the CET mod's settings.json, and endings.json beside it; the defaults (both off) when absent or unreadable.
 Switches ReadSwitches(const std::string& settingsPath);
 
 }  // namespace ctsave

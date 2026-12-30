@@ -1,12 +1,13 @@
--- Settings: five switches, kept in settings.json inside the mod folder (a relative name: CET's io.open resolves it there
+-- Settings: six switches, kept in settings.json inside the mod folder (a relative name: CET's io.open resolves it there
 -- and nowhere else), and their Native Settings UI entry. Without Native Settings UI the defaults apply, silently.
 local M = {}
 
 M.FILE = "settings.json"
-M.KEYS = { "show_in_journal", "show_on_load_screen", "count_phantom_liberty", "count_vehicle_offers", "count_mod_quests" }
+M.KEYS = { "show_in_journal", "show_on_load_screen", "count_phantom_liberty", "count_vehicle_offers", "count_mod_quests",
+           "count_each_ending" }
 -- D13 and D15: vehicle offers and other mods' quests are left out of the total until switched on
 M.DEFAULTS = { show_in_journal = true, show_on_load_screen = true, count_phantom_liberty = true,
-               count_vehicle_offers = false, count_mod_quests = false }
+               count_vehicle_offers = false, count_mod_quests = false, count_each_ending = false }
 M.TAB = { path = "/completion_tracker", label = "Completion Tracker" }
 M.SUB = { path = "/completion_tracker/display", label = "Display" }
 M.SWITCHES = {
@@ -19,6 +20,8 @@ M.SWITCHES = {
       desc = "Include the vehicle offer quests (one per car) in the overall percentage. Off by default: buying a car does not complete its offer." },
     { key = "count_mod_quests", label = "Count mod quests in the total",
       desc = "Include quests added by other mods in the overall percentage. They always show on their own Mods line." },
+    { key = "count_each_ending", label = "Count each ending separately",
+      desc = "Count all 12 ending missions instead of one mission for finishing any ending. An ending counts from when this mod sees it finished." },
 }
 
 function M.new()

@@ -7,6 +7,8 @@
 #include <filesystem>
 #include <fstream>
 #include <iterator>
+#include <map>
+#include <set>
 #include <unordered_map>
 #include <vector>
 
@@ -363,17 +365,44 @@ std::string FindSaveFolder(const std::string& savesDirUtf8, const SaveQuery& q) 
     return std::string();
 }
 
+static std::map<std::string, std::set<std::string>> ReadEndings(const fs::path& file) {
+    std::map<std::string, std::set<std::string>> out;
+    std::string text = ReadText(file);
+    if (text.empty() || !FullyValid(text)) return out;
+    for (auto& kv : Members(text, 0)) {
+        std::size_t at = kv.second.first, end = kv.second.second;
+        while ((at = text.find('"', at)) < end) {  // npos is past any end
+            std::size_t close = text.find('"', at + 1);
+            if (close >= end) break;
+            out[kv.first].insert(text.substr(at + 1, close - at - 1));
+            at = close + 1;
+        }
+    }
+    return out;
+}
+
 Switches ReadSwitches(const std::string& settingsPath) {
     Switches sw;
+    sw.endingsSeen = ReadEndings(fs::u8path(settingsPath).parent_path() / "endings.json");
     std::string text = ReadText(fs::u8path(settingsPath));
     if (text.empty() || !FullyValid(text)) return sw;
     for (auto& kv : Members(text, 0)) {
         bool on = text.compare(kv.second.first, 4, "true") == 0;
         if (kv.first == "count_vehicle_offers") sw.countVehicleOffers = on;
         if (kv.first == "count_mod_quests") sw.countModQuests = on;
+        if (kv.first == "count_each_ending") sw.countEachEnding = on;
         if (kv.first == "count_phantom_liberty") sw.countPhantomLiberty = on;
     }
     return sw;
+}
+
+// Adam Smasher's access token, the item an ending leaves: a record id is the crc32 of "Keycards.q116_smasher_keycard", its
+// length, then three zero bytes.
+static bool HasEndingItem(const std::string& save) {
+    static const std::uint8_t id[8] = {0xD2, 0x82, 0x67, 0x03, 0x1D, 0, 0, 0};
+    std::vector<std::uint8_t> inv;
+    if (!ReadNodeFile(save, "inventory", inv)) return false;
+    return std::search(inv.begin(), inv.end(), std::begin(id), std::end(id)) != inv.end();
 }
 
 std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
@@ -399,6 +428,31 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
     std::unordered_map<std::uint32_t, std::uint32_t> states;
     states.reserve(journal.entries.size() * 2);
     for (const auto& e : journal.entries) states[e.hash] = e.state;
+
+    // The playthrough's fingerprint (endings.lua), empty while it is too early for an ending; then what is known of its endings.
+    std::string mark;
+    for (std::uint32_t h : kEndingMarks) {
+        const Entry* found = nullptr;
+        for (const auto& e : journal.entries)
+            if (e.hash == h && e.state == 3 && e.time > 0) found = &e;
+        if (!found) {
+            mark.clear();
+            break;
+        }
+        mark += (mark.empty() ? "" : "-") + std::to_string(found->time);
+    }
+    const std::set<std::string> none;
+    auto seenAt = sw.endingsSeen.find(mark);
+    const std::set<std::string>& seen = mark.empty() || seenAt == sw.endingsSeen.end() ? none : seenAt->second;
+    bool endingDone = false, endingMet = false;
+    for (const auto& e : kEndings) {
+        auto it = states.find(e.hash);
+        std::uint32_t state = it == states.end() ? 1 : it->second;
+        if (state >= 2) endingMet = true;
+        if (e.epilogue && (state >= 3 || seen.count(e.path))) endingDone = true;
+    }
+    // the item comes before the ending is over, so it tells only back in the world
+    if (!sw.countEachEnding && !endingDone && !endingMet && !mark.empty()) endingDone = HasEndingItem(U8(folder / "sav.dat"));
 
     bool dlc = meta.ep1 || sw.gameHasPhantomLiberty;
     int inCatalogue = 0, rows = 0;
@@ -427,9 +481,18 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
         std::uint32_t state = inSave ? it->second : 1;  // absent = Inactive
         int cls = sw.countVehicleOffers ? r.clsOn : r.clsOff;
         if (cls == kClass_excluded) continue;
+        const EndingRow* ending = nullptr;
+        for (const auto& e : kEndings)
+            if (e.hash == r.hash) ending = &e;
+        if (ending && !sw.countEachEnding) continue;  // added once, below
+        if (ending && state < 3 && seen.count(ending->path)) state = 3;
         if (!dlc && (cls == kClass_ep1 || (cls == kClass_mods && r.ep1Flag))) continue;
         cats[cls].Add(state);
         if (cls != kClass_mods || sw.countModQuests) overall.Add(state);
+    }
+    if (!sw.countEachEnding) {
+        cats[kClass_main].Add(endingDone ? 3 : 1);
+        overall.Add(endingDone ? 3 : 1);
     }
     if (!sw.countPhantomLiberty) {  // bridge.lua M.build: the overall figure leaves the ep1 bucket out
         overall.done -= cats[kClass_ep1].done;

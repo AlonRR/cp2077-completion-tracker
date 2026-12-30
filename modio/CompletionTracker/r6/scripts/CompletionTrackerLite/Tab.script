@@ -432,7 +432,7 @@ private function CTLCountNow()
 {
 	var player : GameObject;
 	player = GetPlayerControlledObject();
-	m_ctlFigures = CTLCount.Run( GameInstance.GetJournalManager( player.GetGame() ) );
+	m_ctlFigures = CTLCount.Run( GameInstance.GetJournalManager( player.GetGame() ), CTLCount.HasEndingItem( player ) );
 	if( m_ctlTabCtrl )
 	{
 		m_ctlTabCtrl.CTLSetText( CTLFormat.PercentText( CTLFormat.Pct10( m_ctlFigures.overall ) ) );

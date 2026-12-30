@@ -47,6 +47,36 @@ M.ONE_OF = {
     },
 }
 
+-- The endings and their epilogues. The game takes them back after the credits (docs/counting.md), and one route is all a
+-- playthrough needs, so they count as one mission, "finish an ending", unless opts.count_each_ending is on (D119).
+M.ENDINGS = {
+    "quests/main_quest/act_01/q113_corpo",
+    "quests/main_quest/act_01/q113_rescuing_hanako",
+    "quests/main_quest/act_01/q114_01_nomad_initiation",
+    "quests/main_quest/act_01/q114_02_maglev_line_assault",
+    "quests/main_quest/act_01/q114_03_attack_on_arasaka_tower",
+    "quests/main_quest/act_01/q115_afterlife",
+    "quests/main_quest/act_01/q115_rogues_last_flight",
+    "quests/main_quest/act_01/q116_cyberspace",
+    "quests/main_quest/epilogues/q201_heir",
+    "quests/main_quest/epilogues/q202_nomads",
+    "quests/main_quest/epilogues/q203_legend",
+    "quests/main_quest/epilogues/q204_reborn",
+}
+M.EPILOGUES = {
+    ["quests/main_quest/epilogues/q201_heir"] = true,
+    ["quests/main_quest/epilogues/q202_nomads"] = true,
+    ["quests/main_quest/epilogues/q203_legend"] = true,
+    ["quests/main_quest/epilogues/q204_reborn"] = true,
+}
+-- Finished before any ending can start; when each was finished tells one playthrough from another (endings.lua).
+M.ENDING_MARKS = {
+    "quests/main_quest/prologue/q001_02_dex",
+    "quests/main_quest/act_01/q101_resurrection",
+    "quests/main_quest/act_01/q110_03_cyberspace",
+    "quests/main_quest/act_01/q112_04_hideout",
+}
+
 local DONE = { Succeeded = true, Failed = true }
 -- the mission list a state goes to; any other state is "not found yet", which is only ever a number (D110 (a))
 local LIST = { Active = "open", Succeeded = "finished", Failed = "failed" }
@@ -105,6 +135,28 @@ local function standIns(records)
     return skip
 end
 
+local function isEnding(path)
+    for _, p in ipairs(M.ENDINGS) do
+        if p == path then return true end
+    end
+    return false
+end
+
+-- The twelve as one: its state and the record that stands for it in the list (nil when only the item tells), or nil when the
+-- records hold no ending. opts.endings_seen: paths the mod saw finished; opts.ending_item: the item an ending leaves is there.
+local function oneEnding(endings, opts)
+    if #endings == 0 then return nil end
+    local seen, met, finished = opts.endings_seen or {}, nil, nil
+    for _, r in ipairs(endings) do
+        local path = barePath(r)
+        if M.EPILOGUES[path] and (DONE[r.state] or seen[path]) then finished = finished or r end
+        if LIST[r.state] then met = met or r end
+    end
+    if finished then return "Succeeded", finished end
+    if met then return "Active", met end   -- the item comes before the ending is over, so it tells nothing here
+    return opts.ending_item and "Succeeded" or "Inactive", nil
+end
+
 function M.count(records, opts)
     opts = opts or {}
     local units = {}
@@ -118,22 +170,33 @@ function M.count(records, opts)
     for _, n in ipairs(M.CATEGORIES) do missions[n] = { open = {}, finished = {}, failed = {} } end
     local catOf = {} -- hash -> category, for objective mode
 
-    local skip = standIns(records or {})
+    local skip, endings = standIns(records or {}), {}
     local function countRecord(r)
         if skip[r] then return end
         local path = barePath(r)
+        local state = r.state
+        if isEnding(path) then
+            if not opts.count_each_ending then endings[#endings + 1] = r return end
+            if (opts.endings_seen or {})[path] and not DONE[state] then state = "Succeeded" end
+        end
         local c, excluded, unknown = classify(path, r.ep1, opts)
         local dlcOff = not opts.dlc_installed and (c == "ep1" or (c == "mods" and r.ep1))
         if excluded or dlcOff then return end
         if unknown then unclassified[#unclassified + 1] = path end
         catOf[r.hash] = c
         if units[c] == "objective" then return end
-        add(cats[c], r.state)
-        if inTotal(c) then add(overall, r.state) end
-        local list = LIST[r.state]
+        add(cats[c], state)
+        if inTotal(c) then add(overall, state) end
+        local list = LIST[state]
         if list then table.insert(missions[c][list], r.hash) end
     end
     for _, r in ipairs(records or {}) do countRecord(r) end
+    local endState, endRow = oneEnding(endings, opts)
+    if endState then
+        add(cats.main, endState)
+        add(overall, endState)
+        if endRow and LIST[endState] then table.insert(missions.main[LIST[endState]], endRow.hash) end
+    end
 
     for _, o in ipairs(opts.objectives or {}) do
         local c = catOf[o.parent_hash]

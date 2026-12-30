@@ -1,6 +1,6 @@
 // Test driver for savereader:
 //   savereader_cli <sav.dat>                                  "hash<TAB>state" per journal entry, or "ERROR<TAB>..." and exit 1
-//   savereader_cli --sidecar <folder> [--vehicles] [--mods] [--no-pl] [--game-pl]   one save folder's sidecar JSON
+//   savereader_cli --sidecar <folder> [--vehicles] [--mods] [--no-pl] [--game-pl] [--settings <settings.json>]   one save folder's sidecar JSON
 //   savereader_cli --find <saves dir> <internalName> <playthroughID> <playTime s>   the matching folder, or an empty line
 //   savereader_cli --switches <settings.json>                 the counting switches
 //   savereader_cli --queue    stdin commands: req <name> <playthrough> <s> | work | take <ticket>; one answer per line
@@ -18,6 +18,8 @@
 
 static int RunSidecar(int argc, char** argv) {
     ctsave::Switches sw;
+    for (int k = 3; k + 1 < argc; ++k)
+        if (std::strcmp(argv[k], "--settings") == 0) sw = ctsave::ReadSwitches(argv[k + 1]);
     for (int k = 3; k < argc; ++k) {
         if (std::strcmp(argv[k], "--vehicles") == 0) sw.countVehicleOffers = true;
         if (std::strcmp(argv[k], "--mods") == 0) sw.countModQuests = true;

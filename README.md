@@ -68,6 +68,11 @@ With Native Settings UI: Settings > Mods > Completion Tracker.
 | Count Phantom Liberty in the total | on |
 | Count vehicle offers in the total | off |
 | Count mod quests in the total | off |
+| Count each ending separately | off |
+
+The 12 ending missions count as one Main mission, done once you have finished any ending. The game goes back to before the
+ending after the credits, so the mod remembers it in `endings.json` in its own folder. "Count each ending separately" counts
+all 12; an ending then counts from when the mod sees it finished.
 
 ## The mod.io edition
 

@@ -241,7 +241,7 @@ Result ParseJournal(const std::uint8_t* d, std::size_t size) {
                         std::to_string(k));
         if (!seen.insert(h).second)
             return Fail("offset " + std::to_string(pos) + ": duplicate hash " + std::to_string(h));
-        r.entries.push_back({h, state});
+        r.entries.push_back({h, state, U32(d + pos + 8)});
     }
     r.tracked = U32(d + pos);
     r.ok = true;
@@ -255,15 +255,27 @@ Result ReadJournal(const std::uint8_t* raw, std::size_t size) {
     return ParseJournal(payload.data(), payload.size());
 }
 
-Result ReadJournalFile(const std::string& path) {
+static bool ReadWhole(const std::string& path, std::vector<std::uint8_t>& raw) {
 #ifdef _WIN32
     std::ifstream f(std::filesystem::u8path(path), std::ios::binary);
 #else
     std::ifstream f(path, std::ios::binary);
 #endif
-    if (!f) return Fail("cannot open " + path);
-    std::vector<std::uint8_t> raw((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    if (!f) return false;
+    raw.assign((std::istreambuf_iterator<char>(f)), std::istreambuf_iterator<char>());
+    return true;
+}
+
+Result ReadJournalFile(const std::string& path) {
+    std::vector<std::uint8_t> raw;
+    if (!ReadWhole(path, raw)) return Fail("cannot open " + path);
     return ReadJournal(raw.data(), raw.size());
+}
+
+bool ReadNodeFile(const std::string& path, const std::string& name, std::vector<std::uint8_t>& payload) {
+    std::vector<std::uint8_t> raw;
+    std::string error;
+    return ReadWhole(path, raw) && FindNode(raw.data(), raw.size(), name, payload, error);
 }
 
 }  // namespace ctsave

@@ -89,7 +89,7 @@ call :ver "redscript scc_lib.dll" "%GAME%\engine\tools\scc_lib.dll"
 
 >>"%OUT%" echo == Our files ==
 set "MOD=bin\x64\plugins\cyber_engine_tweaks\mods\completion_tracker"
-for %%F in (init.lua count.lua collector.lua bridge.lua settings.lua vanilla_quests.lua diag.lua) do call :chk "%MOD%\%%F"
+for %%F in (init.lua count.lua collector.lua bridge.lua settings.lua endings.lua vanilla_quests.lua diag.lua) do call :chk "%MOD%\%%F"
 for %%F in (CategoryList.reds CompletionSystem.reds DetailsPanel.reds Format.reds JournalTab.reds LoadScreen.reds MissionList.reds Plugin.reds SidecarStore.reds) do call :chk "r6\scripts\CompletionTracker\%%F"
 call :chk "red4ext\plugins\CompletionTracker\CompletionTracker.dll"
 call :chk "red4ext\plugins\CompletionTracker\THIRD_PARTY_LICENSE-RED4ext.SDK.md"

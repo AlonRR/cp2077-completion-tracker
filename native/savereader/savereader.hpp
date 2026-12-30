@@ -14,6 +14,7 @@ namespace ctsave {
 struct Entry {
     std::uint32_t hash;   // the journal path hash (the catalogue's hash column)
     std::uint32_t state;  // gameJournalEntryState: 1 Inactive, 2 Active, 3 Succeeded, 4 Failed
+    std::uint32_t time;   // when the state last changed, in game seconds (GetEntryTimestamp)
 };
 
 struct Result {
@@ -38,5 +39,8 @@ Result ReadJournal(const std::uint8_t* raw, std::size_t size);
 
 // ReadJournal on a file, opened for reading only. The path is UTF-8.
 Result ReadJournalFile(const std::string& path);
+
+// FindNode on a file, opened for reading only. False when the file or the node cannot be read.
+bool ReadNodeFile(const std::string& path, const std::string& name, std::vector<std::uint8_t>& payload);
 
 }  // namespace ctsave

@@ -188,6 +188,11 @@ function M.new(opts)
             row.hash = h
             row.state = enumName(jm:GetEntryState(it.entry))
             row.type = enumName(it.entry:GetType())
+            -- when a main mission last changed, in game seconds: what endings.lua tells playthroughs apart by
+            if it.path:find("quests/main_quest/", 1, true) then
+                local okT, t = pcall(function() return jm:GetEntryTimestamp(it.entry):GetSeconds() end)
+                if okT and type(t) == "number" then row.time = t end
+            end
             local okE, ep1 = pcall(function() return jm:IsEp1Entry(it.entry) end)
             if okE and type(ep1) == "boolean" then row.ep1 = ep1 else row.ep1 = it.path:sub(1, 4) == "ep1/" end
         end)

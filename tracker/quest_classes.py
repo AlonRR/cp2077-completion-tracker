@@ -83,5 +83,16 @@ def render_header(rows, catalogue_path):
     for q in parsed:
         lines.append(f"    {{{q.hash}u, {idx[q.cls_off]}, {idx[q.cls_on]}, {b(q.ep1_flag)}, {b(q.ep1_any)}, {b(q.vanilla)}, {q.group}}},"
                      f"  // {q.path}")
+    lines += ["};", ""]
+    rt = _runtime()
+    mod = rt.execute(COUNT_LUA.read_text(encoding="utf-8"))
+    by_path = {q.path: q.hash for q in parsed}
+    lines += ["// The endings (count.lua's M.ENDINGS, M.EPILOGUES), which count as one unless count_each_ending is on.",
+              "struct EndingRow {", "    std::uint32_t hash;", "    bool epilogue;", "    const char* path;", "};", "",
+              "constexpr EndingRow kEndings[] = {"]
+    lines += [f'    {{{by_path[p]}u, {b(mod.EPILOGUES[p])}, "{p}"}},' for p in map(str, mod.ENDINGS.values())]
+    lines += ["};", "", "// The missions whose finish times tell a playthrough (endings.lua's M.MARKS), in its order.",
+              "constexpr std::uint32_t kEndingMarks[] = {"]
+    lines += [f"    {by_path[p]}u,  // {p}" for p in map(str, mod.ENDING_MARKS.values())]
     lines += ["};", "", "}  // namespace ctsave", ""]
     return "\n".join(lines)
