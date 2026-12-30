@@ -38,22 +38,23 @@ def count_catalogue(**opts):
 def test_defaults_leave_out_vehicle_offers_and_mod_quests():
     # D13 (36 vehicle offers out: Other 39 -> 3) and D15 (35 mod-added rows shown as Mods, not in the total; 8 of them
     # confirmed from the mod archives by the port session, 5 Dec 2026: main 47 -> 41, side 112 -> 110)
+    # D120: the three life-path openings count as one: main 41 -> 39
     total, cats = count_catalogue()
-    assert cats == {"main": 41, "side": 110, "gigs": 73, "ncpd": 46, "cyberpsycho": 17, "ep1": 53, "other": 3, "mods": 35}
-    assert total == 343
+    assert cats == {"main": 39, "side": 110, "gigs": 73, "ncpd": 46, "cyberpsycho": 17, "ep1": 53, "other": 3, "mods": 35}
+    assert total == 341
 
 
 def test_vehicle_offers_switch_adds_the_36_offers():
     total, cats = count_catalogue(count_vehicle_offers=True)
     assert cats["other"] == 39 and cats["mods"] == 35
-    assert total == 343 + 36
+    assert total == 341 + 36
 
 
 def test_mod_quests_switch_adds_the_mods_line_to_the_total():
     total, cats = count_catalogue(count_mod_quests=True)
-    assert total == 343 + 35 and cats["mods"] == 35
+    assert total == 341 + 35 and cats["mods"] == 35
     total, _ = count_catalogue(count_mod_quests=True, count_vehicle_offers=True)
-    assert total == 343 + 36 + 35
+    assert total == 341 + 36 + 35
 
 
 def test_without_the_vanilla_list_the_old_387_has_no_mod_rule():
@@ -63,4 +64,4 @@ def test_without_the_vanilla_list_the_old_387_has_no_mod_rule():
     recs = [rt.table_from({"hash": r.hash, "path": r.path, "type": r.type, "state": "Inactive", "ep1": r.ep1})
             for r in read_catalogue(CATALOGUE)]
     res = mod.count(rt.table_from(recs), rt.table_from({"dlc_installed": True, "count_vehicle_offers": True}))
-    assert res.overall.total == 387 + 27 and res.categories["mods"].total == 0
+    assert res.overall.total == 385 + 27 and res.categories["mods"].total == 0
