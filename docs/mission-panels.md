@@ -100,8 +100,12 @@ only its title, as it does on the game's own filter (seen in test 6). Without a 
 
 **Test 6, Nexus edition** (ct-panels6-A2, 30 Dec 2026, commit df71c56, a copy of the save of test 2): check 27 passes. With the mouse
 resting level with the third mission, the first was marked; moving the mouse marked the one under it (2 of 2). After Back the same
-category stayed marked until the mouse moved. Hovering and clicking with the mouse only work as before. The mod.io edition of this
-build has not been run yet.
+category stayed marked until the mouse moved. Hovering and clicking with the mouse only work as before.
+
+**Test 6, mod.io edition** (modio-ctl-20, 30 Dec 2026, commit df71c56, a level 41 save, every other mod set aside): the same three
+checks pass, and the check of the zip for all five platforms passes. With no category picked, its card shows only the overall figure
+and one bar, where the Nexus edition lists every category: as in 1.0.0, on purpose (`docs/research/modio-spike.md`, "Pane").
+Still to do in both editions: the checks on a pad.
 
 ## To be seen in the game, not provable here
 
