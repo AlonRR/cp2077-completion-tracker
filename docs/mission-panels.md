@@ -177,3 +177,9 @@ Run each with mouse and keys, then with a pad, in both editions.
 **D124, answered (b) on 31 Dec 2026:** the normal count now goes by the save itself (`docs/counting.md`), so it no longer does what
 this run found: a remembered ending belongs to the playthrough, so the save from *before* the ending also reads as after it (29 of 39
 in the game; 27 of 28 in the normal count, by the reader outside the game). A save with stored figures keeps its old number.
+
+**Test9, 31 Dec 2026 (D124 (b)), both checks passed** with three endings remembered and the default settings: on the Load Game list
+62.7 %, 27 of 28 after the credits and 62.4 %, 26 of 28 before the ending; the save from before the ending, loaded, reads 26 of 28
+with Nocturne under OPEN (`item false, seen 3`). Seen beside it: Mods 1 of 1 on the Load Game list and 1 of 35 in the journal for the
+same save. That is the rule of `docs/counting.md` (Mod-added quests): the journal lists every installed mod's quests, the save
+reader counts those the save holds. Left to run: check 33, the mod.io edition.
