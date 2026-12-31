@@ -74,3 +74,23 @@ def test_the_marked_row_is_the_one_on_screen(ed):
     categories, missions = ed["lists"]
     assert "m_selected" in body(categories, "MarkedHit")
     assert "m_current-m_offset" in body(missions, "MarkedHit")
+
+
+# ---- where the game's frame was left, run pad3 (31 Dec 2026) ----
+
+def test_a_step_taken_on_a_controller_puts_the_frame_on_the_mark(ed):
+    """After Back from a page the frame stayed on the page; after a select by the cursor it stayed round the whole list."""
+    b = ed["tab"](ed["goto"])
+    assert "if" + ed["pad"] + "()" in b or "if(" + ed["pad"] + "())" in b
+    assert b.index(ed["keys"] + "=true") < b.index("ShowPane()") < b.index(ed["follow"] + "()")
+
+
+def test_a_row_that_comes_under_the_cursor_as_the_tab_opens_gets_the_frame(ed):
+    """Leaving the tab puts the cursor on the game's whole list, and on the way back a row of ours is under it."""
+    over = ed["tab"]("OnCTRowOver" if ed["tab"] is nexus else "CTLHover")
+    show = ed["tab"]("CTShow" if ed["tab"] is nexus else "CTLShow")
+    moved = ed["tab"]("OnAxisInput" if ed["tab"] is nexus else "CTLPointerMoved")
+    fresh = "m_ctFresh" if ed["tab"] is nexus else "m_ctlFresh"
+    assert fresh + "=true" in show
+    assert fresh + "=false" in moved
+    assert fresh in over and (ed["follow"] + "()" in over or "CTMovedByKeys()" in over)

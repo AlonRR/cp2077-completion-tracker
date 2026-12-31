@@ -53,6 +53,8 @@ let m_ctlGameQuest : weak< JournalQuest >;
 @addField( questLogGameController )
 let m_ctlByKeys : Bool;
 @addField( questLogGameController )
+let m_ctlFresh : Bool;	// the cursor has not moved since our tab opened: a row under it came to the cursor
+@addField( questLogGameController )
 let m_ctlUnder : Int32;	// the category row under the mouse, also when it slid there; -1 for none
 
 // the right stick's travel towards the next line
@@ -388,6 +390,10 @@ event OnAxisInput( evt : inkPointerEvent )
 @addMethod( questLogGameController )
 private function CTLPointerMoved( by : Float, least : Float )
 {
+	if( AbsF( by ) > least )
+	{
+		m_ctlFresh = false;
+	}
 	if( m_ctlByKeys && AbsF( by ) > least )
 	{
 		m_ctlByKeys = false;
@@ -608,6 +614,7 @@ private function CTLShow( on : Bool )
 			m_ctlShown = true;
 			m_ctlStep = 1;
 			m_ctlUnder = -1;
+			m_ctlFresh = true;
 			m_buttonHintsController.AddButtonHint( 'click', GetLocalizedText( "UI-UserActions-Select" ) );
 		}
 		// transparent, never SetVisible(false): a hidden virtual list lost its items for good (Nexus edition, load test 1)
@@ -713,6 +720,12 @@ private function CTLHover( target : weak< inkWidget > )
 		m_ctlList.SetHovered( row );
 		m_ctlList.SetSelected( row );
 		CTLShowPane();
+		if( m_ctlFresh && CTLOnPad() )
+		{
+			m_ctlByKeys = true;	// the frame was left round the game's whole list as our tab closed
+			m_ctlList.SetHovered( -1 );
+			CTLFrameToMark();
+		}
 	}
 	if( target == m_ctlShield )
 	{
@@ -865,6 +878,10 @@ private function CTLGoTo( step : Int32 )
 	var was : Int32;
 	was = m_ctlStep;
 	m_ctlStep = step;
+	if( CTLOnPad() )
+	{
+		m_ctlByKeys = true;	// the mark leads from here, until the stick moves the cursor
+	}
 	if( step != 2 )
 	{
 		m_ctlOverPage = false;	// the shield goes from under the mouse
@@ -887,6 +904,10 @@ private function CTLGoTo( step : Int32 )
 	if( m_ctlByKeys && step == 3 )
 	{
 		SetCursorOverWidget( inkWidgetRef.Get( m_detailsPanel ) );
+	}
+	else if( was == 3 && step == 2 )
+	{
+		CTLFrameToMark();	// nothing slides here
 	}
 }
 

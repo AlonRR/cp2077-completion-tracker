@@ -63,6 +63,20 @@ and the hints became controller buttons, so the presses came in as a controller'
 - On entry the row under the resting cursor is marked. That is the cursor's own rule, as with a mouse, and is kept.
 - The plugin's log has no line for the end: the game doesn't call the plugin when it closes.
 
+**pad2** (31 Dec 2026, test10, Nexus edition): no result. The game crashed while starting, before the save loaded, at
+`Cyberpunk2077.exe+0x28c48f5`. The tracker's CET part had not started and no module of ours is on the crash record's list. The same
+set-up started normally in pad3. Cause not known.
+
+**pad3** (31 Dec 2026, test10, Nexus edition, 144 presses, none missed, no crash): steps A to F, 5 to 9 and 16 pass. Select opens
+the marked row without a move first, and the frame is round it after each move and slide. The game's own finished list loses fast
+presses as ours does (20 presses at 150 ms: 11 rows there, 14 here), so that is the game's. Three looks were left:
+
+- Back from another filter, the frame was round the whole list until the next press. Fixed for test11: our tab leaves the cursor on
+  the game's list as it closes, and the row that is under it on the way back now gets the frame.
+- After Back from a page the frame stayed on the page. Fixed for test11: every step taken on a controller puts it on the mark.
+- After Back from the map, one select shows a small square cursor on the marked row instead of the frame, until the next press.
+  Left as it is: the right row is marked.
+
 ## Extra steps for test10
 
 | # | Press | Expected |
@@ -73,3 +87,12 @@ and the hints became controller buttons, so the presses came in as a controller'
 | D | A into a category after a Down; B back | After the slide the frame is round the first mission; after Back round the category |
 | E | Down x 20 at 150 ms gaps in Side, then the same in the game's own first list | Rows moved in each. If both lose presses, it is the game's |
 | F | Mouse: click on an empty place at the categories and at the missions | Nothing happens |
+
+## Extra steps for test11
+
+| # | Press | Expected |
+|---|---|---|
+| G | In the categories with a row marked: RT, LT | A row is marked and the frame is round that row, not round the whole list |
+| H | A from there, A again, then B | Frame round the first mission; then on the page; then round the same mission |
+| I | B, then B | The frame is round the category; then the journal closes |
+| J | Mouse afterwards: hover two categories, click one, click a mission, Escape | As before the change: the mark follows the mouse |

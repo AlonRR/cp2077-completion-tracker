@@ -53,6 +53,8 @@ private let m_ctGameQuest: wref<JournalQuest>;  // the quest the game itself had
 @addField(questLogGameController)
 private let m_ctByKeys: Bool;  // the last move was by keys or pad: the select button means the marked row, wherever the cursor is
 @addField(questLogGameController)
+private let m_ctFresh: Bool;  // the cursor has not moved since our tab opened: a row under it came to the cursor
+@addField(questLogGameController)
 private let m_ctUnder: Int32;  // the category row under the mouse, also when it slid there; -1 for none
 
 @addField(questLogGameController)
@@ -349,6 +351,9 @@ protected cb func OnAxisInput(evt: ref<inkPointerEvent>) -> Bool {
   let mouse = evt.IsAction(n"mouse_x") || evt.IsAction(n"mouse_y");
   let stick = evt.IsAction(n"left_stick_x") || evt.IsAction(n"left_stick_y");
   let moved = (mouse && evt.GetAxisData() != 0.0) || (stick && AbsF(evt.GetAxisData()) > 0.2);
+  if moved {
+    this.m_ctFresh = false;
+  }
   if moved && this.m_ctByKeys {
     this.m_ctByKeys = false;  // the cursor is in use again
     this.CTPointerBack();
@@ -517,6 +522,7 @@ private func CTShow(on: Bool) {
       this.m_ctShown = true;
       this.m_ctStep = 1;
       this.m_ctUnder = -1;
+      this.m_ctFresh = true;
       this.m_buttonHintsController.AddButtonHint(n"click", GetLocalizedText("UI-UserActions-Select"));
     }
     if !this.m_ctTabDumped && IsDefined(this.m_ctTabCtrl) {
@@ -600,6 +606,9 @@ protected cb func OnCTRowOver(e: ref<inkPointerEvent>) -> Bool {
     this.m_ctList.SetHovered(row);
     this.m_ctList.SetSelected(row);
     this.CTShowPane();
+    if this.m_ctFresh && this.CTOnPad() {
+      this.CTMovedByKeys();  // the frame was left round the game's whole list as our tab closed
+    }
   }
   return true;
 }
@@ -740,6 +749,9 @@ private func CTClickMission(target: wref<inkWidget>) {
 private func CTGoTo(step: Int32) {
   let was = this.m_ctStep;
   this.m_ctStep = step;
+  if this.CTOnPad() {
+    this.m_ctByKeys = true;  // the mark leads from here, until the stick moves the cursor
+  }
   if step != 2 {
     this.m_ctOverPage = false;  // the shield goes from under the mouse
   }
@@ -758,6 +770,8 @@ private func CTGoTo(step: Int32) {
   this.CTShowPane();
   if this.m_ctByKeys && step == 3 {
     this.SetCursorOverWidget(inkWidgetRef.Get(this.m_detailsPanel));
+  } else if was == 3 && step == 2 {
+    this.CTFrameToMark();  // nothing slides here
   }
 }
 
