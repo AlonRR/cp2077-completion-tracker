@@ -240,5 +240,5 @@ Compared: the game's save at the point of no return, its save at the end, and th
 - **Telling playthroughs apart:** the finish times of four missions (`M.ENDING_MARKS`), read with `GetEntryTimestamp`. No
   playthrough id reaches scripts in a running game. Measured on 113 saves of 4 playthroughs: each time is the same in every
   save of a playthrough that has it, and differs between playthroughs. The save keeps it as the u32 after the state.
-- **Still to see in the game:** that `GetEntryTimestamp` gives the number the save holds, that the item check finds the
-  item, and that the count at the end of an ending writes `endings.json` before the game goes back.
+- **Seen in the game (31 Dec 2026, test8):** `GetEntryTimestamp` gives the numbers the save holds, the item check finds the
+  item, and loading the save at the end of an ending writes `endings.json` (`docs/mission-panels.md`, results of checks 28 to 33).

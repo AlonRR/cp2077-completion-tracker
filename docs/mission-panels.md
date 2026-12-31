@@ -154,3 +154,18 @@ Run each with mouse and keys, then with a pad, in both editions.
     `seen` with a number above 0. The key's four numbers are the finish times the save holds.
 32. "Count each ending separately" on: Main is out of 39 in the journal and on such a Load Game row, and Nocturne is not listed.
 33. mod.io edition: 27 of 28 on the save after the credits, with Nocturne under FINISHED.
+
+### Result of checks 28 to 33 (test8, 31 Dec 2026, Nexus edition, game 2.51, copies of saves)
+
+- **28 passed:** saved with the clock standing still; counted and stored within one frame, and the new row in the Save Game list
+  shows 62.7 %.
+- **29 passed in the journal** (27 of 28, 62.7 %, `item true`). **Not seen:** the Load Game row of a save with no stored figures, so
+  the rebuilt plugin has started in the game (4 launches, no crash) but its figures there are unseen.
+- **30 passed:** Nocturne under FINISHED after the credits and under OPEN before the ending (26 of 28); its page opens; 27 listed and
+  "1 not found yet". Track was not tried.
+- **31 passed, on the save made at the ending's end:** loading it writes one key with three missions (`item false, seen 3`), and the
+  save after the credits then says `seen 3`. The key equals the finish times the scanner reads in all three saves. Not seen: a
+  live run through an ending with the mod in.
+- **32 passed in the journal:** with three endings remembered 29 of 39, 61.3 %, no Nocturne, "10 not found yet". Not seen: the
+  Load Game row, and the journal after switching it off again.
+- **33 not run yet** (mod.io edition).
