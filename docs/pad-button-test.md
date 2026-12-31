@@ -77,6 +77,18 @@ presses as ours does (20 presses at 150 ms: 11 rows there, 14 here), so that is 
 - After Back from the map, one select shows a small square cursor on the marked row instead of the frame, until the next press.
   Left as it is: the right row is marked.
 
+**pad4** (31 Dec 2026, test11, Nexus edition, 46 presses, none missed, no crash): steps A, B, G, H, I and J pass. The frame is
+round the marked row after a filter switch and after Back from a page. The start-up crash of pad2 did not repeat: test11 has
+started once, test10 twice with one crash. The first presses went to the game world under an open message, so the results are
+from after a checkpoint reload. Seen besides the steps, and kept:
+
+- On entry the marked row is the one nearest the game's own cursor, so it can be a low one, and not the row marked before (Gigs,
+  then Cyberpsychos). It is the rule kept in pad1.
+- When that row is a category with nothing found (Mods in this save), select does nothing, though the hint says "Select". Such a
+  category has no missions to open, with a mouse either.
+- At the first mouse move after buttons, the game's frame can stay in an empty place for a moment (seen 0.8 s after the move, gone
+  at 2.5 s in a second try).
+
 ## Extra steps for test10
 
 | # | Press | Expected |
