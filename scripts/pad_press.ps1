@@ -1,19 +1,20 @@
 # Presses buttons on the pretend controller (native/padfeed) in a running game. For tests in the game only.
 #
-#   pwsh -NoProfile -File scripts/pad_press.ps1 -Press Down,Down,A [-HoldMs 90] [-GapMs 600]
+#   pwsh -NoProfile -File scripts/pad_press.ps1 -Press Down,Down,A [-HoldMs 150] [-GapMs 600]
 #   pwsh -NoProfile -File scripts/pad_press.ps1                      # switches it on, and says whether the game is reading it
 #   pwsh -NoProfile -File scripts/pad_press.ps1 -Off                 # gives the slot back to a real controller at once
 #
 # The pretend controller stands in for real ones from the first call, until -Off or -OnSeconds after the last call.
 #
 # In the journal: A selects, B goes back, X tracks, Y opens the map, Up and Down move, LT and RT change the filter; Start opens
-# the menu hub. A press is held for less than 200 ms, because the game repeats a direction held that long.
+# the menu hub. A press is held for less than 200 ms, because the game repeats a direction held that long, and
+# not much shorter: at 90 ms a slow frame hid 2 of 92 presses (run pad1, 31 Dec 2026).
 #
 # Exit 0 when the game saw every press; 1 when it missed one or has stopped asking; 2 when the plugin is not there.
 [CmdletBinding()]
 param(
   [string[]] $Press = @(),
-  [ValidateRange(30, 190)][int] $HoldMs = 90,
+  [ValidateRange(30, 190)][int] $HoldMs = 150,
   [ValidateRange(50, 10000)][int] $GapMs = 600,
   [ValidateRange(5, 1800)][int] $OnSeconds = 300,
   [switch] $Off

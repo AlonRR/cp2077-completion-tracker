@@ -16,7 +16,7 @@ A select, B back, X track, Y open map, D-pad up and down move, LT and RT previou
 ## Steps
 
 Set-up: all controllers off. Load the save and open the journal by keyboard. Put the mouse pointer on an empty part of the screen,
-off every list, and leave it there until step 10. One screenshot after each step. A press lasts 90 ms, with 600 ms after it.
+off every list, and leave it there until step 10. One screenshot after each step. A press lasts 150 ms, with 600 ms after it.
 "Row" is the marked row.
 
 | # | Press | Expected |
@@ -49,4 +49,27 @@ Step 7 there: up and down don't scroll the page (`docs/mission-panels.md`).
 
 ## Results
 
-None yet.
+**pad1** (31 Dec 2026, test9, Nexus edition, a save with one failed Side mission; 92 presses, no crash). The import stayed in place
+and the hints became controller buttons, so the presses came in as a controller's. Steps 0 to 11, 13 to 15, 17 and 18 pass. Faults:
+
+- **Select did nothing on the marked mission** until up or down had been pressed (3 presses), and at the categories with none
+  marked (2 presses), though the hint said "Select". Cause: only a move by buttons made select mean the marked row; before one it
+  meant what is under the cursor, which was nothing. Fixed for test10 in both editions: with nothing of ours under the cursor, a
+  controller's select means the marked row, and marks the first when there is none. A mouse click on an empty place still does nothing.
+- **Two marks:** the game's own frame went to a filter button at each up or down while our mark was on a row. Changed for test10:
+  the frame is put round our marked row, by the call the game's own menus use, for a controller only.
+- **20 presses down, 150 ms apart, moved 13 rows**, though each was read by the game. At 600 ms none was lost. Cause not known. Test10
+  asks whether the game's own list loses them too.
+- On entry the row under the resting cursor is marked. That is the cursor's own rule, as with a mouse, and is kept.
+- The plugin's log has no line for the end: the game doesn't call the plugin when it closes.
+
+## Extra steps for test10
+
+| # | Press | Expected |
+|---|---|---|
+| A | Cursor off all lists. LT or RT to our tab, then A | The first category is marked, with the game's frame round it. A again opens it |
+| B | From the categories with the cursor on Cyberpsychos: A, A, Y | It opens, the first mission's page opens, the map opens |
+| C | Down, Down in the categories, then in a category's missions | The frame is round the marked row each time, on no filter button |
+| D | A into a category after a Down; B back | After the slide the frame is round the first mission; after Back round the category |
+| E | Down x 20 at 150 ms gaps in Side, then the same in the game's own first list | Rows moved in each. If both lose presses, it is the game's |
+| F | Mouse: click on an empty place at the categories and at the missions | Nothing happens |
