@@ -169,3 +169,10 @@ Run each with mouse and keys, then with a pad, in both editions.
 - **32 passed in the journal:** with three endings remembered 29 of 39, 61.3 %, no Nocturne, "10 not found yet". Not seen: the
   Load Game row, and the journal after switching it off again.
 - **33 not run yet** (mod.io edition).
+
+**Second run the same morning (Load Game list, no save loaded):** the rebuilt plugin counted both saves that had no stored figures:
+62.7 %, 27 of 28 after the credits and 62.4 %, 26 of 28 before the ending; with each ending counted and three remembered, 61.3 %,
+29 of 39. So 29 and 32 are now seen on the Load Game row too. Not measured: how long the first count takes; a pad.
+
+**Open, D124:** a remembered ending belongs to the playthrough, so the save from *before* the ending also reads as after it (29 of 39
+in the game; 27 of 28 in the normal count, by the reader outside the game). A save with stored figures keeps its old number.
