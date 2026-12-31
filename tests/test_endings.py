@@ -51,8 +51,8 @@ def test_the_token_counts_back_in_the_world_only(run):  # noqa: F811
     assert main(run, endings(q113_corpo="Active"), ending_item=True) == (1, 2, 0)
 
 
-def test_a_remembered_epilogue_counts_and_a_remembered_part_does_not(run):  # noqa: F811
-    assert main(run, endings(), endings_seen={E + "q201_heir": True}) == (2, 2, 0)
+def test_a_remembered_ending_stays_out_of_the_normal_count(run):  # noqa: F811  (D124 (b))
+    assert main(run, endings(), endings_seen={E + "q201_heir": True}) == (1, 2, 0)
     assert main(run, endings(), endings_seen={A + "q113_corpo": True}) == (1, 2, 0)
 
 

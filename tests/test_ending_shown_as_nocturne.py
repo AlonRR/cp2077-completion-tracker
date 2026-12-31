@@ -20,7 +20,7 @@ def listed(res):
 @pytest.mark.parametrize("nocturne,met,opts,where", [
     ("Active", {}, {}, "open"),
     ("Active", {}, {"ending_item": True}, "finished"),
-    ("Active", {}, {"endings_seen": {E + "q201_heir": True}}, "finished"),
+    ("Active", {}, {"endings_seen": {E + "q201_heir": True}}, "open"),
     ("Succeeded", {"q113_corpo": "Active"}, {}, "open"),
     ("Succeeded", {"q113_corpo": "Succeeded", "q201_heir": "Succeeded"}, {}, "finished"),
     ("Inactive", {}, {}, None),

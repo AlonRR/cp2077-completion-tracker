@@ -40,7 +40,7 @@ CASES = [
     ("item", dict(item=True), None, False, (5, 28)),
     ("item in the middle", dict(item=True, met=[(A + "q113_corpo", 3)]), None, False, (4, 28)),
     ("epilogue", dict(met=[(E + "q201_heir", 3)]), None, False, (5, 28)),
-    ("remembered", dict(), {KEY: [E + "q201_heir"]}, False, (5, 28)),
+    ("remembered", dict(), {KEY: [E + "q201_heir"]}, False, (4, 28)),
     ("remembered part", dict(), {KEY: [A + "q113_corpo"]}, False, (4, 28)),
     ("another playthrough", dict(), {"10-11-12-99": [E + "q201_heir"]}, False, (4, 28)),
     ("each", dict(item=True), {KEY: [E + "q201_heir", A + "q113_corpo"]}, True, (6, 39)),
