@@ -230,10 +230,11 @@ Compared: the game's save at the point of no return, its save at the end, and th
 
 ### How an ending counts (D119)
 
-- **Done** when one of the four epilogues is finished in the journal or remembered, or when the item is there and no ending
-  mission is met (it arrives before the ending is over). **Under way** when any of the 12 is met. An ending with no epilogue
-  and no Smasher fight can't be seen.
-- **Remembered** in `endings.json` in the mod's folder (Nexus edition): each finished ending mission, per playthrough. The
+- **Done** when one of the four epilogues is finished in the save's journal, or when the item is there and no ending
+  mission is met (it arrives before the ending is over). **Under way** when any of the 12 is met. We assume every
+  ending leaves the item (D124 (b), 31 Dec 2026, the author's decision; seen only for The Devil).
+- **Remembered** in `endings.json` in the mod's folder (Nexus edition): each finished ending mission, per playthrough. Used only
+  with `count_each_ending`, so in the normal count a save from before the ending keeps its figures (D124 (b)). The
   mod.io edition can keep no file and goes by the item.
 - **Listed** as Nocturne Op55N1 (`quests/meta/02_sickness`), the quest every ending starts from (D114 (a)): open until an
   ending is done, then finished, whatever the journal says after the credits. It is not a mission of its own in the totals.

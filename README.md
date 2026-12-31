@@ -71,8 +71,8 @@ With Native Settings UI: Settings > Mods > Completion Tracker.
 | Count each ending separately | off |
 
 The 12 ending missions count as one Main mission, done once you have finished any ending. The game goes back to before the
-ending after the credits, so the mod remembers it in `endings.json` in its own folder. "Count each ending separately" counts
-all 12; an ending then counts from when the mod sees it finished.
+ending after the credits, so the mod looks for the token an ending leaves you. "Count each ending separately" counts all 12: the
+mod remembers the ones it saw finished in `endings.json` in its own folder, for all saves of that playthrough.
 
 ## The mod.io edition
 

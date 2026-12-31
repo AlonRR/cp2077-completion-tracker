@@ -449,7 +449,7 @@ std::string ScanSaveFolder(const std::string& folderUtf8, const Switches& sw) {
         auto it = states.find(e.hash);
         std::uint32_t state = it == states.end() ? 1 : it->second;
         if (state >= 2) endingMet = true;
-        if (e.epilogue && (state >= 3 || seen.count(e.path))) endingDone = true;
+        if (e.epilogue && state >= 3) endingDone = true;
     }
     // the item comes before the ending is over, so it tells only back in the world
     if (!sw.countEachEnding && !endingDone && !endingMet && !mark.empty()) endingDone = HasEndingItem(U8(folder / "sav.dat"));

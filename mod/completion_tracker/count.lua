@@ -150,10 +150,9 @@ end
 -- records hold no ending. opts.endings_seen: paths the mod saw finished; opts.ending_item: the item an ending leaves is there.
 local function oneEnding(endings, opts)
     if #endings == 0 then return nil end
-    local seen, met, finished = opts.endings_seen or {}, nil, nil
+    local met, finished = nil, nil   -- opts.endings_seen is left out: a save from before the ending keeps its figures (D124 (b))
     for _, r in ipairs(endings) do
-        local path = barePath(r)
-        if M.EPILOGUES[path] and (DONE[r.state] or seen[path]) then finished = finished or r end
+        if M.EPILOGUES[barePath(r)] and DONE[r.state] then finished = finished or r end
         if LIST[r.state] then met = met or r end
     end
     if finished then return "Succeeded", finished end

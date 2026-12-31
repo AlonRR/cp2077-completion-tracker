@@ -174,5 +174,6 @@ Run each with mouse and keys, then with a pad, in both editions.
 62.7 %, 27 of 28 after the credits and 62.4 %, 26 of 28 before the ending; with each ending counted and three remembered, 61.3 %,
 29 of 39. So 29 and 32 are now seen on the Load Game row too. Not measured: how long the first count takes; a pad.
 
-**Open, D124:** a remembered ending belongs to the playthrough, so the save from *before* the ending also reads as after it (29 of 39
+**D124, answered (b) on 31 Dec 2026:** the normal count now goes by the save itself (`docs/counting.md`), so it no longer does what
+this run found: a remembered ending belongs to the playthrough, so the save from *before* the ending also reads as after it (29 of 39
 in the game; 27 of 28 in the normal count, by the reader outside the game). A save with stored figures keeps its old number.
