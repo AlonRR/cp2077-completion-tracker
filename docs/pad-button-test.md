@@ -89,6 +89,17 @@ from after a checkpoint reload. Seen besides the steps, and kept:
 - At the first mouse move after buttons, the game's frame can stay in an empty place for a moment (seen 0.8 s after the move, gone
   at 2.5 s in a second try).
 
+**modpad1** (31 Dec 2026, test11, mod.io edition with RED4ext for the test plugin alone, a save at 83 of 330, no crash): steps 0, 2, 4
+to 11, 14, 16 to 18, A to D, F, G and J pass. The end of a slide is seen here too, so the frame sits on the marked row after A and
+after B. Up and down on a page do nothing, as expected. Not done: step 1's Down in the game's own list; steps 12 and 13 with a failed
+mission (the save has none; the end of a list was checked in Gigs). After B closes the map the journal starts again at its first
+filter; the tracker does not touch that, and whether the plain game does the same is not checked yet.
+
+**The pad2 crash, from its dump:** a read at address 0 on a thread whose stack holds return addresses of the game and Windows only,
+none of CompletionTracker.dll or CtPadFeed.dll (both were loaded). None of the 35 older crash records with a dump has this address.
+That makes a fault of ours unlikely but does not rule it out. Next check: ten starts of test11 as it would be released, without
+CtPadFeed. If one start in three crashed, ten clean ones would come up about 2 times in 100.
+
 ## Extra steps for test10
 
 | # | Press | Expected |
