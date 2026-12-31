@@ -262,6 +262,10 @@ private function CTLClick( target : weak< inkWidget > )
 	{
 		return;	// that button's own click
 	}
+	if( CTLPadTakesMark( target ) )
+	{
+		return;	// nothing was marked: the first row is now
+	}
 	if( m_ctlStep > 1 || m_ctlMissions.RowOf( target ) >= 0 || m_ctlMissions.Hovered() >= 0 )
 	{
 		CTLClickMission( target );
@@ -269,6 +273,57 @@ private function CTLClick( target : weak< inkWidget > )
 	else
 	{
 		CTLClickRow( m_ctlList.RowOf( target ) );
+	}
+}
+
+// The pad's select with nothing of ours under its cursor means the marked row, as after a move by its buttons: until then it did
+// nothing (test pad1, 31 Dec 2026). True when no row was marked: the press then marks the first and is used up.
+@addMethod( questLogGameController )
+private function CTLPadTakesMark( target : weak< inkWidget > ) : Bool
+{
+	if( m_ctlByKeys || m_ctlStep == 3 || m_ctlOverPage || !( CTLOnPad() ) )
+	{
+		return false;
+	}
+	if( m_ctlList.RowOf( target ) >= 0 || m_ctlList.Hovered() >= 0 )
+	{
+		return false;
+	}
+	if( m_ctlMissions.LineOf( m_ctlMissions.RowOf( target ) ) >= 0 || m_ctlMissions.LineOf( m_ctlMissions.Hovered() ) >= 0 )
+	{
+		return false;
+	}
+	m_ctlByKeys = true;
+	if( m_ctlStep == 1 && m_ctlList.Selected() < 0 )
+	{
+		CTLMoveByKeys( 1 );
+		return true;
+	}
+	return false;
+}
+
+@addMethod( questLogGameController )
+private function CTLOnPad() : Bool
+{
+	var player : weak< GameObject >;
+	player = ( ( GameObject )( GetPlayerControlledObject() ) );
+	return player && player.PlayerLastUsedPad();
+}
+
+// The game moves its own frame at each press of the pad's up and down, and finds only the filter buttons: it is put round our mark.
+// Not for keys, where it would drag the mouse pointer along.
+@addMethod( questLogGameController )
+public function CTLFrameToMark()
+{
+	var hit : weak< inkWidget >;
+	if( !( m_ctlOn ) || !( m_ctlByKeys ) || m_ctlStep == 3 || !( CTLOnPad() ) )
+	{
+		return;
+	}
+	hit = ( ( m_ctlStep == 1 ) ? ( m_ctlList.MarkedHit() ) : ( m_ctlMissions.MarkedHit() ) );
+	if( hit )
+	{
+		SetCursorOverWidget( hit );
 	}
 }
 
@@ -532,6 +587,7 @@ private function CTLBuildMissions( root : inkCompoundWidget )
 	m_ctlShield = shield;
 	m_ctlFrame = frame;
 	m_ctlMissions = missions;
+	missions.SetTab( this );
 }
 
 @addMethod( questLogGameController )
@@ -717,11 +773,13 @@ private function CTLMoveByKeys( delta : Int32 )
 		m_ctlList.Move( delta );
 		m_ctlList.SetHovered( -1 );	// a mouse left resting on a row must not outweigh the keys
 		CTLShowPane();
+		CTLFrameToMark();
 	}
 	else if( m_ctlStep == 2 )
 	{
 		m_ctlMissions.Move( delta );
 		CTLShowPage();
+		CTLFrameToMark();
 	}
 }
 
@@ -841,6 +899,7 @@ private function CTLSlide( panel : inkWidget, left : Float )
 	var move : inkAnimMargin;
 	var fade : inkAnimTransparency;
 	var slide : inkAnimDef;
+	var proxy : inkAnimProxy;
 	panel.StopAllAnimations();
 	from = panel.GetMargin();
 	move = new inkAnimMargin;
@@ -860,7 +919,11 @@ private function CTLSlide( panel : inkWidget, left : Float )
 		fade.SetDuration( 0.05 );
 		slide.AddInterpolator( fade );
 	}
-	panel.PlayAnimation( slide );
+	proxy = panel.PlayAnimation( slide );
+	if( left >= 0.0 )
+	{
+		proxy.RegisterToCallback( inkanimEventType.OnFinish, m_ctlMissions, 'OnCTLSlid' );
+	}
 }
 
 // The game's page, filled by the game's own code for the current mission. That code also makes it the quest its track key acts on.

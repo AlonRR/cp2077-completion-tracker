@@ -246,6 +246,8 @@ protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
       }
     } else if click && !this.m_ctByKeys && this.CTIsFilterButton(e.GetTarget()) {
       // that button's own click
+    } else if click && this.CTPadTakesMark(e.GetTarget()) {
+      // nothing was marked: the first row is now
     } else if click && (this.m_ctStep > 1 || this.m_ctMissions.RowOf(e.GetTarget()) >= 0 || this.m_ctMissions.Hovered() >= 0) {
       this.CTClickMission(e.GetTarget());
     } else if e.IsAction(n"click") || e.IsAction(n"tap") {
@@ -253,6 +255,54 @@ protected cb func OnReleaseInput(e: ref<inkPointerEvent>) -> Bool {
     }
   }
   return wrappedMethod(e);
+}
+
+// The pad's select with nothing of ours under its cursor means the marked row, as after a move by its buttons: until then it did
+// nothing (test pad1, 31 Dec 2026). True when no row was marked: the press then marks the first and is used up.
+@addMethod(questLogGameController)
+private func CTPadTakesMark(target: wref<inkWidget>) -> Bool {
+  if this.m_ctByKeys || this.m_ctStep == 3 || this.m_ctOverPage || !this.CTOnPad() {
+    return false;
+  }
+  if this.m_ctList.RowOf(target) >= 0 || this.m_ctList.Hovered() >= 0 {
+    return false;
+  }
+  if this.m_ctMissions.LineOf(this.m_ctMissions.RowOf(target)) >= 0 || this.m_ctMissions.LineOf(this.m_ctMissions.Hovered()) >= 0 {
+    return false;
+  }
+  this.m_ctByKeys = true;
+  if this.m_ctStep == 1 && this.m_ctList.Selected() < 0 {
+    this.m_ctList.Move(1);
+    this.CTMovedByKeys();
+    return true;
+  }
+  return false;
+}
+
+@addMethod(questLogGameController)
+private func CTOnPad() -> Bool {
+  let player = this.GetPlayerControlledObject() as GameObject;
+  return IsDefined(player) && player.PlayerLastUsedPad();
+}
+
+// The game moves its own frame at each press of the pad's up and down, and finds only the filter buttons: it is put round our mark.
+// Not for keys, where it would drag the mouse pointer along.
+@addMethod(questLogGameController)
+private func CTFrameToMark() {
+  if !this.m_ctOn || !this.m_ctByKeys || this.m_ctStep == 3 || !this.CTOnPad() {
+    return;
+  }
+  let hit = this.m_ctStep == 1 ? this.m_ctList.MarkedHit() : this.m_ctMissions.MarkedHit();
+  if IsDefined(hit) {
+    this.SetCursorOverWidget(hit);
+  }
+}
+
+// The panels have stopped: until then their rows were somewhere else.
+@addMethod(questLogGameController)
+protected cb func OnCTSlid(proxy: ref<inkAnimProxy>) -> Bool {
+  this.CTFrameToMark();
+  return true;
 }
 
 @addMethod(questLogGameController)
@@ -571,6 +621,7 @@ private func CTMovedByKeys() {
   this.m_ctByKeys = true;
   this.m_ctList.SetHovered(-1);  // a mouse left resting on a row must not outweigh the keys
   this.CTShowPane();
+  this.CTFrameToMark();
 }
 
 // A click seen by OnReleaseInput. Registered on the row itself it never arrived (load test ct-rowclick121-A2, 25 Dec 2026). row
@@ -651,6 +702,7 @@ private func CTMoveMission(delta: Int32) {
   if this.m_ctStep == 2 {
     this.m_ctMissions.Move(delta);
     this.CTShowPage();
+    this.CTFrameToMark();
     return;
   }
   let scroll = this.m_detailsPanelCtrl.m_scrollContainerCtrl;
@@ -731,7 +783,10 @@ private func CTSlide(panel: ref<inkWidget>, left: Float) {
     fade.SetDuration(0.05);
     slide.AddInterpolator(fade);
   }
-  panel.PlayAnimation(slide);
+  let proxy = panel.PlayAnimation(slide);
+  if left >= 0.0 {
+    proxy.RegisterToCallback(inkanimEventType.OnFinish, this, n"OnCTSlid");
+  }
 }
 
 // The game's page, filled by the game's own code for the current mission. That code also makes it the quest its track key acts on.

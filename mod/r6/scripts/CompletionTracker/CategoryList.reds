@@ -116,6 +116,14 @@ public class CTCategoryList {
     return this.m_selected;
   }
 
+  // What the pad's frame goes round for the marked row; null when none is marked.
+  public func MarkedHit() -> wref<inkWidget> {
+    if this.m_selected < 0 || this.m_selected >= ArraySize(this.m_hits) {
+      return null;
+    }
+    return this.m_hits[this.m_selected];
+  }
+
   public func Hovered() -> Int32 {
     return this.m_hovered;
   }

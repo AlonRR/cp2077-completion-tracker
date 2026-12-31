@@ -24,6 +24,7 @@ class CTLMissionList
 	private var m_texts : array< String >;	// the other lines' text
 	private var m_journal : weak< JournalManager >;
 	private var m_cat : Int32;
+	private var m_tab : weak< questLogGameController >;
 	private var m_offset : Int32;	// the line the first row draws
 	private var m_current : Int32;	// the current mission's line, -1 for none
 	private var m_hovered : Int32;	// the row under the mouse, -1 for none
@@ -34,6 +35,20 @@ class CTLMissionList
 		list = new CTLMissionList;
 		list.Init( parent, width );
 		return list;
+	}
+
+	public function SetTab( tab : weak< questLogGameController > )
+	{
+		m_tab = tab;
+	}
+
+	// The panels have stopped: until then their rows were somewhere else. Here, as an event added to the game's class never runs.
+	protected event OnCTLSlid( proxy : inkAnimProxy )
+	{
+		if( m_tab )
+		{
+			m_tab.CTLFrameToMark();
+		}
 	}
 
 	public function Root() : weak< inkCanvas >
@@ -216,6 +231,18 @@ class CTLMissionList
 	{
 		if( row >= 0 && IsMission( row + m_offset ) ) { return row + m_offset; }
 		return -1;
+	}
+
+	// What the pad's frame goes round for the current mission; null when it is not on screen.
+	public function MarkedHit() : weak< inkWidget >
+	{
+		var row : Int32;
+		row = m_current - m_offset;
+		if( m_current < 0 || row < 0 || row >= m_hits.Size() )
+		{
+			return NULL;
+		}
+		return m_hits[ row ];
 	}
 
 	public function SetHovered( row : Int32 )

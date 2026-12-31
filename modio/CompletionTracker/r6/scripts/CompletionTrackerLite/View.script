@@ -192,6 +192,16 @@ class CTLCategoryList
 		return used;
 	}
 
+	// What the pad's frame goes round for the marked row; null when none is marked.
+	public function MarkedHit() : weak< inkWidget >
+	{
+		if( m_selected < 0 || m_selected >= m_hits.Size() )
+		{
+			return NULL;
+		}
+		return m_hits[ m_selected ];
+	}
+
 	public function Selected() : Int32
 	{
 		return m_selected;

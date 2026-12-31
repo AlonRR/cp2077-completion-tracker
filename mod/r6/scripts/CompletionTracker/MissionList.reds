@@ -179,6 +179,15 @@ public class CTMissionList {
     return row >= 0 && this.IsMission(row + this.m_offset) ? row + this.m_offset : -1;
   }
 
+  // What the pad's frame goes round for the current mission; null when it is not on screen.
+  public func MarkedHit() -> wref<inkWidget> {
+    let row = this.m_current - this.m_offset;
+    if this.m_current < 0 || row < 0 || row >= ArraySize(this.m_hits) {
+      return null;
+    }
+    return this.m_hits[row];
+  }
+
   public func SetHovered(row: Int32) {
     this.m_hovered = row;
   }
