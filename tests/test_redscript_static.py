@@ -853,3 +853,33 @@ def test_the_kept_reads_are_dropped_when_a_count_switch_changed():
     assert "m_scanSwitches" in body and "this.KeepOnlyScans(false)" in body
     sys_ = func_body(strip_comments(reds("CompletionSystem.reds")), "SetSettings")
     assert "SetScanSwitches(" in sys_ and "countVehicleOffers" in sys_
+
+
+# ---- D131 (a), 1 Jan 2027: figures stored under older counting rules are counted again ------------------------------------
+
+def test_stored_figures_carry_the_counting_rules():
+    store = strip_comments(reds("SidecarStore.reds"))
+    assert int(re.search(r"return (\d+);", func_body(store, "CountRules")).group(1)) >= 2
+    assert r'\"count_rules\":" + IntToString(SidecarStore.CountRules())' in func_body(store, "ToJson")
+    parse = func_body(store, "Parse")
+    assert 'obj.HasKey("count_rules")' in parse  # a file from before 1.3.0 has no such key: its rules stay 0
+    assert 's.rules = Cast<Int32>(obj.GetKeyInt64("count_rules"));' in parse
+
+
+def test_old_figures_are_set_aside_only_when_the_plugin_can_recount():
+    # load test of 1.3.0 rc1: a later save showed 68.5 % (old rules) beside an earlier one's 70.6 % (new rules)
+    reload = func_body(strip_comments(reds("SidecarStore.reds")), "Reload")
+    assert "let recount = CTPlugin.Available();" in reload
+    assert re.search(r"if recount && entry\.ok && entry\.rules < SidecarStore\.CountRules\(\) \{\s*"
+                     r"ArrayPush\(this\.m_stale, entry\.playTime\);\s*\} else \{\s*ArrayPush\(this\.m_entries, entry\);", reload)
+    assert reload.index("ArrayClear(this.m_stale)") < reload.index("ArrayPush(this.m_stale")
+
+
+def test_a_recount_replaces_the_old_figures_file():
+    store = strip_comments(reds("SidecarStore.reds"))
+    poll = func_body(store, "Poll")
+    assert poll.index("this.AddScan(entry)") < poll.index("this.StoreRecount(entry)") < poll.index('this.FinishScan(entry, "")')
+    body = func_body(store, "StoreRecount")
+    assert "ArrayContains(this.m_stale, entry.playTime)" in body  # only a save that had old figures; others stay unwritten
+    assert "SidecarStore.ToJson(entry.figures, entry.playTime, entry.playthroughID)" in body
+    assert "SidecarStore.ToJson(figures, played, \"\")" in func_body(store, "WriteForLatestSave")

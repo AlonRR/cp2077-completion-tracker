@@ -46,6 +46,8 @@ the Load Game screen.
   how many you haven't found yet. Pick a mission to open its journal page, where you can track an open mission or show it on the map.
 - Main is now out of 28 instead of 41, so your percentage will change. The three life-path openings count as one mission, and
   so do the 12 ending missions: done once you have finished any ending.
+- Saves recorded by an older version are counted again when you select them on the Load Game screen. Until then their row shows no
+  percentage.
 - New setting: "Count each ending separately" counts all 12 ending missions, and remembers each one the mod sees finished. It is
   off by default.
 - Saves made during an ending or after the credits now get their own figures.
@@ -104,8 +106,8 @@ the Load Game screen.
 
 Every save made with the mod installed carries its figures. Saves made before you installed it are read by the included
 RED4ext plugin when you select them on the Load Game screen: read only, in well under a second, and nothing is written to
-your saves. Without the plugin (for example when RED4ext skips it after a game patch) those saves show a dash until
-loaded and saved once.
+your saves. Without the plugin (for example when RED4ext skips it after a game patch) those saves show no percentage
+until loaded and saved once, and saves recorded by a version before 1.3.0 keep their old percentage.
 
 **Compatibility**
 

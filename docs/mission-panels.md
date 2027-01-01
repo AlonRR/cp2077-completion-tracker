@@ -183,3 +183,8 @@ in the game; 27 of 28 in the normal count, by the reader outside the game). A sa
 with Nocturne under OPEN (`item false, seen 3`). Seen beside it: Mods 1 of 1 on the Load Game list and 1 of 35 in the journal for the
 same save. That is the rule of `docs/counting.md` (Mod-added quests): the journal lists every installed mod's quests, the save
 reader counts those the save holds. Left to run: check 33, the mod.io edition.
+
+**1.3.0 rc1 load test, 1 Jan 2027 (port session): passed, then held under D47.** Plugin 1.3.0 loads, 0 errors, no crash; both saves,
+the separate-endings setting and a new save after the credits give the expected figures. Held because every stored figures file
+(197 of 197 in the author's install) counts out of 343, and the list showed them beside recounted rows: a later save 68.5 %, an earlier
+one 70.6 %. D131 (a): such a file is set aside when the plugin can count the save again (`docs/redscript.md`).

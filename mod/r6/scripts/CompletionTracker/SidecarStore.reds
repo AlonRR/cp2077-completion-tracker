@@ -22,12 +22,14 @@ public class CTSidecar {
   // save-write time, so a save that changed on disk since is read again; empty for a sidecar
   public let scanKey: String;
   public let scanStamp: Int64;
+  public let rules: Int32;  // the counting rules the figures were made under (CountRules); 0 in a file from before 1.3.0
 }
 
 public class SidecarStore extends ScriptableService {
   private let m_storage: ref<FileSystemStorage>;
   private let m_entries: array<ref<CTSidecar>>;
   private let m_loaded: Bool;
+  private let m_stale: array<Int64>;  // play times of the files set aside for their older counting rules (Reload)
   private let m_showOnLoadScreen: Bool = true;
   private let m_panel: wref<CTDetailsView>;
   private let m_requests: wref<inkISystemRequestsHandler>;
@@ -63,6 +65,12 @@ public class SidecarStore extends ScriptableService {
   private let m_takeCalls: Int32;
   private let m_tried: array<String>;
   private let m_triedWhy: array<String>;  // parallel to m_tried: what the panel says for that row
+
+  // Raise it when the same journal gives other figures than before, so stored figures are counted again (D131 (a)).
+  // 2: 1.3.0, the ending missions and the life-path openings count as one each.
+  private static func CountRules() -> Int32 {
+    return 2;
+  }
 
   private cb func OnLoad() {
     this.m_storage = FileSystem.GetStorage("CompletionTracker");
@@ -213,6 +221,7 @@ public class SidecarStore extends ScriptableService {
     this.KeepOnlyScans(true);  // the plugin's reads stay for the game session; the sidecar files are read again below
     ArrayClear(this.m_tried);  // a failed row is tried again on the next open
     ArrayClear(this.m_triedWhy);
+    ArrayClear(this.m_stale);
     this.m_polling = false;  // the old menu's fade chain ended with its panel
     this.m_ticket = 0;
     this.m_pendingKey = "";
@@ -228,6 +237,9 @@ public class SidecarStore extends ScriptableService {
     if !IsDefined(this.m_storage) {
       return;
     }
+    // Figures made under older rules would stand beside new ones as if progress had been lost. With the plugin such a file is
+    // set aside and the save is read again once its row rests; without it the old figures are all there is, so they stay.
+    let recount = CTPlugin.Available();
     let files = this.m_storage.GetFiles();
     let i = 0;
     while i < ArraySize(files) && i < 400 {
@@ -235,7 +247,11 @@ public class SidecarStore extends ScriptableService {
       if StrEndsWith(name, ".json") {
         let entry = SidecarStore.Parse(files[i].ReadAsJson());
         if IsDefined(entry) {
-          ArrayPush(this.m_entries, entry);
+          if recount && entry.ok && entry.rules < SidecarStore.CountRules() {
+            ArrayPush(this.m_stale, entry.playTime);
+          } else {
+            ArrayPush(this.m_entries, entry);
+          }
         }
       }
       i += 1;
@@ -311,6 +327,9 @@ public class SidecarStore extends ScriptableService {
     s.timestamp = key.GetKeyInt64("timestamp");
     s.playthroughID = key.GetKeyString("playthroughID");
     s.playTime = key.GetKeyInt64("playTime");
+    if obj.HasKey("count_rules") {
+      s.rules = Cast<Int32>(obj.GetKeyInt64("count_rules"));
+    }
     let f = CTFigures.Create();
     f.dlcEp1 = obj.GetKeyBool("dlc_ep1");
     f.overall = SidecarStore.ParseBucket(obj.GetKey("overall"));
@@ -510,11 +529,24 @@ public class SidecarStore extends ScriptableService {
       entry.scanKey = this.m_pendingKey;
       entry.scanStamp = Cast<Int64>(this.m_pendingMeta.timestamp);
       this.AddScan(entry);
+      this.StoreRecount(entry);
       this.FinishScan(entry, "");
     } else {
       this.FinishScan(null, IsDefined(entry) && NotEquals(entry.error, "") ? entry.error : "the save could not be read");
     }
     return false;
+  }
+
+  // A save whose stored figures were set aside gets the new ones in their place, so its row has a percentage from now on.
+  // The playthrough is known here, and is written so that another playthrough's save of the same second can't match.
+  private func StoreRecount(entry: ref<CTSidecar>) {
+    if !IsDefined(this.m_storage) || entry.playTime <= 0l || !ArrayContains(this.m_stale, entry.playTime) {
+      return;
+    }
+    let file = this.m_storage.GetFile("save-" + IntToString(Cast<Int32>(entry.playTime)) + ".json");
+    if IsDefined(file) {
+      file.WriteText(SidecarStore.ToJson(entry.figures, entry.playTime, entry.playthroughID));
+    }
   }
 
   // A failed row is remembered with its reason until the next Reload, and the panel shows the reason under the usual line.
@@ -562,13 +594,13 @@ public class SidecarStore extends ScriptableService {
     }
     let file = this.m_storage.GetFile("save-" + IntToString(Cast<Int32>(played)) + ".json");
     if IsDefined(file) {
-      file.WriteText(SidecarStore.ToJson(figures, played));
+      file.WriteText(SidecarStore.ToJson(figures, played, ""));
       this.m_loaded = false;
     }
   }
 
   // The scanner's shape (tracker/scan.py): pct is a number with one decimal, null when total is 0.
-  private static func ToJson(f: ref<CTFigures>, playTime: Int64) -> String {
+  private static func ToJson(f: ref<CTFigures>, playTime: Int64, playthroughID: String) -> String {
     let names = CompletionFormat.CategoryNames();
     let cats = "";
     let i = 0;
@@ -576,8 +608,9 @@ public class SidecarStore extends ScriptableService {
       cats += (i > 0 ? "," : "") + "\"" + names[i] + "\":" + SidecarStore.BucketJson(f.cats[i]);
       i += 1;
     }
-    let text = "{\"ok\":true,\"scanner_version\":\"mod\",\"catalogue_hash\":null,\"folder\":null,";
-    text += "\"key\":{\"name\":null,\"internalName\":null,\"timestamp\":null,\"timestampString\":null,\"playthroughID\":null,\"saveType\":null,";
+    let playthrough = Equals(playthroughID, "") ? "null" : "\"" + playthroughID + "\"";
+    let text = "{\"ok\":true,\"scanner_version\":\"mod\",\"catalogue_hash\":null,\"folder\":null,\"count_rules\":" + IntToString(SidecarStore.CountRules()) + ",";
+    text += "\"key\":{\"name\":null,\"internalName\":null,\"timestamp\":null,\"timestampString\":null,\"playthroughID\":" + playthrough + ",\"saveType\":null,";
     text += "\"playTime\":" + IntToString(Cast<Int32>(playTime)) + ",\"level\":null,\"gameVersion\":null},";  // LatestSaveMetadataInfo has no version
     text += "\"dlc_ep1\":" + (f.dlcEp1 ? "true" : "false") + ",\"warnings\":[],";
     text += "\"overall\":" + SidecarStore.BucketJson(f.overall) + ",\"categories\":{" + cats + "}}";
