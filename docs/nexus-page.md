@@ -36,8 +36,8 @@ the Load Game screen.
 - In the journal: a Completion tab after the quest filters, showing the overall percentage. Select it and the list shows
   one row per category (Main, Side, Gigs, NCPD, Cyberpsychos, Phantom Liberty, Other); pick a category to see its missions,
   and a mission to open its journal page.
-- On the Load Game screen: "Completion" and the percentage in every save's info line, and a framed panel with the full
-  breakdown for the selected save, so you can compare saves without loading them.
+- On the Load Game screen: "Completion" and the percentage in the info line of every save the mod has counted, and a
+  framed panel with the full breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
 
 **New in 1.3.0**
@@ -146,7 +146,7 @@ RedFileSystem, RedData, Cyber Engine Tweaks and redscript, and the end of these 
 (the newest), `r6/logs/redscript_rCURRENT.log`, `bin/x64/plugins/cyber_engine_tweaks/cyber_engine_tweaks.log`.
 
 **Settings** (with Native Settings UI): Show in journal, Show on load screen, Count Phantom Liberty in the total, Count
-vehicle offers in the total, Count mod quests in the total.
+vehicle offers in the total, Count mod quests in the total, Count each ending separately.
 
 ## Before publishing
 

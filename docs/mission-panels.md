@@ -193,3 +193,9 @@ one 70.6 %. D131 (a): such a file is set aside when the plugin can count the sav
 restart; untouched files stay byte-identical; 0 errors. Not measured yet: a 343 row without the plugin. A save that never had a file was
 empty again after the restart, so since D132 (a) every counted save is stored. That made stored figures outlive a changed setting, so each
 file also names its count settings.
+
+**1.3.0 rc3 load test, 1 Jan 2027: all seven checks passed** (zip sha256 a166696e...43df, built at 35273e8). The loading icon turns and is gone
+with the figures, 0.57 s after the row was reached; a save without a file is stored and shows its figure after a restart; "Count each ending
+separately" on gives 234 and 235 of 341, off again 233 of 330; without the plugin the old rows keep 68.5 % and no file changes; 0 errors.
+The game's own spinner at the first opening: 3.3 to 3.5 s with the plugin, 2.8 to 3.0 s without (one run each; about 5 s on 1.2.0).
+`switches` ends in `end1.0` with that setting on: on, and the number of endings remembered.
