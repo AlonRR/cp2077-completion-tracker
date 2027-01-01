@@ -275,3 +275,6 @@ vehicle offers in the total, Count mod quests in the total.
   by copies with only that text blanked (`out/blanked/`, sha256 ed3f5ab4...5bd9 and 53218af4...4170; 246 bytes of text in the DLL,
   all else equal). Nexus authors can only archive a file, and archived files stay reachable through the API, so
   removing the old ones takes a request to Nexus support (<https://www.nexusmods.com/news/14538>).
+  The request is approved (A130, 1 Jan 2027) and goes out only once 1.3.0 and the clean 1.1.4 are up. Route: the support address in
+  Nexus's privacy policy (<https://help.nexusmods.com/article/20-privacy-policy>, last updated 5 Nov 2025), which also gives a right to ask
+  for erasure of personal data, with an answer aimed at within a month. No page found states a rule or form for removing archived files.
