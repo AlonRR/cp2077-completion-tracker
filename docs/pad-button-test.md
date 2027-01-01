@@ -93,12 +93,20 @@ from after a checkpoint reload. Seen besides the steps, and kept:
 to 11, 14, 16 to 18, A to D, F, G and J pass. The end of a slide is seen here too, so the frame sits on the marked row after A and
 after B. Up and down on a page do nothing, as expected. Not done: step 1's Down in the game's own list; steps 12 and 13 with a failed
 mission (the save has none; the end of a list was checked in Gigs). After B closes the map the journal starts again at its first
-filter; the tracker does not touch that, and whether the plain game does the same is not checked yet.
+filter. That is the game's own rule, read in its scripts: closing the map opens the journal anew (`hubMenuGameController.script`,
+`OnBackActionCallback`), and a new journal selects the tracked quest (`questLog.script`, `OnAllElementsSpawned`). The tracker has no
+code for the map.
 
 **The pad2 crash, from its dump:** a read at address 0 on a thread whose stack holds return addresses of the game and Windows only,
 none of CompletionTracker.dll or CtPadFeed.dll (both were loaded). None of the 35 older crash records with a dump has this address.
 That makes a fault of ours unlikely but does not rule it out. Next check: ten starts of test11 as it would be released, without
 CtPadFeed. If one start in three crashed, ten clean ones would come up about 2 times in 100.
+
+**Ten plain starts** (1 Jan 2027, test11, Nexus edition, no CtPadFeed, each open 270 s or more): 0 crashes, 0 freezes. The Completion
+page was photographed in 8 of them, with the same figures each time; in the first, other mods' messages kept the journal from opening,
+and the second has no picture of the page. All starts with the test builds since 29 Dec: 35, of which 3 crashed while starting, all
+before test11. Two were the game's 120 s watchdog, which this PC's set-up also had on 24 Dec, before these builds. The third is the pad2
+crash above: cause not known, not seen again. At a true rate of 1 in 10, ten clean starts would still come up about 1 time in 3.
 
 ## Extra steps for test10
 
