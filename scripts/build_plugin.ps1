@@ -10,6 +10,7 @@
 # The RED4ext SDK (a git clone kept under out/, gitignored, at the commit pinned below) is used as headers only: no SDK
 # build script runs. Our sources only are compiled; the DLL is never run on this host (it runs in the game, in the port
 # session's load tests).
+# An SDK header puts its own file path in the DLL; /d1trimfile cuts it to the part inside the SDK's include folder.
 # Exit 0 and the DLL path on success; 1 on a compile error; 2 when the set-up is missing.
 [CmdletBinding()]
 param(
@@ -53,7 +54,7 @@ $sources = $files |
 $src = ($sources | ForEach-Object { '"' + $_ + '"' }) -join ' '
 $cl = "cl /nologo /std:c++20 /O2 /MT /EHsc /W3 /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_SILENCE_CXX20_U8PATH_DEPRECATION_WARNING " +
       $(if ($Diag) { "/DCT_PLUGIN_DIAG " } else { "" }) +
-      "/I`"$inc`" /I`"$vend`" /Fo`"$outAbs\\`" $src /LD /link /OUT:`"$outAbs\$name.dll`" /IMPLIB:`"$outAbs\$name.lib`" " +
+      "/d1trimfile:`"$inc\\`" /I`"$inc`" /I`"$vend`" /Fo`"$outAbs\\`" $src /LD /link /OUT:`"$outAbs\$name.dll`" /IMPLIB:`"$outAbs\$name.lib`" " +
       "Shell32.lib Ole32.lib User32.lib"
 $log = Join-Path $outAbs 'build.log'
 cmd /c "call `"$vcvars`" >nul && $cl" *> $log

@@ -5,6 +5,7 @@ here: its tables are read from the file. Exports: the four entry points RED4ext 
 player needs no Visual C++ runtime (/MT).
 """
 import os
+import re
 import shutil
 import struct
 import subprocess
@@ -149,3 +150,26 @@ def test_a_diag_dll_builds_clean_and_carries_the_log(tmp_path):
     assert "warning" not in (tmp_path / "build.log").read_text(errors="replace").lower()
     _, imports = pe_tables(data)
     assert set(imports) <= {"kernel32.dll", "user32.dll", "shell32.dll", "ole32.dll"}, imports
+
+
+# ---- no path of the build machine in the file players download (1.2.2 carried one from an SDK header) ----
+
+def absolute_paths(data):
+    """Windows paths with a drive letter, as plain and as UTF-16 text; a web address is none."""
+    plain = re.findall(rb"[A-Za-z]:[\\/](?![\\/])[ -~]{3,}", data)
+    wide = re.findall(rb"[A-Za-z]\0:\0[\\/]\0(?![\\/])(?:[ -~]\0){3,}", data)
+    return plain + wide
+
+
+def test_the_path_search_finds_both_kinds_of_text():
+    path = "D:\\work\\sdk\\file.hpp"
+    assert absolute_paths(b"\1\2" + path.encode() + b"\0") == [path.encode()]
+    assert absolute_paths(b"\1\2" + path.encode("utf-16-le") + b"\0\0") == [path.encode("utf-16-le")]
+    web = "https://example.org/page"
+    assert absolute_paths(web.encode() + b"\0\0" + web.encode("utf-16-le")) == []
+
+
+def test_the_release_dll_names_no_folder_of_the_build_machine(dll):
+    data = dll.read_bytes()
+    assert "DynArray.hpp".encode("utf-16-le") in data, "the SDK header's name is gone: is this search still looking at the right text?"
+    assert not absolute_paths(data)
