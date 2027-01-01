@@ -284,7 +284,7 @@ vehicle offers in the total, Count mod quests in the total, Count each ending se
   archived (zip sha256 a166696e...43df, tag v1.3.0 at 1702395). Just before it, the blanked 1.1.4 went up as file 199155 and archived
   191749: in that order, because each upload also sets the version shown on the page. Both kept the requirement list of the file they
   updated, checked with `status` afterwards, so `require` was not needed. Page text and changelog were sent with `nexus-author.py`.
-  Gallery: three new 1920x1080 shots (Load Game, the thumbnail; a category's missions; a mission page). The old main Load Game shot and the
-  old journal shot are hidden ("Hide from gallery" in the edit page's Media step), not deleted. The GitHub v1.0.0 asset is replaced by the
+  Gallery: three new 1920x1080 shots (Load Game, the thumbnail; a category's missions; a mission page). The two old Load Game shots
+  (both showed Main out of 41; the second one: A140) and the old journal shot are hidden ("Hide from gallery" in the edit page's Media step), not deleted. The GitHub v1.0.0 asset is replaced by the
   blanked copy, and its public download was checked by sha256 (53218af4...4170). All seven old Nexus files are archived; the removal
   request is the step that is left.
