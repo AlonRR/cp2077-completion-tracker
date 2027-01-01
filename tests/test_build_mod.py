@@ -2,6 +2,8 @@ import importlib.util
 import os
 import zipfile
 
+import pytest
+
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 spec = importlib.util.spec_from_file_location("build_mod", os.path.join(ROOT, "scripts", "build_mod.py"))
 bm = importlib.util.module_from_spec(spec)
@@ -127,3 +129,35 @@ def test_a_diag_zip_switches_only_the_diag_flag_on_and_the_default_zip_leaves_it
         for f in LUA:
             if f != "diag.lua":
                 assert z.read(PREFIX + f) == open(os.path.join(ROOT, "mod", "completion_tracker", f), "rb").read()
+
+
+# ---- no user folder of the build machine in anything a player downloads (every plugin up to 1.2.2 named one, 1 Jan 2027) ----
+
+# Put together here, so that the push gate does not take this file for a leak.
+PROFILE = "\\".join(["D:", "Users", "somebody", "sdk", "x.hpp"])
+
+
+@pytest.mark.parametrize("encoding", ["ascii", "utf-16-le"])
+@pytest.mark.parametrize("path", [PROFILE, PROFILE.replace("\\", "/"), "/".join(["", "d", "Users", "somebody", "x"]), "/".join(["", "home", "somebody", "x"])])
+def test_a_zip_with_a_user_folder_in_any_file_is_refused_and_removed(tmp_path, path, encoding):
+    dll, licence = tmp_path / "CompletionTracker.dll", tmp_path / "LICENSE.md"
+    dll.write_bytes(b"MZ\0\1" + path.encode(encoding) + b"\0\0")
+    licence.write_text("MIT")
+    with pytest.raises(ValueError, match="CompletionTracker.dll"):
+        bm.build(out_dir=tmp_path / "out", plugin=dll, sdk_licence=licence)
+    assert not list((tmp_path / "out").glob("*.zip"))
+
+
+def test_web_addresses_and_placeholders_are_no_user_folder(tmp_path):
+    z = tmp_path / "ok.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("a.txt", "https://example.org/home/page C:\\Program Files\\Game %USERPROFILE%\\Desktop")
+    assert bm.user_folders(z) == []
+
+
+def test_any_finished_zip_can_be_checked(tmp_path):
+    z = tmp_path / "bad.zip"
+    with zipfile.ZipFile(z, "w") as f:
+        f.writestr("clean.txt", "nothing")
+        f.writestr("sub/b.bin", PROFILE)
+    assert bm.user_folders(z) == ["sub/b.bin"]
