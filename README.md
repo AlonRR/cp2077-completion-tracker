@@ -1,11 +1,11 @@
 # Cyberpunk 2077 completion tracker
 
-A mod for Cyberpunk 2077 2.5 (Phantom Liberty included) that shows how much of the game you have completed, as a percentage,
+A mod for Cyberpunk 2077 2.51 (Phantom Liberty included) that shows how much of the game you have completed, as a percentage,
 with a breakdown by category: main jobs, side jobs, gigs, NCPD scanner hustles, cyberpsychos, Phantom Liberty and the rest.
 
 - **In the journal:** a completion tab after the quest filters, showing the overall percentage. Select it (click, or the
-  filter keys) and the list shows one row per category (`Main 27/41`, `Side 37/110`, ...); hover or click a row and the
-  right-hand pane shows that category, otherwise the overall breakdown.
+  filter keys) and the list shows one row per category (`Main 27/28`, `Side 37/110`, ...). Pick a category to see its missions,
+  open ones on top and finished ones under them, and a mission to open its journal page.
 - **On the Load Game screen:** each save row gets "Completion" and the percentage in its info line, and the selected save
   gets a framed details panel with the full breakdown and a bar per category.
 
@@ -24,7 +24,7 @@ with a breakdown by category: main jobs, side jobs, gigs, NCPD scanner hustles, 
 
 ## Requirements
 
-- Cyberpunk 2077 **2.5** (the RED4ext plugin is built for game 2.5 only; see below).
+- Cyberpunk 2077 **2.51** (the RED4ext plugin is built for game 2.51 only; see below). For game 2.5, use version 1.1.4.
 - [Cyber Engine Tweaks](https://www.nexusmods.com/cyberpunk2077/mods/107) (the counting)
 - [redscript](https://www.nexusmods.com/cyberpunk2077/mods/1511) (the display)
 - [RED4ext](https://www.nexusmods.com/cyberpunk2077/mods/2380)
@@ -54,7 +54,7 @@ A save made before the mod was installed has no such file. The RED4ext plugin
 (`red4ext/plugins/CompletionTracker/CompletionTracker.dll`) reads that save itself, read only, when you select its row, in
 well under a second. Without the plugin such a row shows nothing until the save is loaded and saved again.
 
-The plugin is built for game 2.5. After a game patch RED4ext skips it with a warning in its log until an updated build is
+The plugin is built for game 2.51. After a game patch RED4ext skips it with a warning in its log until an updated build is
 out; the rest of the mod keeps working.
 
 ## Settings
@@ -85,8 +85,8 @@ It is not published yet. It has been tested in the game on PC with mouse, keyboa
 
 - **Tests:** `uv run pytest`. The Lua counting runs under LuaJIT through `lupa` against a simulated game; the C++ save reader
   is checked against the Python one (`tracker/`) on generated and fuzzed saves; the redscript is checked statically.
-  Compiling the redscript and the plugin needs a Windows host (MSVC); in-game behaviour was checked by load tests on game
-  2.5 (`docs/redscript.md`).
+  Compiling the redscript and the plugin needs a Windows host (MSVC); in-game behaviour was checked by load tests on games
+  2.5 and 2.51 (`docs/redscript.md`).
 - **The plugin:** `scripts/build_plugin.ps1` (PowerShell 7, Visual Studio with the C++ x64 tools), against a clone of
   [RED4ext.SDK](https://github.com/wopss/RED4ext.SDK) at the commit the script pins, in `out/third_party/red4ext-sdk`.
 - **The release zip:** `uv run python scripts/build_mod.py --plugin` writes `out/completion_tracker_cet.zip`.

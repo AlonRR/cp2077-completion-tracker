@@ -8,8 +8,8 @@ published by this repo.
 
 - **Name:** Completion Tracker
 - **Category:** User Interface (alternative: Gameplay)
-- **Version:** 1.2.2 (the plugin reports 1.2.2 to RED4ext)
-- **Game version:** 2.51 (1.2.2); 2.5 (1.1.4, kept as a second main file, D65 (a))
+- **Version:** 1.3.0 (the plugin reports 1.3.0 to RED4ext)
+- **Game version:** 2.51 (1.3.0); 2.5 (1.1.4, kept as a second main file, D65 (a))
 - **Requirements are file to file since 27 Dec 2026** (port session): each uploaded file has its own list, a new upload starts with an
   empty one, and it has no "optional" mark. Set it after every upload with the port repo's `scripts/nexus-author.py require`.
 - **Requirements (Nexus "Requirements" tab):** Cyber Engine Tweaks, redscript, RED4ext, Codeware, RedFileSystem, RedData;
@@ -34,11 +34,22 @@ the Load Game screen.
 **Where it shows**
 
 - In the journal: a Completion tab after the quest filters, showing the overall percentage. Select it and the list shows
-  one row per category (Main, Side, Gigs, NCPD, Cyberpsychos, Phantom Liberty, Other); pick a row to see that category
-  in the details pane.
+  one row per category (Main, Side, Gigs, NCPD, Cyberpsychos, Phantom Liberty, Other); pick a category to see its missions,
+  and a mission to open its journal page.
 - On the Load Game screen: "Completion" and the percentage in every save's info line, and a framed panel with the full
   breakdown for the selected save, so you can compare saves without loading them.
 - Both use the game's own widgets and theme colours, so they look like part of the interface.
+
+**New in 1.3.0**
+
+- Pick a category in the journal's Completion tab and its missions are listed: open ones on top, finished ones under them, and
+  how many you haven't found yet. Pick a mission to open its journal page, where you can track an open mission or show it on the map.
+- Main is now out of 28 instead of 41, so your percentage will change. The three life-path openings count as one mission, and
+  so do the 12 ending missions: done once you have finished any ending.
+- New setting: "Count each ending separately" counts all 12 ending missions, and remembers each one the mod sees finished. It is
+  off by default.
+- Saves made during an ending or after the credits now get their own figures.
+- The new lists work with a controller's buttons. The sticks haven't been tested.
 
 **New in 1.2.2**
 
@@ -81,6 +92,8 @@ the Load Game screen.
   rest.
 - NCPD counts the 46 hustles that have a journal entry, such as "Reported Crime: ...". "Assault in Progress" markers have
   none, so they aren't counted.
+- The opening mission counts once, whichever life path you chose. The ending missions count as one, unless you turn on "Count
+  each ending separately".
 - Failed or missed jobs count as done (they cannot be redone); the panel shows how many failed.
 - Phantom Liberty counts when you have it, on its own line. You can leave it out of the total.
 - Vehicle offers are left out by default (the game never marks them complete, even with every car bought); a setting
@@ -96,14 +109,16 @@ loaded and saved once.
 
 **Compatibility**
 
-- 1.2.2 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
+- 1.3.0 is built and tested on game version 2.51 with Phantom Liberty. It needs RED4ext 1.32.0, Codeware 1.22.1,
   RedFileSystem 0.17.0 and RedData 0.12.0, or newer.
+- Not tested in 1.3.0: the new lists on screens wider than 16:9, and playing through an ending with the mod on (it was tested on
+  saves from after one).
 - If you also use REDmod or mod.io mods, skip RED4ext 1.32.1: it can stop redscript mods like this one from loading.
   RED4ext 1.32.2 fixes that.
 - 1.1.4 is for game version 2.5, with RED4ext 1.31.1, Codeware 1.21.6, RedFileSystem 0.16.1 and RedData 0.11.1. Both are
   main files on the Files tab; pick the one for your game version. In 1.1.4 a clicked category in the journal does not stay
   selected; use the up and down keys instead.
-- The RED4ext plugin is built for one game version (1.1.4 for game 2.5, 1.2.2 for game 2.51). After a game patch RED4ext skips it until an update is out; the rest of the
+- The RED4ext plugin is built for one game version (1.1.4 for game 2.5, 1.3.0 for game 2.51). After a game patch RED4ext skips it until an update is out; the rest of the
   mod keeps working.
 - Changes nothing in the game's quests or saves: it only reads the journal and the save files.
 
