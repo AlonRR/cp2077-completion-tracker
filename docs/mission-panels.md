@@ -188,3 +188,8 @@ reader counts those the save holds. Left to run: check 33, the mod.io edition.
 the separate-endings setting and a new save after the credits give the expected figures. Held because every stored figures file
 (197 of 197 in the author's install) counts out of 343, and the list showed them beside recounted rows: a later save 68.5 %, an earlier
 one 70.6 %. D131 (a): such a file is set aside when the plugin can count the save again (`docs/redscript.md`).
+
+**1.3.0 rc2 load test, 1 Jan 2027: the recount works.** 343 rows start empty, get 70.6 % (233 of 330) when rested on, and keep it after a
+restart; untouched files stay byte-identical; 0 errors. Not measured yet: a 343 row without the plugin. A save that never had a file was
+empty again after the restart, so since D132 (a) every counted save is stored. That made stored figures outlive a changed setting, so each
+file also names its count settings.

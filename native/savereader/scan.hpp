@@ -39,4 +39,8 @@ std::string FindSaveFolder(const std::string& savesDir, const SaveQuery& query);
 // The counting switches from the CET mod's settings.json, and endings.json beside it; the defaults (both off) when absent or unreadable.
 Switches ReadSwitches(const std::string& settingsPath);
 
+// The count settings as one text, stored beside a save's figures: a differing one means they were counted otherwise. With each
+// ending counted, the number of endings the mod remembers is in it, as a new one changes older saves' figures too.
+std::string SwitchSignature(const Switches& switches);
+
 }  // namespace ctsave

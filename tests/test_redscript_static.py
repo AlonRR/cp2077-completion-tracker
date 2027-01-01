@@ -302,7 +302,8 @@ def plugin_natives():
 
 def test_plugin_registers_three_natives():
     assert set(plugin_natives()) == {"CompletionTracker_PluginVersion", "CompletionTracker_RequestScan",
-                                     "CompletionTracker_TakeResult", "CompletionTracker_DiagNote"}
+                                     "CompletionTracker_TakeResult", "CompletionTracker_DiagNote",
+                                     "CompletionTracker_CountSwitches"}
     assert plugin_natives()["CompletionTracker_RequestScan"] == (["String", "String", "Int64", "Bool"], "Int32")
     assert plugin_natives()["CompletionTracker_TakeResult"] == (["Int32"], "String")
 
@@ -868,18 +869,57 @@ def test_stored_figures_carry_the_counting_rules():
 
 def test_old_figures_are_set_aside_only_when_the_plugin_can_recount():
     # load test of 1.3.0 rc1: a later save showed 68.5 % (old rules) beside an earlier one's 70.6 % (new rules)
-    reload = func_body(strip_comments(reds("SidecarStore.reds")), "Reload")
+    store = strip_comments(reds("SidecarStore.reds"))
+    reload = func_body(store, "Reload")
     assert "let recount = CTPlugin.Available();" in reload
-    assert re.search(r"if recount && entry\.ok && entry\.rules < SidecarStore\.CountRules\(\) \{\s*"
-                     r"ArrayPush\(this\.m_stale, entry\.playTime\);\s*\} else \{\s*ArrayPush\(this\.m_entries, entry\);", reload)
-    assert reload.index("ArrayClear(this.m_stale)") < reload.index("ArrayPush(this.m_stale")
+    assert "if IsDefined(entry) && (!recount || this.IsCurrent(entry)) {" in reload
+    current = func_body(store, "IsCurrent")
+    assert "entry.rules >= SidecarStore.CountRules()" in current and "Equals(entry.switches, this.m_countedUnder)" in current
 
 
-def test_a_recount_replaces_the_old_figures_file():
+def test_every_save_the_plugin_counted_is_stored():
+    # D132 (a), 1 Jan 2027: a save that never had a file was empty again after each restart (load test of rc2)
     store = strip_comments(reds("SidecarStore.reds"))
     poll = func_body(store, "Poll")
-    assert poll.index("this.AddScan(entry)") < poll.index("this.StoreRecount(entry)") < poll.index('this.FinishScan(entry, "")')
-    body = func_body(store, "StoreRecount")
-    assert "ArrayContains(this.m_stale, entry.playTime)" in body  # only a save that had old figures; others stay unwritten
-    assert "SidecarStore.ToJson(entry.figures, entry.playTime, entry.playthroughID)" in body
-    assert "SidecarStore.ToJson(figures, played, \"\")" in func_body(store, "WriteForLatestSave")
+    assert poll.index("this.AddScan(entry)") < poll.index("this.StoreScan(entry)") < poll.index('this.FinishScan(entry, "")')
+    body = func_body(store, "StoreScan")
+    assert "SidecarStore.ToJson(entry.figures, entry.playTime, entry.playthroughID)" in body and "m_stale" not in store
+    assert 'SidecarStore.ToJson(figures, played, "")' in func_body(store, "WriteForLatestSave")
+
+
+def test_stored_figures_follow_the_count_settings():
+    # stored under other settings = not current: the plugin reports the settings it counts with, also in the main menu
+    store = strip_comments(reds("SidecarStore.reds"))
+    reload = func_body(store, "Reload")
+    assert "let switches = CTPlugin.Switches();" in reload
+    assert re.search(r"if NotEquals\(switches, this\.m_countedUnder\) \{\s*this\.m_countedUnder = switches;\s*"
+                     r"this\.KeepOnlyScans\(false\);", reload)
+    assert r'\"switches\":\"" + CTPlugin.Switches() + "\"' in func_body(store, "ToJson")
+    assert 's.switches = obj.GetKeyString("switches");' in func_body(store, "Parse")
+    assert 'n"CompletionTracker_CountSwitches"' in reds("Plugin.reds")
+
+
+# ---- D133 (a), 1 Jan 2027: the panel says what to do, and shows the game's loading icon only while a save is read ---------
+
+def test_without_a_selected_save_the_panel_asks_for_one():
+    show = func_body(strip_comments(reds("SidecarStore.reds")), "ShowFor")
+    assert re.search(r'if !IsDefined\(metadata\) \{\s*this\.ClearWant\(\);\s*'
+                     r'this\.m_panel\.ShowMessage\("Select a save to see its completion"\);\s*return;', show)
+
+
+def test_the_loading_icon_shows_only_while_a_save_is_read():
+    store, dp = (strip_comments(reds(f)) for f in ("SidecarStore.reds", "DetailsPanel.reds"))
+    assert func_body(store, "ShowFor").count("this.m_panel.ShowReading()") == 2 and "Reading this save" not in store
+    reading = func_body(dp, "ShowReading")
+    assert reading.index('this.ShowMessage("Reading...")') < reading.index("this.SetSpinning(true)")
+    for fn in ("ShowMessage", "SetHeader"):  # every other content of the panel goes through one of these
+        assert "this.SetSpinning(false)" in func_body(dp, fn), fn
+    assert "this.SetHeader(" in func_body(dp, "ShowFigures") and "this.SetHeader(" in func_body(dp, "ShowCategory")
+
+
+def test_the_loading_icon_is_the_games_own_and_stops_when_hidden():
+    dp = strip_comments(reds("DetailsPanel.reds"))
+    build, spin = func_body(dp, "BuildIcon"), func_body(dp, "SetSpinning")
+    for part in ("notification_game_saved.inkatlas", 'n"spinner"', "default_loading.inkatlas", 'n"Frame"', 'n"Circle"'):
+        assert part in build, part  # load_game_menu.inkwidget, LoadingLogoSpinner
+    assert "loopInfinite = true" in spin and "this.m_spin.Stop()" in spin

@@ -23,13 +23,14 @@ public class CTSidecar {
   public let scanKey: String;
   public let scanStamp: Int64;
   public let rules: Int32;  // the counting rules the figures were made under (CountRules); 0 in a file from before 1.3.0
+  public let switches: String;  // the count settings the figures were made under (CTPlugin.Switches)
 }
 
 public class SidecarStore extends ScriptableService {
   private let m_storage: ref<FileSystemStorage>;
   private let m_entries: array<ref<CTSidecar>>;
   private let m_loaded: Bool;
-  private let m_stale: array<Int64>;  // play times of the files set aside for their older counting rules (Reload)
+  private let m_countedUnder: String;  // the count settings (CTPlugin.Switches) the kept figures were made under
   private let m_showOnLoadScreen: Bool = true;
   private let m_panel: wref<CTDetailsView>;
   private let m_requests: wref<inkISystemRequestsHandler>;
@@ -221,7 +222,6 @@ public class SidecarStore extends ScriptableService {
     this.KeepOnlyScans(true);  // the plugin's reads stay for the game session; the sidecar files are read again below
     ArrayClear(this.m_tried);  // a failed row is tried again on the next open
     ArrayClear(this.m_triedWhy);
-    ArrayClear(this.m_stale);
     this.m_polling = false;  // the old menu's fade chain ended with its panel
     this.m_ticket = 0;
     this.m_pendingKey = "";
@@ -237,25 +237,30 @@ public class SidecarStore extends ScriptableService {
     if !IsDefined(this.m_storage) {
       return;
     }
-    // Figures made under older rules would stand beside new ones as if progress had been lost. With the plugin such a file is
-    // set aside and the save is read again once its row rests; without it the old figures are all there is, so they stay.
+    // Figures made under older rules or other settings would stand beside new ones as if progress had been lost. With the
+    // plugin such a file is set aside and the save is read again once its row rests; without it they are all there is.
     let recount = CTPlugin.Available();
+    let switches = CTPlugin.Switches();
+    if NotEquals(switches, this.m_countedUnder) {
+      this.m_countedUnder = switches;
+      this.KeepOnlyScans(false);  // the plugin's reads of this game session were made under the earlier settings
+    }
     let files = this.m_storage.GetFiles();
     let i = 0;
     while i < ArraySize(files) && i < 400 {
       let name = files[i].GetFilename();
       if StrEndsWith(name, ".json") {
         let entry = SidecarStore.Parse(files[i].ReadAsJson());
-        if IsDefined(entry) {
-          if recount && entry.ok && entry.rules < SidecarStore.CountRules() {
-            ArrayPush(this.m_stale, entry.playTime);
-          } else {
-            ArrayPush(this.m_entries, entry);
-          }
+        if IsDefined(entry) && (!recount || this.IsCurrent(entry)) {
+          ArrayPush(this.m_entries, entry);
         }
       }
       i += 1;
     }
+  }
+
+  private func IsCurrent(entry: ref<CTSidecar>) -> Bool {
+    return entry.rules >= SidecarStore.CountRules() && Equals(entry.switches, this.m_countedUnder);
   }
 
   // Keeps the plugin's reads (scanKey set) or, with scans false, the sidecars only.
@@ -329,6 +334,9 @@ public class SidecarStore extends ScriptableService {
     s.playTime = key.GetKeyInt64("playTime");
     if obj.HasKey("count_rules") {
       s.rules = Cast<Int32>(obj.GetKeyInt64("count_rules"));
+    }
+    if obj.HasKey("switches") {
+      s.switches = obj.GetKeyString("switches");
     }
     let f = CTFigures.Create();
     f.dlcEp1 = obj.GetKeyBool("dlc_ep1");
@@ -420,19 +428,24 @@ public class SidecarStore extends ScriptableService {
       }
       return;
     }
+    if !IsDefined(metadata) {
+      this.ClearWant();
+      this.m_panel.ShowMessage("Select a save to see its completion");
+      return;
+    }
     let tried = ArrayFindFirst(this.m_tried, key);
     if tried >= 0 {
       this.ClearWant();
       this.m_panel.ShowMessage(this.m_triedWhy[tried]);
       return;
     }
-    if !IsDefined(metadata) || !this.m_showOnLoadScreen {
+    if !this.m_showOnLoadScreen {
       this.ClearWant();
       this.m_panel.ShowMessage("No completion figures for this save");
       return;
     }
     if this.m_ticket != 0 && Equals(this.m_pendingKey, key) {
-      this.m_panel.ShowMessage("Reading this save...");  // hover and button state both fire for one move
+      this.m_panel.ShowReading();  // hover and button state both fire for one move
       return;
     }
     if this.m_ticket != 0 {
@@ -443,7 +456,7 @@ public class SidecarStore extends ScriptableService {
       this.m_pendingMeta = null;
       this.m_pendingRow = null;
     }
-    this.m_panel.ShowMessage("Reading this save...");
+    this.m_panel.ShowReading();
     if Equals(this.m_wantKey, key) {
       return;  // the second event of one move (hover and button state): the wait is not restarted
     }
@@ -529,7 +542,7 @@ public class SidecarStore extends ScriptableService {
       entry.scanKey = this.m_pendingKey;
       entry.scanStamp = Cast<Int64>(this.m_pendingMeta.timestamp);
       this.AddScan(entry);
-      this.StoreRecount(entry);
+      this.StoreScan(entry);
       this.FinishScan(entry, "");
     } else {
       this.FinishScan(null, IsDefined(entry) && NotEquals(entry.error, "") ? entry.error : "the save could not be read");
@@ -537,10 +550,10 @@ public class SidecarStore extends ScriptableService {
     return false;
   }
 
-  // A save whose stored figures were set aside gets the new ones in their place, so its row has a percentage from now on.
-  // The playthrough is known here, and is written so that another playthrough's save of the same second can't match.
-  private func StoreRecount(entry: ref<CTSidecar>) {
-    if !IsDefined(this.m_storage) || entry.playTime <= 0l || !ArrayContains(this.m_stale, entry.playTime) {
+  // Every save the plugin counted is stored, so its row has a percentage from now on (D132 (a)). The playthrough is known
+  // here, and is written so that another playthrough's save of the same second can't match.
+  private func StoreScan(entry: ref<CTSidecar>) {
+    if !IsDefined(this.m_storage) || entry.playTime <= 0l {
       return;
     }
     let file = this.m_storage.GetFile("save-" + IntToString(Cast<Int32>(entry.playTime)) + ".json");
@@ -610,6 +623,7 @@ public class SidecarStore extends ScriptableService {
     }
     let playthrough = Equals(playthroughID, "") ? "null" : "\"" + playthroughID + "\"";
     let text = "{\"ok\":true,\"scanner_version\":\"mod\",\"catalogue_hash\":null,\"folder\":null,\"count_rules\":" + IntToString(SidecarStore.CountRules()) + ",";
+    text += "\"switches\":\"" + CTPlugin.Switches() + "\",";
     text += "\"key\":{\"name\":null,\"internalName\":null,\"timestamp\":null,\"timestampString\":null,\"playthroughID\":" + playthrough + ",\"saveType\":null,";
     text += "\"playTime\":" + IntToString(Cast<Int32>(playTime)) + ",\"level\":null,\"gameVersion\":null},";  // LatestSaveMetadataInfo has no version
     text += "\"dlc_ep1\":" + (f.dlcEp1 ? "true" : "false") + ",\"warnings\":[],";

@@ -113,6 +113,12 @@ std::string JsonEscape(const std::string& in) {
     return out;
 }
 
+ctsave::Switches ReadModSwitches() {
+    auto settings = gGameRoot / L"bin" / L"x64" / L"plugins" / L"cyber_engine_tweaks" / L"mods" / L"completion_tracker" /
+                    L"settings.json";
+    return ctsave::ReadSwitches(ToUtf8(settings.wstring()));
+}
+
 std::string Work(const ctsave::SaveQuery& q) {
     if (gSavesDir.empty()) return "{\"ok\": false, \"error\": \"the Saved Games folder was not found\"}";
     std::string folder = ctsave::FindSaveFolder(ToUtf8(gSavesDir.wstring()), q);
@@ -120,9 +126,7 @@ std::string Work(const ctsave::SaveQuery& q) {
         return "{\"ok\": false, \"error\": \"no save folder matches this row (name '" + JsonEscape(q.internalName) +
                "', playthrough '" + JsonEscape(q.playthroughID) + "', play time " + std::to_string(q.playTimeSeconds) +
                " s)\"}";
-    auto settings = gGameRoot / L"bin" / L"x64" / L"plugins" / L"cyber_engine_tweaks" / L"mods" / L"completion_tracker" /
-                    L"settings.json";
-    ctsave::Switches sw = ctsave::ReadSwitches(ToUtf8(settings.wstring()));
+    ctsave::Switches sw = ReadModSwitches();
     sw.gameHasPhantomLiberty = q.gameHasPhantomLiberty;
     return ctsave::ScanSaveFolder(ToUtf8((gSavesDir / std::filesystem::u8path(folder)).wstring()), sw);
 }
@@ -302,6 +306,19 @@ void DiagNote(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, int32_t* aOut
     if (aOut) *aOut = kDiag ? 1 : 0;
 }
 
+// CompletionTracker_CountSwitches() -> the settings a scan would count with now (ctsave::SwitchSignature), "" when unreadable.
+void CountSwitches(RED4ext::IScriptable*, RED4ext::CStackFrame* aFrame, RED4ext::CString* aOut,
+                   const RED4ext::rtti::IType*) {
+    aFrame->code++;  // ParamEnd
+    std::string out;
+    try {
+        out = ctsave::SwitchSignature(ReadModSwitches());
+    } catch (...) {
+        out.clear();
+    }
+    if (aOut) *aOut = RED4ext::CString(out.c_str());
+}
+
 template <typename T>
 void Register(RED4ext::CRTTISystem* rtti, const char* name, RED4ext::NativeFunction<T> fn, const char* ret,
               std::initializer_list<std::pair<const char*, const char*>> params) {
@@ -325,6 +342,8 @@ RED4EXT_C_EXPORT void RED4EXT_CALL PostRegisterTypes() {
                        {"Bool", "gameHasPhantomLiberty"}});
     Register(rtti, "CompletionTracker_TakeResult", &TakeResult,
              "String", {{"Int32", "ticket"}});
+    Register(rtti, "CompletionTracker_CountSwitches", &CountSwitches,
+             "String", {});
     Register(rtti, "CompletionTracker_DiagNote", &DiagNote,
              "Int32", {{"String", "kind"}, {"Int32", "openCount"}});
 }

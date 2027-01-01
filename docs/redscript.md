@@ -23,9 +23,10 @@ no `scc`, no game (`docs/design.md`: the compile check runs in a sandbox VM, the
 The mod writes the scanner's shape (`docs/scanner.md`, `tracker/scan.py`): `ok`, `scanner_version` (`"mod"`), `catalogue_hash`
 and `folder` (null), `key{...}`, `dlc_ep1`, `warnings`, `overall`, `categories` (eight names, `mods` last; a file without `mods` still reads), each `{done,total,failed,pct}`.
 The loader reads both writers' files from the same folder; it recomputes the percentage from the counts and ignores
-`scanner_version` and `catalogue_hash`. `count_rules` (since 1.3.0) says which counting rules made the file: with the
-plugin installed, a file with older rules or none is set aside, the save is read again when its row rests, and the file is
-rewritten (D131 (a), 1 Jan 2027); without the plugin its old figures stay. An `ok: false` file shows a dash.
+`scanner_version` and `catalogue_hash`. `count_rules` and `switches` (since 1.3.0) say which counting
+rules and which count settings made the file (`CTPlugin.Switches`, e.g. `pl1-veh0-mod0-end0`; with each ending counted, the number of
+remembered endings follows). With the plugin installed, a file that differs in either, or lacks them, is set aside and the save is read
+again when its row rests (D131 (a)); every save the plugin counted is stored the same way (D132 (a), 1 Jan 2027); without the plugin its old figures stay. An `ok: false` file shows a dash.
 Where the files are: `r6/storages/CompletionTracker/` (RedFileSystem). The scanner's `--out` must point there for the load
 screen to see its files. The saves folder is never read or written.
 

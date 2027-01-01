@@ -75,3 +75,20 @@ def test_the_plugin_reads_the_same(cli, tmp_path, case):  # noqa: F811
 
 def test_the_marks_and_endings_are_real_main_missions():
     assert len(ending_marks()) == 4 and set(ending_marks()) | set(ENDINGS) <= set(HASH)
+
+
+def test_the_signature_changes_with_every_count_setting_and_with_a_new_ending(cli, tmp_path):  # noqa: F811
+    # stored beside each save's figures (D132): a differing one means the figures were counted under other settings
+    def sig(settings=None, endings=None):
+        (tmp_path / "settings.json").write_text(json.dumps(settings or {}))
+        (tmp_path / "endings.json").write_text(json.dumps(endings or {}))
+        r = subprocess.run([str(cli), "--signature", str(tmp_path / "settings.json")], capture_output=True, text=True)
+        assert r.returncode == 0, r.stdout + r.stderr
+        return r.stdout.strip()
+
+    one, two = {KEY: [E + "q201_heir"]}, {KEY: [E + "q201_heir", E + "q202_nomads"]}
+    assert sig() == "pl1-veh0-mod0-end0" == sig(endings=one)  # the normal count goes by the save, not by endings.json
+    got = [sig(), sig({"count_phantom_liberty": False}), sig({"count_vehicle_offers": True}), sig({"count_mod_quests": True}),
+           sig({"count_each_ending": True}), sig({"count_each_ending": True}, one), sig({"count_each_ending": True}, two)]
+    assert len(set(got)) == len(got), got
+    assert sig({"show_in_journal": False}) == sig()

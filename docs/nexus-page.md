@@ -47,7 +47,9 @@ the Load Game screen.
 - Main is now out of 28 instead of 41, so your percentage will change. The three life-path openings count as one mission, and
   so do the 12 ending missions: done once you have finished any ending.
 - Saves recorded by an older version are counted again when you select them on the Load Game screen. Until then their row shows no
-  percentage.
+  percentage. The same happens after you change a count setting.
+- A save you have selected once keeps its percentage in the list, also after a restart.
+- On the Load Game screen, the panel shows a loading icon while it reads a save, and asks you to select one when none is.
 - New setting: "Count each ending separately" counts all 12 ending missions, and remembers each one the mod sees finished. It is
   off by default.
 - Saves made during an ending or after the credits now get their own figures.

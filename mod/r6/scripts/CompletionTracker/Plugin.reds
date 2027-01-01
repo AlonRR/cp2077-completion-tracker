@@ -18,6 +18,20 @@ public abstract class CTPlugin {
     return FromVariant<Int32>(v) >= 1;
   }
 
+  // The count settings the plugin reads for each scan, as one text; "" without the plugin.
+  public static func Switches() -> String {
+    let f = Reflection.GetGlobalFunction(n"CompletionTracker_CountSwitches");
+    if !IsDefined(f) {
+      return "";
+    }
+    let ok = false;
+    let v = f.Call([], ok);
+    if !ok {
+      return "";
+    }
+    return FromVariant<String>(v);
+  }
+
   // A ticket for a scan of the row's save, or 0 when the plugin is absent or refused.
   public static func Request(metadata: ref<SaveMetadataInfo>) -> Int32 {
     let f = Reflection.GetGlobalFunction(n"CompletionTracker_RequestScan");

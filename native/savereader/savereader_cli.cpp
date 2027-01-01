@@ -46,6 +46,11 @@ static int RunSwitches(char** argv) {
     return 0;
 }
 
+static int RunSignature(char** argv) {
+    std::printf("%s\n", ctsave::SwitchSignature(ctsave::ReadSwitches(argv[2])).c_str());
+    return 0;
+}
+
 static void QueueTake(ctsave::ScanQueue& q, std::istringstream& in) {
     int ticket = 0;
     in >> ticket;
@@ -85,6 +90,7 @@ int main(int argc, char** argv) {
     if (argc >= 3 && std::strcmp(argv[1], "--sidecar") == 0) return RunSidecar(argc, argv);
     if (argc == 6 && std::strcmp(argv[1], "--find") == 0) return RunFind(argv);
     if (argc == 3 && std::strcmp(argv[1], "--switches") == 0) return RunSwitches(argv);
+    if (argc == 3 && std::strcmp(argv[1], "--signature") == 0) return RunSignature(argv);
     if (argc == 2 && std::strcmp(argv[1], "--queue") == 0) return RunQueue();
     if (argc != 2) {
         std::printf("ERROR\tusage: savereader_cli <sav.dat> | --sidecar <folder> [--vehicles] [--mods]\n");

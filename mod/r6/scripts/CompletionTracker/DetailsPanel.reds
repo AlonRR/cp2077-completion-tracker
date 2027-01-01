@@ -50,6 +50,23 @@ public abstract class CTStyle {
     t.Reparent(parent);
     return t;
   }
+
+  // An image from the game's own files, centred in its parent.
+  public static func Image(parent: ref<inkCompoundWidget>, atlas: ResRef, part: CName, colour: CName, side: Float, opacity: Float) -> ref<inkImage> {
+    let w = new inkImage();
+    w.SetName(part);
+    w.SetAtlasResource(atlas);
+    w.SetTexturePart(part);
+    w.SetAnchor(inkEAnchor.Centered);
+    w.SetAnchorPoint(new Vector2(0.5, 0.5));
+    w.SetRenderTransformPivot(new Vector2(0.5, 0.5));
+    w.SetSize(new Vector2(side, side));
+    w.SetOpacity(opacity);
+    w.SetInteractive(false);
+    CTStyle.Theme(w, colour);
+    w.Reparent(parent);
+    return w;
+  }
 }
 
 public class CTDetailsView {
@@ -63,6 +80,9 @@ public class CTDetailsView {
   private let m_pct: wref<inkText>;
   private let m_of: wref<inkText>;
   private let m_message: wref<inkText>;
+  private let m_icon: wref<inkCanvas>;  // the loading icon (BuildIcon), shown only while a save is read
+  private let m_ring: wref<inkImage>;
+  private let m_spin: ref<inkAnimProxy>;
   private let m_labels: array<wref<inkText>>;
   private let m_counts: array<wref<inkText>>;
   private let m_pcts: array<wref<inkText>>;
@@ -101,6 +121,7 @@ public class CTDetailsView {
     this.m_pct = CTStyle.Label(root, n"pct", bigSize, n"MainColors.Blue", textHorizontalAlignment.Left);
     this.m_of = CTStyle.Label(root, n"of", Cast<Int32>(this.m_row * 0.65), n"MainColors.MildBlue", textHorizontalAlignment.Left);
     this.m_message = CTStyle.Label(root, n"message", rowSize, n"MainColors.Blue", textHorizontalAlignment.Left);
+    this.BuildIcon(root);
     let names = CompletionFormat.CategoryNames();
     let i = 0;
     while i < ArraySize(names) {
@@ -161,8 +182,20 @@ public class CTDetailsView {
     this.SetHeight(this.RowsTop() + 40.0);
   }
 
-  // "Reading this save..." and the reasons a save has no figures.
+  // While the selected save is read: the loading icon with one word beside it.
+  public func ShowReading() {
+    this.ShowMessage("Reading...");
+    let pad = this.Pad();
+    let side = this.IconSide();
+    let top = 14.0 + this.m_row * 1.7;
+    CTStyle.Place(this.m_icon, pad, top, side, side);
+    CTStyle.Place(this.m_message, pad + side + this.m_row * 0.8, top + (side - this.m_row * 1.3) * 0.5, this.m_width - 2.0 * pad - side, this.m_row * 1.5);
+    this.SetSpinning(true);
+  }
+
+  // What to do when no save is selected, and the reasons a save has no figures.
   public func ShowMessage(text: String) {
+    this.SetSpinning(false);
     let pad = this.Pad();
     this.m_title.SetText("COMPLETION");
     this.m_title.SetVisible(true);
@@ -178,6 +211,50 @@ public class CTDetailsView {
     this.SetHeight(14.0 + this.m_row * 1.9 + this.m_row * 3.2 + 16.0);
   }
 
+  // ---- the loading icon ----
+
+  // The game's own, as its Load Game screen shows it (load_game_menu.inkwidget, LoadingLogoSpinner): a turning ring over a faint
+  // red circle, in a red frame. Built here from the same images, because that widget is part of the menu's own layout.
+  private func BuildIcon(root: ref<inkCanvas>) {
+    let side = this.IconSide();
+    let loading = r"base\\gameplay\\gui\\fullscreen\\loading_screens\\default_loading\\default_loading.inkatlas";
+    let icon = new inkCanvas();
+    icon.SetName(n"loadingIcon");
+    icon.SetAnchor(inkEAnchor.TopLeft);
+    icon.SetInteractive(false);
+    icon.SetVisible(false);
+    icon.Reparent(root);
+    this.m_icon = icon;
+    CTStyle.Image(icon, loading, n"Frame", n"MainColors.Red", side, 1.0);
+    CTStyle.Image(icon, loading, n"Circle", n"MainColors.Red", side * 0.8, 0.3);
+    this.m_ring = CTStyle.Image(icon, r"base\\gameplay\\gui\\widgets\\notifications\\notification_game_saved.inkatlas", n"spinner", n"MainColors.Blue", side, 1.0);
+  }
+
+  private func IconSide() -> Float {
+    return this.m_row * 3.0;
+  }
+
+  // One turn in two seconds, as the game's. Hover and button state both ask for one move: a turning icon is left alone.
+  private func SetSpinning(on: Bool) {
+    this.m_icon.SetVisible(on);
+    if !on && IsDefined(this.m_spin) {
+      this.m_spin.Stop();
+      this.m_spin = null;
+    }
+    if on && !IsDefined(this.m_spin) {
+      let turn = new inkAnimRotation();
+      turn.SetStartRotation(0.0);
+      turn.SetEndRotation(360.0);
+      turn.SetDuration(2.0);
+      let def = new inkAnimDef();
+      def.AddInterpolator(turn);
+      let options: inkAnimOptions;
+      options.loopType = inkanimLoopType.Cycle;
+      options.loopInfinite = true;
+      this.m_spin = this.m_ring.PlayAnimationWithOptions(def, options);
+    }
+  }
+
   // ---- layout ----
 
   private func Pad() -> Float {
@@ -190,6 +267,7 @@ public class CTDetailsView {
   }
 
   private func SetHeader(title: String, b: ref<CTBucket>) {
+    this.SetSpinning(false);
     let pad = this.Pad();
     let inner = this.m_width - 2.0 * pad;
     let titleH = this.m_row * 0.9 * 1.5;

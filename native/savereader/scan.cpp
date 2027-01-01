@@ -396,6 +396,17 @@ Switches ReadSwitches(const std::string& settingsPath) {
     return sw;
 }
 
+std::string SwitchSignature(const Switches& sw) {
+    std::string out = std::string("pl") + (sw.countPhantomLiberty ? "1" : "0") + "-veh" + (sw.countVehicleOffers ? "1" : "0") +
+                      "-mod" + (sw.countModQuests ? "1" : "0") + "-end" + (sw.countEachEnding ? "1" : "0");
+    if (sw.countEachEnding) {
+        std::size_t seen = 0;
+        for (const auto& kv : sw.endingsSeen) seen += kv.second.size();
+        out += "." + std::to_string(seen);
+    }
+    return out;
+}
+
 // Adam Smasher's access token, the item an ending leaves: a record id is the crc32 of "Keycards.q116_smasher_keycard", its
 // length, then three zero bytes.
 static bool HasEndingItem(const std::string& save) {
