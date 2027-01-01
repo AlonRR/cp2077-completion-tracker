@@ -287,4 +287,4 @@ vehicle offers in the total, Count mod quests in the total, Count each ending se
   Gallery: three new 1920x1080 shots (Load Game, the thumbnail; a category's missions; a mission page). The two old Load Game shots
   (both showed Main out of 41; the second one: A140) and the old journal shot are hidden ("Hide from gallery" in the edit page's Media step), not deleted. The GitHub v1.0.0 asset is replaced by the
   blanked copy, and its public download was checked by sha256 (53218af4...4170). All seven old Nexus files are archived; the removal
-  request is the step that is left.
+  request went to Nexus support by email on 1 Jan 2027 (A130), as an erasure request; their answer is the step that is left.
