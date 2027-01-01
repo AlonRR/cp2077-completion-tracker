@@ -280,3 +280,11 @@ vehicle offers in the total, Count mod quests in the total, Count each ending se
   The request is approved (A130, 1 Jan 2027) and goes out only once 1.3.0 and the clean 1.1.4 are up. Route: the support address in
   Nexus's privacy policy (<https://help.nexusmods.com/article/20-privacy-policy>, last updated 5 Nov 2025), which also gives a right to ask
   for erasure of personal data, with an answer aimed at within a month. No page found states a rule or form for removing archived files.
+- **1.3.0 released, 1 Jan 2027 (A135 to A138, D139 (a)).** File 199156, "Completion Tracker (game 2.51)", an update of 1.2.2, which was
+  archived (zip sha256 a166696e...43df, tag v1.3.0 at 1702395). Just before it, the blanked 1.1.4 went up as file 199155 and archived
+  191749: in that order, because each upload also sets the version shown on the page. Both kept the requirement list of the file they
+  updated, checked with `status` afterwards, so `require` was not needed. Page text and changelog were sent with `nexus-author.py`.
+  Gallery: three new 1920x1080 shots (Load Game, the thumbnail; a category's missions; a mission page). The old main Load Game shot and the
+  old journal shot are hidden ("Hide from gallery" in the edit page's Media step), not deleted. The GitHub v1.0.0 asset is replaced by the
+  blanked copy, and its public download was checked by sha256 (53218af4...4170). All seven old Nexus files are archived; the removal
+  request is the step that is left.
