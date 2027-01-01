@@ -265,3 +265,11 @@ vehicle offers in the total, Count mod quests in the total.
   (192099, archived), primary, with the mod version set to 1.2.2. The live description got the "New in 1.2.2" section and the
   two Compatibility changes above.
   1.1.4 for game 2.5 has the same click code and gets no fix, since a 2.5 build can't be tested here; the page says so.
+- **Build path in the published plugins (D129 (b), 1 Jan 2027).** Seven Nexus files (1.0.0, 1.1.1 to 1.1.4, 1.2.1, 1.2.2) and the
+  GitHub 1.0.0 file hold the build machine's user folder in `CompletionTracker.dll`: the file name in an assert of the SDK's
+  `DynArray.hpp`. Checked on the GitHub download, and on Nexus by MD5 through its public API. 1.2.0 (no plugin) and the report
+  scripts are clean. The builds since aeaf5f7 have no path, and `build_mod.py --check` reads any zip for one.
+  Clean-up, when 1.3.0 is uploaded, each step with the user's yes: 1.3.0 replaces 1.2.2; 1.1.4 and the GitHub file are replaced
+  by copies with only that text blanked (`out/blanked/`, sha256 ed3f5ab4...5bd9 and 53218af4...4170; 246 bytes of text in the DLL,
+  all else equal). Nexus authors can only archive a file, and archived files stay reachable through the API, so
+  removing the old ones takes a request to Nexus support (<https://www.nexusmods.com/news/14538>).
